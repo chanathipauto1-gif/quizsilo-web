@@ -118,7 +118,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 text-brand-700 border border-brand-200/70 rounded-full font-bold">BETA 30.11.17.16</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 text-brand-700 border border-brand-200/70 rounded-full font-bold">BETA 30.11.21.00</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -2499,30 +2499,17 @@
     <!-- Sidebar ซ้าย -->
     <aside class="w-full md:w-72 lg:w-80 bg-white dark:bg-slate-900 border-b md:border-b-0 md:border-r border-slate-200/80 dark:border-slate-800 flex flex-col shrink-0 transition-colors">
       <div class="p-3 sm:p-5 border-b border-slate-100 dark:border-slate-800">
-        <div class="flex items-start justify-between gap-2">
-          <div class="flex items-center gap-1.5 min-w-0">
-            <h2 id="exam-batch-title" class="font-bold text-slate-800 dark:text-slate-100 text-sm sm:text-base leading-snug line-clamp-1 md:line-clamp-none">ชื่อชุดข้อสอบ</h2>
-            <button id="btn-exam-info" onclick="showExamInfoModal()" class="text-slate-400 dark:text-slate-500 hover:text-brand-600 dark:hover:text-brand-400 transition-colors shrink-0 p-0.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800" title="ดูข้อมูลและแหล่งที่มาของชุดข้อสอบ (ℹ️)">
-              <i data-lucide="info" class="w-4 h-4"></i>
-            </button>
-          </div>
-          
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button id="btn-pause-exam" onclick="pauseExam()" class="text-[11px] font-bold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 px-2.5 py-1.5 rounded-xl border border-amber-200/70 dark:border-amber-800/60 transition-colors flex items-center gap-1" title="พักและเซฟสถานะไว้ทำต่อ">
-              <i data-lucide="pause-circle" class="w-3.5 h-3.5"></i>
-              <span>พัก</span>
-            </button>
-            <button onclick="exitAndClearExam()" class="text-[11px] font-bold text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 px-2.5 py-1.5 rounded-xl border border-rose-200/70 dark:border-rose-800/60 transition-colors flex items-center gap-1" title="ออกและล้างข้อมูลทั้งหมด">
-              <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
-              <span>ออก</span>
-            </button>
-          </div>
+        <div class="flex items-start justify-between gap-1.5 min-w-0">
+          <h2 id="exam-batch-title" class="font-bold text-slate-800 dark:text-slate-100 text-sm sm:text-base leading-snug break-words min-w-0 flex-1 line-clamp-2 md:line-clamp-none">ชื่อชุดข้อสอบ</h2>
+          <button id="btn-exam-info" onclick="showExamInfoModal()" class="text-slate-400 dark:text-slate-500 hover:text-brand-600 dark:hover:text-brand-400 transition-colors shrink-0 p-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800" title="ดูข้อมูลและแหล่งที่มาของชุดข้อสอบ (ℹ️)">
+            <i data-lucide="info" class="w-4 h-4"></i>
+          </button>
         </div>
         <p id="exam-sub-info" class="hidden md:block text-xs text-slate-400 dark:text-slate-500 mt-1">หมวดหมู่ • 0 ข้อ</p>
 
         <div class="mt-2.5 md:mt-4 space-y-2 md:space-y-3">
-          <div class="flex items-center gap-2 md:block">
-            <div class="flex-1 flex items-center justify-between bg-slate-50/80 dark:bg-slate-800/80 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-slate-200/80 dark:border-slate-700/60">
+          <div class="flex items-center gap-1.5 md:block">
+            <div class="flex-1 min-w-0 flex items-center justify-between bg-slate-50/80 dark:bg-slate-800/80 px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-slate-200/80 dark:border-slate-700/60">
               <span class="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 font-medium flex items-center gap-1">
                 <i data-lucide="timer" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-brand-600 dark:text-brand-400"></i>
                 <span class="hidden sm:inline">เวลาที่ใช้</span>
@@ -2530,14 +2517,22 @@
               <span id="exam-timer-display" class="font-bold text-xs sm:text-sm text-brand-700 dark:text-brand-400 font-mono tracking-wide">00:00</span>
             </div>
 
-            <div class="md:hidden flex items-center gap-1.5 bg-slate-50/80 dark:bg-slate-800/80 px-2.5 py-1.5 rounded-xl border border-slate-200/80 dark:border-slate-700/60">
-              <span class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">ทำแล้ว</span>
-              <span id="exam-answered-ratio-mobile" class="font-bold text-xs text-slate-800 dark:text-slate-200">0/0</span>
+            <div class="md:hidden flex items-center gap-1 bg-slate-50/80 dark:bg-slate-800/80 px-2 py-1.5 rounded-xl border border-slate-200/80 dark:border-slate-700/60 shrink-0">
+              <span id="exam-answered-ratio-mobile" class="font-bold text-[11px] text-slate-800 dark:text-slate-200">0/0</span>
             </div>
 
-            <button id="btn-toggle-exam-grid" onclick="toggleExamGridMobile()" type="button" class="md:hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-300 border border-brand-200/80 dark:border-brand-800/60 text-[11px] font-bold shrink-0 cursor-pointer">
+            <button id="btn-pause-exam-mobile" onclick="pauseExam()" class="md:hidden text-[11px] font-bold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 px-2 py-1.5 rounded-xl border border-amber-200/70 dark:border-amber-800/60 transition-colors flex items-center gap-1 shrink-0" title="พักและเซฟสถานะไว้ทำต่อ">
+              <i data-lucide="pause-circle" class="w-3.5 h-3.5"></i>
+              <span>พัก</span>
+            </button>
+            <button onclick="exitAndClearExam()" class="md:hidden text-[11px] font-bold text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 px-2 py-1.5 rounded-xl border border-rose-200/70 dark:border-rose-800/60 transition-colors flex items-center gap-1 shrink-0" title="ออกและล้างข้อมูลทั้งหมด">
+              <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+              <span>ออก</span>
+            </button>
+
+            <button id="btn-toggle-exam-grid" onclick="toggleExamGridMobile()" type="button" class="md:hidden inline-flex items-center gap-1 px-2 py-1.5 rounded-xl bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-300 border border-brand-200/80 dark:border-brand-800/60 text-[11px] font-bold shrink-0 cursor-pointer">
               <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i>
-              <span id="btn-toggle-exam-grid-label">ผังข้อ</span>
+              <span id="btn-toggle-exam-grid-label">ผัง</span>
               <i data-lucide="chevron-down" id="btn-toggle-exam-grid-chevron" class="w-3.5 h-3.5 transition-transform"></i>
             </button>
           </div>
@@ -2589,6 +2584,17 @@
               <span>ออกจากห้องสอบ (ไม่บันทึกคะแนน)</span>
             </button>
           </div>
+        </div>
+
+        <div id="exam-pause-exit-desktop" class="hidden md:grid grid-cols-2 gap-2">
+          <button id="btn-pause-exam" onclick="pauseExam()" class="py-2 px-3 text-xs font-bold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 rounded-xl border border-amber-200/80 dark:border-amber-800/60 transition-colors flex items-center justify-center gap-1.5 cursor-pointer" title="พักและเซฟสถานะไว้ทำต่อ">
+            <i data-lucide="pause-circle" class="w-3.5 h-3.5"></i>
+            <span>พักข้อสอบ</span>
+          </button>
+          <button onclick="exitAndClearExam()" class="py-2 px-3 text-xs font-bold text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 rounded-xl border border-rose-200/80 dark:border-rose-800/60 transition-colors flex items-center justify-center gap-1.5 cursor-pointer" title="ออกและล้างข้อมูลทั้งหมด">
+            <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+            <span>ออก</span>
+          </button>
         </div>
 
         <button id="btn-submit-exam" onclick="submitExamAnswers()" class="w-full py-2.5 px-4 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white text-xs sm:text-sm font-bold rounded-xl shadow-md shadow-brand-500/20 transition-all flex items-center justify-center gap-2">
@@ -12095,12 +12101,14 @@ if (typeof window !== 'undefined') {
         document.getElementById('exam-sub-info').textContent = `${cleanCategory} • ${currentQuestions.length} ข้อ`;
         
         const pauseBtn = document.getElementById('btn-pause-exam');
+        const pauseBtnMobile = document.getElementById('btn-pause-exam-mobile');
         if (isExamSubmitted) {
           document.getElementById('exam-score-banner').classList.remove('hidden');
           const footer = document.getElementById('exam-sidebar-footer');
           if (footer) footer.classList.remove('hidden');
           document.getElementById('btn-submit-exam').classList.add('hidden');
           if (pauseBtn) pauseBtn.classList.add('hidden');
+          if (pauseBtnMobile) pauseBtnMobile.classList.add('hidden');
           
           const total = currentQuestions.length;
           const correct = currentExamBatch.correctCount || 0;
@@ -12118,6 +12126,7 @@ if (typeof window !== 'undefined') {
           document.getElementById('btn-submit-exam').classList.remove('hidden');
           setExamGridMobileOpen(false);
           if (pauseBtn) pauseBtn.classList.remove('hidden');
+          if (pauseBtnMobile) pauseBtnMobile.classList.remove('hidden');
           startExamTimer();
         }
 
@@ -12888,6 +12897,8 @@ if (typeof window !== 'undefined') {
     document.getElementById('btn-submit-exam').classList.add('hidden');
     const pauseBtn = document.getElementById('btn-pause-exam');
     if (pauseBtn) pauseBtn.classList.add('hidden');
+    const pauseBtnMobile = document.getElementById('btn-pause-exam-mobile');
+    if (pauseBtnMobile) pauseBtnMobile.classList.add('hidden');
 
     // Guest vs Member Banner Buttons
     const isGuest = !currentUserProfile || currentUserProfile.isGuest;
@@ -17847,7 +17858,7 @@ if (typeof window !== 'undefined') {
     const chevron = document.getElementById('btn-toggle-exam-grid-chevron');
     if (drawer) drawer.classList.toggle('hidden', !isOpen);
     if (footer && !isExamSubmitted) footer.classList.toggle('hidden', !isOpen);
-    if (label) label.textContent = isOpen ? 'ซ่อนผัง' : 'ผังข้อ';
+    if (label) label.textContent = isOpen ? 'ซ่อน' : 'ผัง';
     if (chevron) chevron.style.transform = isOpen ? 'rotate(180deg)' : 'rotate(0deg)';
   }
 
