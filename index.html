@@ -118,7 +118,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 text-brand-700 border border-brand-200/70 rounded-full font-bold">BETA 30.11.22.55</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 text-brand-700 border border-brand-200/70 rounded-full font-bold">BETA 30.11.23.41</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -2998,71 +2998,103 @@
     </div>
   </div>
 
-  <!-- 4 Bento Stat Cards (Mobile Optimized: 2x2 Compact Grid, Tablet/PC: 4 Columns) -->
-  <div class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
-    
-    <!-- Stat 1: ชุดข้อสอบที่ทำแล้ว -->
-    <div class="bg-white p-2.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs hover:shadow-md transition-shadow">
-      <div class="flex items-center justify-between mb-1 sm:mb-3">
-        <span class="text-[11px] sm:text-xs font-bold text-slate-500 truncate">ชุดที่ฝึกซ้อมแล้ว</span>
-        <div class="w-6 h-6 sm:w-10 sm:h-10 rounded-lg sm:rounded-2xl bg-amber-50 text-amber-600 border border-amber-200/60 flex items-center justify-center shrink-0">
-          <i data-lucide="book-check" class="w-3 h-3 sm:w-5 sm:h-5"></i>
-        </div>
+  <!-- Collapsible Stats & Insights Section -->
+  <div class="bg-white/70 backdrop-blur-xs rounded-2xl sm:rounded-3xl border border-slate-200/80 p-2.5 sm:p-4 shadow-2xs space-y-2.5 sm:space-y-3">
+    <div class="flex items-center justify-between gap-2 px-1">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="text-xs sm:text-sm font-extrabold text-slate-700 flex items-center gap-1.5 shrink-0">
+          <i data-lucide="bar-chart-3" class="w-4 h-4 text-brand-600"></i>
+          <span>สถิติการฝึกซ้อม</span>
+        </span>
+        <span id="dash-stats-collapsed-summary" class="hidden text-[11px] font-semibold text-slate-500 truncate"></span>
       </div>
-      <div class="flex items-baseline gap-1 sm:gap-2">
-        <span id="stat-total-attempts" class="text-lg sm:text-3xl font-extrabold text-slate-800 tracking-tight">0</span>
-        <span class="text-[10px] sm:text-xs font-semibold text-slate-400">รอบ</span>
-      </div>
-      <p class="text-[10px] sm:text-[11px] text-slate-400 mt-1 hidden sm:block">รวมทุกการส่งกระดาษคำตอบ</p>
+      <button id="btn-toggle-dash-stats" type="button" onclick="toggleDashStatsPanel()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-600 text-[11px] font-bold transition-colors shrink-0 cursor-pointer">
+        <span id="dash-stats-toggle-text">ซ่อนสถิติ</span>
+        <i id="dash-stats-toggle-icon" data-lucide="chevron-up" class="w-3.5 h-3.5 transition-transform"></i>
+      </button>
     </div>
 
-    <!-- Stat 2: จำนวนข้อที่ทำทั้งหมด -->
-    <div class="bg-white p-2.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs hover:shadow-md transition-shadow">
-      <div class="flex items-center justify-between mb-1 sm:mb-3">
-        <span class="text-[11px] sm:text-xs font-bold text-slate-500 truncate">ข้อที่ฝึกทำทั้งหมด</span>
-        <div class="w-6 h-6 sm:w-10 sm:h-10 rounded-lg sm:rounded-2xl bg-blue-50 text-blue-600 border border-blue-200/60 flex items-center justify-center shrink-0">
-          <i data-lucide="check-circle-2" class="w-3 h-3 sm:w-5 sm:h-5"></i>
+    <div id="dash-stats-collapsible-body" class="space-y-2.5 sm:space-y-3">
+      <!-- 4 Bento Stat Cards (Mobile Optimized: 2x2 Compact Grid, Tablet/PC: 4 Columns) -->
+      <div class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3.5">
+        
+        <!-- Stat 1: ชุดข้อสอบที่ทำแล้ว + Streak -->
+        <div class="bg-white p-2.5 sm:p-4 rounded-2xl border border-slate-200/80 shadow-2xs hover:shadow-sm transition-shadow">
+          <div class="flex items-center justify-between mb-1 sm:mb-2">
+            <span class="text-[11px] sm:text-xs font-bold text-slate-500 truncate">ชุดที่ฝึกซ้อมแล้ว</span>
+            <div class="w-6 h-6 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl bg-amber-50 text-amber-600 border border-amber-200/60 flex items-center justify-center shrink-0">
+              <i data-lucide="book-check" class="w-3 h-3 sm:w-4 sm:h-4"></i>
+            </div>
+          </div>
+          <div class="flex items-baseline gap-1 sm:gap-1.5">
+            <span id="stat-total-attempts" class="text-lg sm:text-2xl font-extrabold text-slate-800 tracking-tight">0</span>
+            <span class="text-[10px] sm:text-xs font-semibold text-slate-400">รอบ</span>
+          </div>
+          <p id="stat-streak-badge" class="text-[10px] sm:text-[11px] font-bold text-orange-600 mt-1 truncate">🔥 ต่อเนื่อง 0 วัน</p>
         </div>
-      </div>
-      <div class="flex items-baseline gap-1 sm:gap-2">
-        <span id="stat-total-questions" class="text-lg sm:text-3xl font-extrabold text-slate-800 tracking-tight">0</span>
-        <span class="text-[10px] sm:text-xs font-semibold text-slate-400">ข้อ</span>
-      </div>
-      <p class="text-[10px] sm:text-[11px] text-slate-400 mt-1 hidden sm:block">สะสมจากการฝึกฝนอย่างสม่ำเสมอ</p>
-    </div>
 
-    <!-- Stat 3: คะแนนเฉลี่ยความถูกต้อง -->
-    <div class="bg-white p-2.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs hover:shadow-md transition-shadow">
-      <div class="flex items-center justify-between mb-1 sm:mb-3">
-        <span class="text-[11px] sm:text-xs font-bold text-slate-500 truncate">ความถูกต้องเฉลี่ย</span>
-        <div class="w-6 h-6 sm:w-10 sm:h-10 rounded-lg sm:rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-200/60 flex items-center justify-center shrink-0">
-          <i data-lucide="trending-up" class="w-3 h-3 sm:w-5 sm:h-5"></i>
+        <!-- Stat 2: จำนวนข้อที่ทำทั้งหมด -->
+        <div class="bg-white p-2.5 sm:p-4 rounded-2xl border border-slate-200/80 shadow-2xs hover:shadow-sm transition-shadow">
+          <div class="flex items-center justify-between mb-1 sm:mb-2">
+            <span class="text-[11px] sm:text-xs font-bold text-slate-500 truncate">ข้อที่ฝึกทำทั้งหมด</span>
+            <div class="w-6 h-6 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl bg-blue-50 text-blue-600 border border-blue-200/60 flex items-center justify-center shrink-0">
+              <i data-lucide="check-circle-2" class="w-3 h-3 sm:w-4 sm:h-4"></i>
+            </div>
+          </div>
+          <div class="flex items-baseline gap-1 sm:gap-1.5">
+            <span id="stat-total-questions" class="text-lg sm:text-2xl font-extrabold text-slate-800 tracking-tight">0</span>
+            <span class="text-[10px] sm:text-xs font-semibold text-slate-400">ข้อ</span>
+          </div>
+          <p class="text-[10px] sm:text-[11px] text-slate-400 mt-1 truncate">สะสมจากการฝึกฝน</p>
         </div>
-      </div>
-      <div class="flex items-baseline gap-1 sm:gap-2">
-        <span id="stat-avg-score" class="text-lg sm:text-3xl font-extrabold text-emerald-600 tracking-tight">0%</span>
-        <span class="text-[10px] sm:text-xs font-semibold text-slate-400">เฉลี่ย</span>
-      </div>
-      <div class="w-full bg-slate-100 h-1.5 sm:h-2 rounded-full mt-1 sm:mt-2.5 overflow-hidden">
-        <div id="stat-avg-score-bar" class="bg-emerald-500 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
-      </div>
-    </div>
 
-    <!-- Stat 4: เวลาเฉลี่ยต่อชุด -->
-    <div class="bg-white p-2.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs hover:shadow-md transition-shadow">
-      <div class="flex items-center justify-between mb-1 sm:mb-3">
-        <span class="text-[11px] sm:text-xs font-bold text-slate-500 truncate">เวลาเฉลี่ยต่อชุด</span>
-        <div class="w-6 h-6 sm:w-10 sm:h-10 rounded-lg sm:rounded-2xl bg-purple-50 text-purple-600 border border-purple-200/60 flex items-center justify-center shrink-0">
-          <i data-lucide="clock" class="w-3 h-3 sm:w-5 sm:h-5"></i>
+        <!-- Stat 3: คะแนนเฉลี่ยความถูกต้อง + แนวโน้ม & สูงสุด -->
+        <div class="bg-white p-2.5 sm:p-4 rounded-2xl border border-slate-200/80 shadow-2xs hover:shadow-sm transition-shadow">
+          <div class="flex items-center justify-between mb-1 sm:mb-2">
+            <span class="text-[11px] sm:text-xs font-bold text-slate-500 truncate">ความถูกต้องเฉลี่ย</span>
+            <div class="w-6 h-6 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200/60 flex items-center justify-center shrink-0">
+              <i data-lucide="trending-up" class="w-3 h-3 sm:w-4 sm:h-4"></i>
+            </div>
+          </div>
+          <div class="flex items-baseline gap-1 sm:gap-1.5">
+            <span id="stat-avg-score" class="text-lg sm:text-2xl font-extrabold text-emerald-600 tracking-tight">0%</span>
+            <span class="text-[10px] sm:text-xs font-semibold text-slate-400">เฉลี่ย</span>
+          </div>
+          <div class="w-full bg-slate-100 h-1.5 rounded-full mt-1.5 overflow-hidden">
+            <div id="stat-avg-score-bar" class="bg-emerald-500 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+          <p id="stat-score-trend" class="text-[10px] sm:text-[11px] font-semibold text-slate-500 mt-1 truncate">🏆 สูงสุด 0%</p>
         </div>
-      </div>
-      <div class="flex items-baseline gap-1 sm:gap-2">
-        <span id="stat-avg-time" class="text-lg sm:text-3xl font-extrabold text-slate-800 tracking-tight">0</span>
-        <span class="text-[10px] sm:text-xs font-semibold text-slate-400">ต่อชุด</span>
-      </div>
-      <p class="text-[10px] sm:text-[11px] text-slate-400 mt-1 hidden sm:block">บริหารเวลาได้ดีขึ้นเรื่อยๆ</p>
-    </div>
 
+        <!-- Stat 4: เวลาเฉลี่ยต่อข้อ -->
+        <div class="bg-white p-2.5 sm:p-4 rounded-2xl border border-slate-200/80 shadow-2xs hover:shadow-sm transition-shadow">
+          <div class="flex items-center justify-between mb-1 sm:mb-2">
+            <span class="text-[11px] sm:text-xs font-bold text-slate-500 truncate">เวลาเฉลี่ยต่อข้อ</span>
+            <div class="w-6 h-6 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl bg-purple-50 text-purple-600 border border-purple-200/60 flex items-center justify-center shrink-0">
+              <i data-lucide="clock" class="w-3 h-3 sm:w-4 sm:h-4"></i>
+            </div>
+          </div>
+          <div class="flex items-baseline gap-1 sm:gap-1.5">
+            <span id="stat-avg-time" class="text-lg sm:text-2xl font-extrabold text-slate-800 tracking-tight">-</span>
+            <span class="text-[10px] sm:text-xs font-semibold text-slate-400">ต่อข้อ</span>
+          </div>
+          <p class="text-[10px] sm:text-[11px] text-slate-400 mt-1 truncate">เกณฑ์สอบ ~45-60 วิ/ข้อ</p>
+        </div>
+
+      </div>
+
+      <!-- Category Accuracy Breakdown -->
+      <div id="dash-category-insights" class="hidden bg-white p-3 sm:p-4 rounded-2xl border border-slate-200/80 shadow-2xs space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-extrabold text-slate-700 flex items-center gap-1.5">
+            <span>🎯</span>
+            <span>ความแม่นยำแยกตามหมวดวิชา</span>
+          </span>
+          <div id="dash-category-highlights" class="flex flex-wrap items-center gap-1.5 text-[10px] sm:text-[11px]"></div>
+        </div>
+        <div id="dash-category-bars" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+      </div>
+    </div>
   </div>
 
   <!-- Zone: ชุดข้อสอบที่กำลังทำค้างไว้ (In-Progress) -->
@@ -6637,7 +6669,15 @@ const ExamStatsService = {
       if (!isAllScope && !userId) {
         return notifySuccess(this, {
           success: true,
-          stats: { totalAttempts: 0, totalQuestionsDone: 0, avgAccuracy: '0.0%', avgTimeStr: '-' },
+          stats: {
+            totalAttempts: 0,
+            totalQuestionsDone: 0,
+            avgAccuracy: '0.0%',
+            avgTimeStr: '-',
+            streakDays: 0,
+            bestPercent: 0,
+            recentDelta: 0
+          },
           recentAttempts: []
         });
       }
@@ -6655,22 +6695,36 @@ const ExamStatsService = {
       const safeAttempts = attempts || [];
       let totalQuestionsDone = 0;
       let totalCorrect = 0;
-      let totalTimeMinutes = 0;
-      let timedAttemptCount = 0;
+      let totalTimedSeconds = 0;
+      let totalTimedQuestions = 0;
+      let bestPercent = 0;
+      const daySet = new Set();
 
       const recentAttempts = safeAttempts.map((a) => {
-        const totalQ = a.total_questions || 0;
-        const score = a.score || 0;
+        const totalQ = Number(a.total_questions || 0);
+        const score = Number(a.score || 0);
         const wrong = Math.max(0, totalQ - score);
+        const pctNum = Number(a.percent || 0);
+        if (pctNum > bestPercent) bestPercent = pctNum;
         totalQuestionsDone += totalQ;
         totalCorrect += score;
 
+        if (a.created_at) {
+          const d = new Date(a.created_at);
+          if (!Number.isNaN(d.getTime())) {
+            daySet.add(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+          }
+        }
+
         const timeStr = a.time_spent_str || '-';
-        if (timeStr !== '-') {
+        if (timeStr !== '-' && totalQ > 0) {
           const [mStr, sStr] = timeStr.split(':');
           if (sStr !== undefined) {
-            totalTimeMinutes += (parseInt(mStr, 10) || 0) + (parseInt(sStr, 10) || 0) / 60;
-            timedAttemptCount++;
+            const secs = (parseInt(mStr, 10) || 0) * 60 + (parseInt(sStr, 10) || 0);
+            if (secs > 0) {
+              totalTimedSeconds += secs;
+              totalTimedQuestions += totalQ;
+            }
           }
         }
 
@@ -6683,17 +6737,45 @@ const ExamStatsService = {
           rawCreatedAt: a.created_at,
           correct: score,
           wrong,
-          percent: `${Number(a.percent || 0).toFixed(1)}%`,
+          totalQuestions: totalQ,
+          percent: `${pctNum.toFixed(1)}%`,
+          percentNum: pctNum,
           timeSpent: timeStr,
           userName: prof?.nickname || prof?.display_name || 'ผู้ใช้',
           avatar: prof?.avatar || '👤'
         };
       });
 
-      const avgAccuracy =
-        totalQuestionsDone > 0 ? `${((totalCorrect / totalQuestionsDone) * 100).toFixed(1)}%` : '0.0%';
-      const avgTimeStr =
-        timedAttemptCount > 0 ? `${(totalTimeMinutes / timedAttemptCount).toFixed(1)} นาที` : '-';
+      let streakDays = 0;
+      if (daySet.size > 0) {
+        const fmtDay = (dt) =>
+          `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+        const cursor = new Date();
+        if (!daySet.has(fmtDay(cursor))) {
+          cursor.setDate(cursor.getDate() - 1);
+        }
+        while (daySet.has(fmtDay(cursor))) {
+          streakDays++;
+          cursor.setDate(cursor.getDate() - 1);
+        }
+      }
+
+      const overallPct = totalQuestionsDone > 0 ? (totalCorrect / totalQuestionsDone) * 100 : 0;
+      const avgAccuracy = `${overallPct.toFixed(1)}%`;
+
+      let recentDelta = 0;
+      if (safeAttempts.length >= 2) {
+        const recentSlice = safeAttempts.slice(0, Math.min(5, safeAttempts.length));
+        const recAvg =
+          recentSlice.reduce((sum, a) => sum + Number(a.percent || 0), 0) / recentSlice.length;
+        recentDelta = Number((recAvg - overallPct).toFixed(1));
+      }
+
+      let avgTimeStr = '-';
+      if (totalTimedQuestions > 0) {
+        const secPerQ = totalTimedSeconds / totalTimedQuestions;
+        avgTimeStr = secPerQ < 60 ? `${Math.round(secPerQ)} วิ` : `${(secPerQ / 60).toFixed(1)} นาที`;
+      }
 
       return notifySuccess(this, {
         success: true,
@@ -6701,7 +6783,10 @@ const ExamStatsService = {
           totalAttempts: safeAttempts.length,
           totalQuestionsDone,
           avgAccuracy,
-          avgTimeStr
+          avgTimeStr,
+          streakDays,
+          bestPercent: Number(bestPercent.toFixed(1)),
+          recentDelta
         },
         recentAttempts
       });
@@ -9464,11 +9549,109 @@ if (typeof window !== 'undefined') {
     if (typeof lucide !== 'undefined') lucide.createIcons();
   }
 
+  function applyDashStatsCollapseState(isCollapsed) {
+    const body = document.getElementById('dash-stats-collapsible-body');
+    const summary = document.getElementById('dash-stats-collapsed-summary');
+    const txt = document.getElementById('dash-stats-toggle-text');
+    const icon = document.getElementById('dash-stats-toggle-icon');
+    if (body) body.classList.toggle('hidden', isCollapsed);
+    if (summary) summary.classList.toggle('hidden', !isCollapsed);
+    if (txt) txt.textContent = isCollapsed ? 'ดูสถิติ' : 'ซ่อนสถิติ';
+    if (icon) icon.style.transform = isCollapsed ? 'rotate(180deg)' : 'rotate(0deg)';
+  }
+
+  function toggleDashStatsPanel() {
+    const body = document.getElementById('dash-stats-collapsible-body');
+    if (!body) return;
+    const willCollapse = !body.classList.contains('hidden');
+    applyDashStatsCollapseState(willCollapse);
+    try { localStorage.setItem('quizsilo_dash_stats_collapsed', willCollapse ? 'true' : 'false'); } catch(e) {}
+  }
+
+  function renderDashboardCategoryInsights(attempts) {
+    const card = document.getElementById('dash-category-insights');
+    const barsEl = document.getElementById('dash-category-bars');
+    const hlEl = document.getElementById('dash-category-highlights');
+    if (!card || !barsEl) return;
+
+    if (!Array.isArray(attempts) || attempts.length === 0) {
+      card.classList.add('hidden');
+      return;
+    }
+
+    const batchCatMap = new Map();
+    (allBatches || []).forEach(b => {
+      if (b && b.batchId) {
+        const clean = (b.batchCategory || 'ทั่วไป').split('|')[0].trim() || 'ทั่วไป';
+        batchCatMap.set(b.batchId, clean);
+      }
+    });
+
+    const catStats = {};
+    attempts.forEach(a => {
+      const cat = batchCatMap.get(a.batchId) || 'ทั่วไป';
+      if (!catStats[cat]) catStats[cat] = { correct: 0, total: 0 };
+      const c = Number(a.correct || 0);
+      const t = Number(a.totalQuestions || (c + Number(a.wrong || 0)) || 0);
+      catStats[cat].correct += c;
+      catStats[cat].total += t;
+    });
+
+    const rows = Object.entries(catStats)
+      .filter(([, v]) => v.total > 0)
+      .map(([cat, v]) => ({
+        cat,
+        correct: v.correct,
+        total: v.total,
+        pct: Math.round((v.correct / v.total) * 100)
+      }))
+      .sort((a, b) => a.pct - b.pct);
+
+    if (rows.length === 0) {
+      card.classList.add('hidden');
+      return;
+    }
+
+    card.classList.remove('hidden');
+    if (hlEl) {
+      const weakest = rows[0];
+      const strongest = rows[rows.length - 1];
+      let hlHtml = '';
+      if (rows.length >= 2 && strongest.pct > weakest.pct) {
+        hlHtml += `<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">💪 ถนัด: ${escapeHtml(strongest.cat)} (${strongest.pct}%)</span>`;
+      }
+      if (weakest.pct < 70) {
+        hlHtml += `<span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 font-bold">📌 ควรทบทวน: ${escapeHtml(weakest.cat)} (${weakest.pct}%)</span>`;
+      }
+      hlEl.innerHTML = hlHtml;
+    }
+
+    barsEl.innerHTML = rows.slice(0, 6).map(r => {
+      const barCls = r.pct >= 75 ? 'bg-emerald-500' : (r.pct >= 50 ? 'bg-amber-500' : 'bg-rose-500');
+      const txtCls = r.pct >= 75 ? 'text-emerald-700' : (r.pct >= 50 ? 'text-amber-700' : 'text-rose-700');
+      return `
+        <div class="p-2.5 rounded-xl bg-slate-50/80 border border-slate-200/70 space-y-1.5">
+          <div class="flex items-center justify-between gap-2 text-[11px]">
+            <span class="font-bold text-slate-700 truncate" title="${escapeHtml(r.cat)}">${escapeHtml(r.cat)}</span>
+            <span class="font-extrabold ${txtCls} shrink-0">${r.pct}% <span class="text-slate-400 font-medium">(${r.correct}/${r.total})</span></span>
+          </div>
+          <div class="w-full h-1.5 bg-slate-200/80 rounded-full overflow-hidden">
+            <div class="${barCls} h-full rounded-full transition-all duration-500" style="width: ${r.pct}%"></div>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
   function renderDashboardData(res) {
     if (!res || !res.success) return;
-    const stats = res.stats || { totalAttempts: 0, totalQuestionsDone: 0, avgAccuracy: '0.0%', avgTimeStr: '-' };
+    const stats = res.stats || { totalAttempts: 0, totalQuestionsDone: 0, avgAccuracy: '0.0%', avgTimeStr: '-', streakDays: 0, bestPercent: 0, recentDelta: 0 };
     const attempts = res.recentAttempts || [];
     currentAttemptsData = attempts;
+
+    try {
+      const savedCollapsed = localStorage.getItem('quizsilo_dash_stats_collapsed') === 'true';
+      applyDashStatsCollapseState(savedCollapsed);
+    } catch(e) {}
 
     // 4 Bento Cards
     const elAttempts = document.getElementById('stat-total-attempts');
@@ -9476,6 +9659,9 @@ if (typeof window !== 'undefined') {
     const elAvgScore = document.getElementById('stat-avg-score');
     const elAvgScoreBar = document.getElementById('stat-avg-score-bar');
     const elAvgTime = document.getElementById('stat-avg-time');
+    const elStreak = document.getElementById('stat-streak-badge');
+    const elTrend = document.getElementById('stat-score-trend');
+    const elSummary = document.getElementById('dash-stats-collapsed-summary');
     const elCountBadge = document.getElementById('dash-attempts-count');
     const elTabBadge = document.getElementById('tab-badge-recent-attempts');
 
@@ -9487,9 +9673,32 @@ if (typeof window !== 'undefined') {
       elAvgScoreBar.style.width = Math.min(100, pctVal) + '%';
     }
     if (elAvgTime) elAvgTime.textContent = stats.avgTimeStr || '-';
+
+    if (elStreak) {
+      const sDays = Number(stats.streakDays || 0);
+      elStreak.textContent = sDays > 0 ? `🔥 ต่อเนื่อง ${sDays} วัน` : '🔥 เริ่มฝึกวันนี้วันแรก!';
+      elStreak.className = sDays > 0
+        ? 'text-[10px] sm:text-[11px] font-bold text-orange-600 mt-1 truncate'
+        : 'text-[10px] sm:text-[11px] font-medium text-slate-400 mt-1 truncate';
+    }
+
+    if (elTrend) {
+      const best = Number(stats.bestPercent || 0);
+      const delta = Number(stats.recentDelta || 0);
+      const trendPart = delta > 0 ? ` • <span class="text-emerald-600 font-bold">↑ +${delta}%</span>`
+        : (delta < 0 ? ` • <span class="text-rose-500 font-bold">↓ ${delta}%</span>` : '');
+      elTrend.innerHTML = `🏆 สูงสุด ${best.toFixed(0)}%${trendPart}`;
+    }
+
+    if (elSummary) {
+      const sDays = Number(stats.streakDays || 0);
+      elSummary.textContent = `🔥 ${sDays} วัน • แม่นยำ ${stats.avgAccuracy || '0.0%'} • ${stats.avgTimeStr || '-'}/ข้อ`;
+    }
+
     if (elCountBadge) elCountBadge.textContent = attempts.length + ' รายการ';
     if (elTabBadge) elTabBadge.textContent = attempts.length;
 
+    renderDashboardCategoryInsights(attempts);
     filterDashboardAttempts();
   }
 
@@ -10334,6 +10543,9 @@ if (typeof window !== 'undefined') {
         renderLibraryAnalyticsChart();
         filterBatches();
         renderMyBatches();
+        if (typeof renderDashboardCategoryInsights === 'function' && Array.isArray(currentAttemptsData) && currentAttemptsData.length > 0) {
+          renderDashboardCategoryInsights(currentAttemptsData);
+        }
 
         // Handle Direct Deep Link auto-launch (?quiz=...)
         if (window.pendingDirectQuizParam) {
@@ -18414,6 +18626,7 @@ if (typeof window !== 'undefined') {
   window.toggleExamPassageCard = toggleExamPassageCard;
   window.attachImageToReviewQuestion = attachImageToReviewQuestion;
   window.removeImageFromReviewQuestion = removeImageFromReviewQuestion;
+  window.toggleDashStatsPanel = toggleDashStatsPanel;
   window.toggleExamShuffleQuestions = toggleExamShuffleQuestions;
   window.toggleExamShuffleChoices = toggleExamShuffleChoices;
   window.openApplyReviewImageModal = openApplyReviewImageModal;
