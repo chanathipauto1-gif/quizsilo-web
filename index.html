@@ -118,7 +118,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 text-brand-700 border border-brand-200/70 rounded-full font-bold">BETA 30.11.16.43</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 text-brand-700 border border-brand-200/70 rounded-full font-bold">BETA 30.11.16.52</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -13767,20 +13767,18 @@ if (typeof window !== 'undefined') {
             <span class="font-medium">ข้อนี้ถูกกำหนดเป็น <b>ข้อฟรี</b> (ในห้องสอบระบบจะให้คะแนนเต็ม 1 คะแนนแก่ผู้เรียนทุกคนโดยอัตโนมัติ)</span>
           </div>
 
-          <div>
+          <div data-review-q-wrap="${idx}">
             <div class="flex items-center justify-between gap-2 mb-1 flex-wrap">
               <label class="block text-[11px] font-semibold text-slate-600">โจทย์ปัญหา</label>
               <div class="flex items-center gap-1.5">
                 <button type="button" onclick="startCropFromReviewSource(${idx})" class="text-[11px] font-bold text-amber-700 hover:text-amber-800 bg-amber-50 hover:bg-amber-100 px-2 py-0.5 rounded-lg border border-amber-200/80 transition-colors cursor-pointer">✂️ ครอปจากไฟล์</button>
                 <button type="button" onclick="attachImageToReviewQuestion(${idx})" class="text-[11px] font-bold text-indigo-600 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-2 py-0.5 rounded-lg border border-indigo-200/80 transition-colors cursor-pointer">🖼️ อัปโหลดรูป</button>
-                ${parseQuestionRichContent(q.text).imageUrls.length > 0 ? `<button type="button" onclick="removeImageFromReviewQuestion(${idx})" class="text-[11px] font-bold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-2 py-0.5 rounded-lg border border-rose-200/80 transition-colors cursor-pointer">🗑️ ลบรูป</button>` : ''}
+                <button type="button" id="btn-remove-review-img-${idx}" onclick="removeImageFromReviewQuestion(${idx})" class="${parseQuestionRichContent(q.text).imageUrls.length > 0 ? '' : 'hidden '}text-[11px] font-bold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-2 py-0.5 rounded-lg border border-rose-200/80 transition-colors cursor-pointer">🗑️ ลบรูป</button>
               </div>
             </div>
-            ${(() => {
-              const parsed = parseQuestionRichContent(q.text);
-              if (parsed.imageUrls.length === 0) return '';
-              return `<div class="mb-2 flex flex-wrap gap-2">` + parsed.imageUrls.map(u => `<img src="${escapeHtml(u)}" class="h-20 w-auto rounded-lg border border-slate-200 object-contain bg-white p-0.5 cursor-zoom-in" onclick="previewQuestionImage('${escapeHtml(u)}')">`).join('') + `</div>`;
-            })()}
+            <div id="review-q-img-preview-${idx}" class="mb-2 flex flex-wrap gap-2 ${parseQuestionRichContent(q.text).imageUrls.length > 0 ? '' : 'hidden'}">
+              ${parseQuestionRichContent(q.text).imageUrls.map(u => `<img src="${escapeHtml(u)}" class="h-20 w-auto rounded-lg border border-slate-200 object-contain bg-white p-0.5 cursor-zoom-in" onclick="previewQuestionImage('${escapeHtml(u)}')">`).join('')}
+            </div>
             <textarea rows="2" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20 review-q-text">${escapeHtml(q.text)}</textarea>
           </div>
 
@@ -18026,10 +18024,28 @@ if (typeof window !== 'undefined') {
     if (icon) icon.style.transform = isHidden ? 'rotate(0deg)' : 'rotate(180deg)';
   }
 
+  function syncReviewQuestionImagePreview(idx, textVal) {
+    const parsed = parseQuestionRichContent(textVal);
+    const prevBox = document.getElementById(`review-q-img-preview-${idx}`);
+    const remBtn = document.getElementById(`btn-remove-review-img-${idx}`);
+    if (prevBox) {
+      if (parsed.imageUrls.length > 0) {
+        prevBox.innerHTML = parsed.imageUrls.map(u => `<img src="${escapeHtml(u)}" class="h-20 w-auto rounded-lg border border-slate-200 object-contain bg-white p-0.5 cursor-zoom-in" onclick="previewQuestionImage('${escapeHtml(u)}')">`).join('');
+        prevBox.classList.remove('hidden');
+      } else {
+        prevBox.innerHTML = '';
+        prevBox.classList.add('hidden');
+      }
+    }
+    if (remBtn) {
+      remBtn.classList.toggle('hidden', parsed.imageUrls.length === 0);
+    }
+  }
+
   async function uploadQuestionImageBlob(blobOrFile, idx, ext = 'jpg') {
     const client = window.sbClient;
     if (!client) throw new Error('Supabase client not ready (window.sbClient)');
-    const bId = currentReviewBatchId || 'manual';
+    const bId = (typeof currentReviewBatch !== 'undefined' && currentReviewBatch?.batchId) || 'manual';
     const path = `question-crops/${bId}/q_${idx + 1}_${Date.now()}.${ext}`;
     const { error: upErr } = await client.storage
       .from('promo-images')
@@ -18039,30 +18055,28 @@ if (typeof window !== 'undefined') {
     const url = pubData?.publicUrl;
     if (!url) throw new Error('ไม่ได้รับ URL รูปภาพ');
 
-    const cards = document.querySelectorAll('#review-questions-list > div');
-    const card = cards[idx];
-    const ta = card ? card.querySelector('.review-q-text') : null;
+    const wrap = document.querySelector(`[data-review-q-wrap="${idx}"]`);
+    const ta = wrap ? wrap.querySelector('.review-q-text') : null;
     if (ta) {
       let val = ta.value.replace(/\[IMG:https?:\/\/[^\]\s]+\]\s*/g, '').replace(/\[🖼️[^\]]*\]\s*/g, '');
       ta.value = `[IMG:${url}]\n` + val;
-      if (currentReviewQuestions && currentReviewQuestions[idx]) {
-        currentReviewQuestions[idx].text = ta.value;
+      if (typeof currentQuestions !== 'undefined' && currentQuestions && currentQuestions[idx]) {
+        currentQuestions[idx].text = ta.value;
       }
-      renderReviewQuestions();
+      syncReviewQuestionImagePreview(idx, ta.value);
     }
     return url;
   }
 
   function removeImageFromReviewQuestion(idx) {
-    const cards = document.querySelectorAll('#review-questions-list > div');
-    const card = cards[idx];
-    const ta = card ? card.querySelector('.review-q-text') : null;
+    const wrap = document.querySelector(`[data-review-q-wrap="${idx}"]`);
+    const ta = wrap ? wrap.querySelector('.review-q-text') : null;
     if (ta) {
       ta.value = ta.value.replace(/\[IMG:https?:\/\/[^\]\s]+\]\s*/g, '').replace(/\[🖼️[^\]]*\]\s*/g, '');
-      if (currentReviewQuestions && currentReviewQuestions[idx]) {
-        currentReviewQuestions[idx].text = ta.value;
+      if (typeof currentQuestions !== 'undefined' && currentQuestions && currentQuestions[idx]) {
+        currentQuestions[idx].text = ta.value;
       }
-      renderReviewQuestions();
+      syncReviewQuestionImagePreview(idx, ta.value);
       showToast('info', 'ลบรูปภาพออกจากข้อนี้แล้ว (อย่าลืมกดบันทึก)');
     }
   }
