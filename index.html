@@ -118,7 +118,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 text-brand-700 border border-brand-200/70 rounded-full font-bold">BETA 26.11.23.27</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 text-brand-700 border border-brand-200/70 rounded-full font-bold">BETA 30.11.15.58</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -5145,6 +5145,7 @@ const CONFIG = Object.freeze({
   SUPABASE_ANON_KEY: 'sb_publishable_VXGHW32uZja6ppejX9-PaQ_R4XenjAD',
   MODEL_EXTRACTION: 'google/gemini-2.5-flash',
   MODEL_SOLVER: 'google/gemini-2.5-flash',
+  MODEL_VISION_PRO: 'google/gemini-2.5-pro',
   ADMIN_EMAIL: 'chanathipauto1@gmail.com',
   DEFAULT_CATEGORY: 'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน',
   GUEST_MAX_FILES: 3,
@@ -7073,6 +7074,17 @@ function buildExtractionPrompt() {
      4: มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก: ภาษาไทย, ภาษาอังกฤษ, คณิตศาสตร์, วิทยาศาสตร์, สังคมศึกษา, ปฐมวัย ฯลฯ)
      5: ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา (กฎหมายการศึกษาและบุคลากร, แนวทางปฏิรูปการศึกษา, ยุทธศาสตร์ชาติ, แผนการศึกษาแห่งชาติ, นโยบายจุดเน้น ศธ.)
    - ระบุ "sub_cat": ระบุชื่อหัวข้อย่อยที่ตรงที่สุดตามเนื้อหาของข้อนั้นๆ (เช่น "Grammar and Structure", "การคิดวิเคราะห์เชิงปริมาณ", "พ.ร.บ.วิธีปฏิบัติราชการทางปกครอง", หรือชื่อวิชาเอก)
+4. ข้อสอบที่ใช้บทความ บทสนทนา ตาราง หรือข้อมูลร่วมกันหลายข้อ (Cloze Test / Reading Passage):
+   - หากมีบทสนทนา บทความ ตาราง หรือข้อความอ้างอิงที่ใช้ตอบหลายข้อ (เช่น "ใช้บทสนทนาข้างล่างนี้ตอบข้อ 21-26" หรือ "Read the passage and answer questions 1-5")
+   - จงคัดลอกบทสนทนา/บทความนั้นแบบเต็ม (คงเลขช่องว่าง เช่น ___21___ ไว้ครบถ้วน) ใส่ลงในฟิลด์ "t" ของ **ทุกข้อในช่วงนั้น** โดยคั่นด้วย "---" ดังนี้:
+     "[บริบทอ้างอิง]\\n<เนื้อหาบทสนทนาหรือบทความฉบับเต็ม>\\n---\\n<คำถามเฉพาะข้อนั้น เช่น เติมคำในช่องว่างหมายเลข (21)>"
+5. ข้อสอบที่ต้องดูรูปภาพประกอบ (เช่น นาฬิกา, กราฟ, แผนภูมิ, รูปเรขาคณิต, ภาพประกอบ):
+   - หากข้อใดต้องดูรูปภาพจากเอกสารจึงจะตอบได้ ให้ใส่ฟิลด์เพิ่มเติมในข้อนั้น:
+     - "needs_img": true
+     - "img_file": ลำดับไฟล์ที่ภาพอยู่ (เริ่มจาก 1)
+     - "img_page": เลขหน้าที่ภาพอยู่ (เริ่มจาก 1)
+     - "img_box": [ymin, xmin, ymax, xmax] พิกัดกรอบสี่เหลี่ยม (สเกล 0-1000) ที่ครอบเฉพาะรูปภาพของข้อนั้นให้พอดี (เช่น นาฬิกาเฉพาะเรือนของข้อ 16 หรือกรอบกราฟรวมที่ใช้ตอบข้อนั้นๆ)
+   - ห้ามบรรยายเฉลยของภาพลงในโจทย์ (เช่น ห้ามเขียนว่า "เข็มสั้นชี้เลข 4" แทนรูปนาฬิกา)
 
 ตอบกลับเป็น JSON โครงสร้างนี้เท่านั้น:
 {
@@ -7091,7 +7103,11 @@ function buildExtractionPrompt() {
       "f": "ตัวเลือก ฉ (ถ้ามี)",
       "g": "ตัวเลือก ช (ถ้ามี)",
       "h": "ตัวเลือก ซ (ถ้ามี)",
-      "ans": "เฉลยตามเอกสาร (ถ้าไม่มีให้ใส่ว่าง)"
+      "ans": "เฉลยตามเอกสาร (ถ้าไม่มีให้ใส่ว่าง)",
+      "needs_img": false,
+      "img_file": 1,
+      "img_page": 1,
+      "img_box": [0, 0, 0, 0]
     }
   ]
 }`;
@@ -7211,6 +7227,147 @@ function trackGuestBatchId(batchId) {
     }
   } catch {
     // Ignore storage error
+  }
+}
+
+function hasVisualQuestionSignals(rawQuestions) {
+  if (!Array.isArray(rawQuestions)) return false;
+  const visualRx = /ดูข้อมูลจากภาพ|ดูภาพ|จากภาพ|จากรูป|รูปต่อไปนี้|แผนภูมิ|นาฬิกา|กราฟ|figure|diagram|chart|graph|clock/i;
+  return rawQuestions.some(
+    (q) =>
+      q &&
+      (q.needs_img === true ||
+        (Array.isArray(q.img_box) && q.img_box.length === 4 && Number(q.img_box[2]) > Number(q.img_box[0])) ||
+        visualRx.test(String(q.t || '')))
+  );
+}
+
+async function renderSourceFilePageToCanvas(fileObj, pageNo = 1) {
+  if (typeof document === 'undefined' || !fileObj?.base64) return null;
+  if (fileObj.mimeType?.startsWith('image/')) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas');
+        c.width = img.naturalWidth || img.width;
+        c.height = img.naturalHeight || img.height;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        resolve(c);
+      };
+      img.onerror = () => resolve(null);
+      img.src = `data:${fileObj.mimeType};base64,${fileObj.base64}`;
+    });
+  }
+  if (fileObj.mimeType === 'application/pdf' && typeof pdfjsLib !== 'undefined') {
+    try {
+      const bin = atob(fileObj.base64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const pdf = await pdfjsLib.getDocument({ data: bytes }).promise;
+      const safePage = Math.max(1, Math.min(Number(pageNo) || 1, pdf.numPages || 1));
+      const page = await pdf.getPage(safePage);
+      const viewport = page.getViewport({ scale: 2.0 });
+      const c = document.createElement('canvas');
+      c.width = viewport.width;
+      c.height = viewport.height;
+      const ctx = c.getContext('2d');
+      await page.render({ canvasContext: ctx, viewport }).promise;
+      return c;
+    } catch (pdfErr) {
+      console.warn('PDF page render for crop warning:', pdfErr);
+      return null;
+    }
+  }
+  return null;
+}
+
+async function cropAndUploadQuestionImages(rawQuestions, filesArray, batchId) {
+  if (!Array.isArray(rawQuestions) || typeof document === 'undefined') return;
+  const mediaFiles = filesArray.filter((f) => f && (f.mimeType === 'application/pdf' || f.mimeType?.startsWith('image/')));
+  if (mediaFiles.length === 0) return;
+
+  let client = null;
+  try {
+    client = requireSupabaseClient();
+  } catch {
+    client = null;
+  }
+
+  const pageCanvasCache = new Map();
+  const cropCache = new Map();
+
+  for (let i = 0; i < rawQuestions.length; i++) {
+    const q = rawQuestions[i];
+    if (!q) continue;
+
+    const box = Array.isArray(q.img_box) && q.img_box.length === 4 ? q.img_box.map(Number) : null;
+    const validBox =
+      box &&
+      box.every((n) => Number.isFinite(n)) &&
+      box[2] > box[0] &&
+      box[3] > box[1] &&
+      box[2] - box[0] >= 15 &&
+      box[3] - box[1] >= 15;
+
+    if (!validBox) {
+      if (q.needs_img === true && !String(q.t || '').includes('[IMG:')) {
+        q.t = `[🖼️ ข้อนี้มีรูปภาพประกอบจากไฟล์ต้นฉบับ]\n${q.t || ''}`;
+      }
+      continue;
+    }
+
+    const fileIdx = Math.max(0, Math.min((Number(q.img_file) || 1) - 1, mediaFiles.length - 1));
+    const pageNo = Math.max(1, Number(q.img_page) || 1);
+    const cacheKey = `${fileIdx}_${pageNo}`;
+    const boxKey = `${cacheKey}_${box.join('_')}`;
+
+    let publicUrl = cropCache.get(boxKey) || '';
+    if (!publicUrl && client) {
+      let srcCanvas = pageCanvasCache.get(cacheKey);
+      if (srcCanvas === undefined) {
+        srcCanvas = await renderSourceFilePageToCanvas(mediaFiles[fileIdx], pageNo);
+        pageCanvasCache.set(cacheKey, srcCanvas);
+      }
+      if (srcCanvas && srcCanvas.width > 0 && srcCanvas.height > 0) {
+        const pad = 18;
+        const ymin = Math.max(0, box[0] - pad) / 1000;
+        const xmin = Math.max(0, box[1] - pad) / 1000;
+        const ymax = Math.min(1000, box[2] + pad) / 1000;
+        const xmax = Math.min(1000, box[3] + pad) / 1000;
+
+        const sx = Math.floor(xmin * srcCanvas.width);
+        const sy = Math.floor(ymin * srcCanvas.height);
+        const sw = Math.max(16, Math.floor((xmax - xmin) * srcCanvas.width));
+        const sh = Math.max(16, Math.floor((ymax - ymin) * srcCanvas.height));
+
+        const outCanvas = document.createElement('canvas');
+        outCanvas.width = sw;
+        outCanvas.height = sh;
+        outCanvas.getContext('2d').drawImage(srcCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
+
+        const blob = await new Promise((resolve) => outCanvas.toBlob(resolve, 'image/jpeg', 0.88));
+        if (blob) {
+          const storagePath = `question-crops/${batchId}/q_${i + 1}_${Date.now()}.jpg`;
+          const { error: upErr } = await client.storage
+            .from('promo-images')
+            .upload(storagePath, blob, { contentType: 'image/jpeg', upsert: true });
+          if (!upErr) {
+            const { data: pubData } = client.storage.from('promo-images').getPublicUrl(storagePath);
+            if (pubData?.publicUrl) {
+              publicUrl = pubData.publicUrl;
+              cropCache.set(boxKey, publicUrl);
+            }
+          }
+        }
+      }
+    }
+
+    if (publicUrl) {
+      q.t = `[IMG:${publicUrl}]\n${q.t || ''}`;
+    } else if (q.needs_img === true) {
+      q.t = `[🖼️ ข้อนี้มีรูปภาพประกอบจากไฟล์ต้นฉบับ]\n${q.t || ''}`;
+    }
   }
 }
 
@@ -7377,21 +7534,69 @@ const UploadQueueService = {
         'QuizSilo Extraction'
       );
       const parsed1 = safeParseJsonString(resJson1?.choices?.[0]?.message?.content);
-      const rawQuestions = Array.isArray(parsed1?.q) ? parsed1.q : [];
+      let rawQuestions = Array.isArray(parsed1?.q) ? parsed1.q : [];
       if (rawQuestions.length === 0) {
         throw new Error('ไม่พบข้อสอบที่สมบูรณ์จากไฟล์ที่ส่ง');
       }
 
-      // Step 2: Solver Double-Check
-      queueJob.errorMessage = `Step 2/3: สกัดได้ ${rawQuestions.length} ข้อ AI กำลังตรวจเฉลยสำรอง...`;
+      // Step 1.5: Smart Escalation to Vision Pro Model if visual/image questions detected
+      const hasMediaFiles = filesArray.some((f) => f.mimeType === 'application/pdf' || f.mimeType?.startsWith('image/'));
+      const isVisualExam = hasMediaFiles && hasVisualQuestionSignals(rawQuestions);
+      if (isVisualExam) {
+        queueJob.errorMessage = 'Step 1.5/3: พบข้อสอบรูปภาพ — เรียกใช้โมเดลใหญ่ (Gemini 2.5 Pro) สกัดพิกัดภาพ...';
+        refreshQueueUi();
+        try {
+          const resJsonPro = await callOpenRouterApi(
+            {
+              model: CONFIG.MODEL_VISION_PRO,
+              messages: [{ role: 'user', content: contentParts }],
+              temperature: 0.0,
+              response_format: { type: 'json_object' }
+            },
+            'QuizSilo Vision Pro Extraction'
+          );
+          const parsedPro = safeParseJsonString(resJsonPro?.choices?.[0]?.message?.content);
+          if (Array.isArray(parsedPro?.q) && parsedPro.q.length > 0) {
+            rawQuestions = parsedPro.q;
+          }
+        } catch (proErr) {
+          console.warn('Vision Pro escalation fallback to Flash:', proErr);
+        }
+
+        // Auto-crop and upload visual regions for each question
+        queueJob.errorMessage = 'Step 1.8/3: กำลังตัดภาพประกอบข้อสอบและอัปโหลด...';
+        refreshQueueUi();
+        try {
+          await cropAndUploadQuestionImages(rawQuestions, filesArray, batchId);
+        } catch (cropErr) {
+          console.warn('Auto-crop warning:', cropErr);
+        }
+      }
+
+      // Step 2: Solver Double-Check (uses Vision Pro + media if visual questions exist)
+      queueJob.errorMessage = isVisualExam
+        ? `Step 2/3: สกัดได้ ${rawQuestions.length} ข้อ (โหมดภาพ) กำลังตรวจเฉลยด้วยโมเดลใหญ่...`
+        : `Step 2/3: สกัดได้ ${rawQuestions.length} ข้อ AI กำลังตรวจเฉลยสำรอง...`;
       refreshQueueUi();
 
       let aiAnswersArr = [];
       try {
+        const solverMessages = isVisualExam
+          ? [
+              {
+                role: 'user',
+                content: [
+                  ...contentParts.slice(1),
+                  { type: 'text', text: buildSolverPrompt(rawQuestions) }
+                ]
+              }
+            ]
+          : [{ role: 'user', content: buildSolverPrompt(rawQuestions) }];
+
         const resJson2 = await callOpenRouterApi(
           {
-            model: CONFIG.MODEL_SOLVER,
-            messages: [{ role: 'user', content: buildSolverPrompt(rawQuestions) }],
+            model: isVisualExam ? CONFIG.MODEL_VISION_PRO : CONFIG.MODEL_SOLVER,
+            messages: solverMessages,
             temperature: 0.1,
             response_format: { type: 'json_object' }
           },
@@ -12417,6 +12622,81 @@ if (typeof window !== 'undefined') {
   function toggleMarkCurrentQuestion() { markedQuestions.has(currentQuestionIndex) ? markedQuestions.delete(currentQuestionIndex) : markedQuestions.add(currentQuestionIndex); updateExamSidebar(); }
   function toggleExamFontSize() { isLargeFont = !isLargeFont; renderCurrentQuestion(); }
 
+  function parseQuestionRichContent(rawText) {
+    let text = String(rawText || '');
+    const imageUrls = [];
+    text = text.replace(/\[IMG:(https?:\/\/[^\]\s]+)\]\s*/g, (_, url) => {
+      imageUrls.push(url);
+      return '';
+    });
+
+    let passageText = '';
+    let bodyText = text.trim();
+    const sepIdx = bodyText.indexOf('\n---\n');
+    if (sepIdx !== -1) {
+      passageText = bodyText.slice(0, sepIdx).replace(/^\[บริบทอ้างอิง\]\s*/i, '').trim();
+      bodyText = bodyText.slice(sepIdx + 5).trim();
+    } else if (bodyText.startsWith('[บริบทอ้างอิง]')) {
+      bodyText = bodyText.replace(/^\[บริบทอ้างอิง\]\s*/i, '').trim();
+    }
+
+    return { imageUrls, passageText, bodyText };
+  }
+
+  function previewQuestionImage(url) {
+    if (!url || typeof Swal === 'undefined') return;
+    Swal.fire({
+      imageUrl: url,
+      imageAlt: 'ภาพประกอบข้อสอบ',
+      showConfirmButton: false,
+      showCloseButton: true,
+      width: 'auto',
+      padding: '0.75rem'
+    });
+  }
+
+  function toggleExamPassageCard() {
+    const body = document.getElementById('exam-passage-body');
+    const lbl = document.getElementById('exam-passage-toggle-lbl');
+    if (!body) return;
+    const isHidden = body.classList.toggle('hidden');
+    if (lbl) lbl.textContent = isHidden ? 'ดูบทความ' : 'ซ่อน';
+  }
+
+  function formatQuestionTextToHtml(q, dispNo) {
+    const { imageUrls, passageText, bodyText } = parseQuestionRichContent(q?.text || '');
+    let html = '';
+
+    if (imageUrls.length > 0) {
+      html += '<div class="mb-3 space-y-2">' +
+        imageUrls.map(u =>
+          `<div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 p-2 inline-block max-w-full shadow-2xs">` +
+          `<img src="${escapeHtml(u)}" alt="ภาพประกอบข้อสอบ" onclick="previewQuestionImage('${escapeHtml(u)}')" class="max-h-60 sm:max-h-72 w-auto mx-auto rounded-lg object-contain cursor-zoom-in" loading="lazy">` +
+          `<div class="text-[10px] text-slate-400 text-center mt-1">แตะที่ภาพเพื่อขยาย</div></div>`
+        ).join('') +
+        '</div>';
+    }
+
+    if (passageText) {
+      let safePassage = escapeHtml(passageText);
+      if (dispNo) {
+        const numEsc = String(dispNo).replace(/[.*+?^${}()|[\]\\]/g, '\\<?!= include('Script_Main'); ?>');
+        const blankRx = new RegExp(`(_{2,}\\s*${numEsc}\\s*_{2,}|\\(\\s*${numEsc}\\s*\\))`, 'g');
+        safePassage = safePassage.replace(blankRx, '<mark class="px-1.5 py-0.5 rounded bg-amber-200/90 dark:bg-amber-500/30 text-amber-950 dark:text-amber-200 font-extrabold">$1</mark>');
+      }
+      html += `<div class="mb-3.5 rounded-2xl border border-indigo-200/80 dark:border-indigo-800/60 bg-indigo-50/50 dark:bg-indigo-950/30 overflow-hidden">` +
+        `<div class="px-3.5 py-2 bg-indigo-100/70 dark:bg-indigo-900/40 border-b border-indigo-200/60 dark:border-indigo-800/50 flex items-center justify-between gap-2">` +
+        `<span class="text-xs font-bold text-indigo-800 dark:text-indigo-200 flex items-center gap-1.5">📖 บทความ / บทสนทนาอ้างอิง</span>` +
+        `<button type="button" onclick="toggleExamPassageCard()" class="text-[11px] font-bold text-indigo-600 dark:text-indigo-300 hover:underline cursor-pointer" id="exam-passage-toggle-lbl">ซ่อน</button>` +
+        `</div>` +
+        `<div id="exam-passage-body" class="p-3.5 text-sm sm:text-[15px] leading-relaxed text-slate-700 dark:text-slate-200 max-h-48 sm:max-h-64 overflow-y-auto whitespace-pre-line font-normal">${safePassage}</div>` +
+        `</div>`;
+    }
+
+    html += `<div>${escapeHtml(bodyText || q?.text || '')}</div>`;
+    return html;
+  }
+
   function renderCurrentQuestion() {
     syncExamTogglesUI();
     const q = currentQuestions[currentQuestionIndex];
@@ -12494,7 +12774,7 @@ if (typeof window !== 'undefined') {
       }
     }
 
-    document.getElementById('current-q-text').textContent = q.text;
+    document.getElementById('current-q-text').innerHTML = formatQuestionTextToHtml(q, dispNo);
 
     const isRevealed = isExamSubmitted || !!revealedQuestions[currentQuestionIndex];
     const userAns = userAnswers[currentQuestionIndex] || '';
@@ -13478,7 +13758,15 @@ if (typeof window !== 'undefined') {
           </div>
 
           <div>
-            <label class="block text-[11px] font-semibold text-slate-600 mb-1">โจทย์ปัญหา</label>
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <label class="block text-[11px] font-semibold text-slate-600">โจทย์ปัญหา</label>
+              <button type="button" onclick="attachImageToReviewQuestion(${idx})" class="text-[11px] font-bold text-indigo-600 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-2 py-0.5 rounded-lg border border-indigo-200/80 transition-colors cursor-pointer">🖼️ แนบ/เปลี่ยนรูป</button>
+            </div>
+            ${(() => {
+              const parsed = parseQuestionRichContent(q.text);
+              if (parsed.imageUrls.length === 0) return '';
+              return `<div class="mb-2 flex flex-wrap gap-2">` + parsed.imageUrls.map(u => `<img src="${escapeHtml(u)}" class="h-20 w-auto rounded-lg border border-slate-200 object-contain bg-white p-0.5 cursor-zoom-in" onclick="previewQuestionImage('${escapeHtml(u)}')">`).join('') + `</div>`;
+            })()}
             <textarea rows="2" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20 review-q-text">${escapeHtml(q.text)}</textarea>
           </div>
 
@@ -17724,6 +18012,48 @@ if (typeof window !== 'undefined') {
     if (icon) icon.style.transform = isHidden ? 'rotate(0deg)' : 'rotate(180deg)';
   }
 
+  function attachImageToReviewQuestion(idx) {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.onchange = async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        showToast('info', 'กำลังอัปโหลดรูปภาพประกอบข้อสอบ...');
+        const client = typeof getSupabaseClient === 'function' ? getSupabaseClient() : (typeof supabaseClient !== 'undefined' ? supabaseClient : null);
+        if (!client) throw new Error('Supabase client not ready');
+        const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+        const bId = currentReviewBatchId || 'manual';
+        const path = `question-crops/${bId}/manual_${idx}_${Date.now()}.${ext}`;
+        const { error: upErr } = await client.storage.from('promo-images').upload(path, file, { contentType: file.type || 'image/jpeg', upsert: true });
+        if (upErr) throw upErr;
+        const { data: pubData } = client.storage.from('promo-images').getPublicUrl(path);
+        const url = pubData?.publicUrl;
+        if (!url) throw new Error('ไม่ได้รับ URL รูปภาพ');
+
+        const cards = document.querySelectorAll('#review-questions-list > div');
+        const card = cards[idx];
+        const ta = card ? card.querySelector('.review-q-text') : null;
+        if (ta) {
+          let val = ta.value.replace(/\[IMG:https?:\/\/[^\]\s]+\]\s*/g, '').replace(/\[🖼️[^\]]*\]\s*/g, '');
+          ta.value = `[IMG:${url}]\n` + val;
+          if (currentReviewQuestions && currentReviewQuestions[idx]) {
+            currentReviewQuestions[idx].text = ta.value;
+          }
+          renderReviewQuestions();
+        }
+        showToast('success', 'แนบรูปภาพเรียบร้อยแล้ว (อย่าลืมกดบันทึก)');
+      } catch (err) {
+        Swal.fire('อัปโหลดรูปไม่สำเร็จ', err?.message || String(err), 'error');
+      }
+    };
+    input.click();
+  }
+
+  window.previewQuestionImage = previewQuestionImage;
+  window.toggleExamPassageCard = toggleExamPassageCard;
+  window.attachImageToReviewQuestion = attachImageToReviewQuestion;
   window.toggleExamGridMobile = toggleExamGridMobile;
   window.handleNextOrSubmitExam = handleNextOrSubmitExam;
   window.toggleLibAnalyticsMobile = toggleLibAnalyticsMobile;
