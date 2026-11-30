@@ -118,7 +118,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 text-brand-700 border border-brand-200/70 rounded-full font-bold">BETA 30.11.16.52</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 text-brand-700 border border-brand-200/70 rounded-full font-bold">BETA 30.11.16.55</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -7079,11 +7079,7 @@ function buildExtractionPrompt() {
    - จงคัดลอกบทสนทนา/บทความนั้นแบบเต็ม (คงเลขช่องว่าง เช่น ___21___ ไว้ครบถ้วน) ใส่ลงในฟิลด์ "t" ของ **ทุกข้อในช่วงนั้น** โดยคั่นด้วย "---" ดังนี้:
      "[บริบทอ้างอิง]\\n<เนื้อหาบทสนทนาหรือบทความฉบับเต็ม>\\n---\\n<คำถามเฉพาะข้อนั้น เช่น เติมคำในช่องว่างหมายเลข (21)>"
 5. ข้อสอบที่ต้องดูรูปภาพประกอบ (เช่น นาฬิกา, กราฟ, แผนภูมิ, รูปเรขาคณิต, ภาพประกอบ):
-   - หากข้อใดต้องดูรูปภาพจากเอกสารจึงจะตอบได้ ให้ใส่ฟิลด์เพิ่มเติมในข้อนั้น:
-     - "needs_img": true
-     - "img_file": ลำดับไฟล์ที่ภาพอยู่ (เริ่มจาก 1)
-     - "img_page": เลขหน้าที่ภาพอยู่ (เริ่มจาก 1)
-     - "img_box": [ymin, xmin, ymax, xmax] พิกัดกรอบสี่เหลี่ยม (สเกล 0-1000) ที่ครอบเฉพาะรูปภาพของข้อนั้นให้พอดี (เช่น นาฬิกาเฉพาะเรือนของข้อ 16 หรือกรอบกราฟรวมที่ใช้ตอบข้อนั้นๆ)
+   - หากข้อใดต้องดูรูปภาพจากเอกสารจึงจะตอบได้ ให้กำหนด "needs_img": true (นอกนั้นใส่ false)
    - ห้ามบรรยายเฉลยของภาพลงในโจทย์ (เช่น ห้ามเขียนว่า "เข็มสั้นชี้เลข 4" แทนรูปนาฬิกา)
 
 ตอบกลับเป็น JSON โครงสร้างนี้เท่านั้น:
@@ -7104,10 +7100,7 @@ function buildExtractionPrompt() {
       "g": "ตัวเลือก ช (ถ้ามี)",
       "h": "ตัวเลือก ซ (ถ้ามี)",
       "ans": "เฉลยตามเอกสาร (ถ้าไม่มีให้ใส่ว่าง)",
-      "needs_img": false,
-      "img_file": 1,
-      "img_page": 1,
-      "img_box": [0, 0, 0, 0]
+      "needs_img": false
     }
   ]
 }`;
@@ -7230,155 +7223,24 @@ function trackGuestBatchId(batchId) {
   }
 }
 
+function isQuestionVisual(q) {
+  if (!q) return false;
+  const visualRx = /ดูข้อมูลจากภาพ|ดูภาพ|จากภาพ|จากรูป|รูปต่อไปนี้|แผนภูมิ|นาฬิกา|กราฟ|figure|diagram|chart|graph|clock/i;
+  return q.needs_img === true || visualRx.test(String(q.t || ''));
+}
+
 function hasVisualQuestionSignals(rawQuestions) {
   if (!Array.isArray(rawQuestions)) return false;
-  const visualRx = /ดูข้อมูลจากภาพ|ดูภาพ|จากภาพ|จากรูป|รูปต่อไปนี้|แผนภูมิ|นาฬิกา|กราฟ|figure|diagram|chart|graph|clock/i;
-  return rawQuestions.some(
-    (q) =>
-      q &&
-      (q.needs_img === true ||
-        (Array.isArray(q.img_box) && q.img_box.length === 4 && Number(q.img_box[2]) > Number(q.img_box[0])) ||
-        visualRx.test(String(q.t || '')))
-  );
+  return rawQuestions.some((q) => isQuestionVisual(q));
 }
 
-async function renderSourceFilePageToCanvas(fileObj, pageNo = 1) {
-  if (typeof document === 'undefined' || !fileObj?.base64) return null;
-  if (fileObj.mimeType?.startsWith('image/')) {
-    return new Promise((resolve) => {
-      const img = new Image();
-      img.onload = () => {
-        const c = document.createElement('canvas');
-        c.width = img.naturalWidth || img.width;
-        c.height = img.naturalHeight || img.height;
-        const ctx = c.getContext('2d');
-        ctx.drawImage(img, 0, 0);
-        resolve(c);
-      };
-      img.onerror = () => resolve(null);
-      img.src = `data:${fileObj.mimeType};base64,${fileObj.base64}`;
-    });
-  }
-  if (fileObj.mimeType === 'application/pdf' && typeof pdfjsLib !== 'undefined') {
-    try {
-      const bin = atob(fileObj.base64);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      const pdf = await pdfjsLib.getDocument({ data: bytes }).promise;
-      const safePage = Math.max(1, Math.min(Number(pageNo) || 1, pdf.numPages || 1));
-      const page = await pdf.getPage(safePage);
-      const viewport = page.getViewport({ scale: 2.0 });
-      const c = document.createElement('canvas');
-      c.width = viewport.width;
-      c.height = viewport.height;
-      const ctx = c.getContext('2d');
-      await page.render({ canvasContext: ctx, viewport }).promise;
-      return c;
-    } catch (pdfErr) {
-      console.warn('PDF page render for crop warning:', pdfErr);
-      return null;
+function flagVisualQuestionsForManualCrop(rawQuestions) {
+  if (!Array.isArray(rawQuestions)) return;
+  rawQuestions.forEach((q) => {
+    if (isQuestionVisual(q) && !String(q.t || '').includes('[IMG:') && !String(q.t || '').includes('[🖼️')) {
+      q.t = `[🖼️ ข้อนี้มีรูปภาพประกอบ — กด "✂️ ครอปจากไฟล์" ในหน้า Review]\n${q.t || ''}`;
     }
-  }
-  return null;
-}
-
-async function cropAndUploadQuestionImages(rawQuestions, filesArray, batchId) {
-  if (!Array.isArray(rawQuestions) || typeof document === 'undefined') return;
-  const mediaFiles = filesArray.filter((f) => f && (f.mimeType === 'application/pdf' || f.mimeType?.startsWith('image/')));
-  if (mediaFiles.length === 0) return;
-
-  let client = null;
-  try {
-    client = requireSupabaseClient();
-  } catch {
-    client = null;
-  }
-
-  const pageCanvasCache = new Map();
-  const cropCache = new Map();
-
-  for (let i = 0; i < rawQuestions.length; i++) {
-    const q = rawQuestions[i];
-    if (!q) continue;
-
-    const box = Array.isArray(q.img_box) && q.img_box.length === 4 ? q.img_box.map(Number) : null;
-    const validBox =
-      box &&
-      box.every((n) => Number.isFinite(n)) &&
-      box[2] > box[0] &&
-      box[3] > box[1] &&
-      box[2] - box[0] >= 15 &&
-      box[3] - box[1] >= 15;
-
-    if (!validBox) {
-      if (q.needs_img === true && !String(q.t || '').includes('[IMG:')) {
-        q.t = `[🖼️ ข้อนี้มีรูปภาพประกอบจากไฟล์ต้นฉบับ]\n${q.t || ''}`;
-      }
-      continue;
-    }
-
-    const fileIdx = Math.max(0, Math.min((Number(q.img_file) || 1) - 1, mediaFiles.length - 1));
-    const targetFile = mediaFiles[fileIdx];
-    // OpenRouter PDF-to-image scaling differs from pdf.js, causing inaccurate bounding-box crops on dense PDFs.
-    // Auto-crop only for direct image files; for PDFs, flag for 1-click drag-to-crop in Review & Edit.
-    if (targetFile?.mimeType === 'application/pdf') {
-      if (q.needs_img === true && !String(q.t || '').includes('[IMG:')) {
-        q.t = `[🖼️ ข้อนี้มีรูปภาพประกอบ — กด "✂️ ครอปจากไฟล์" ในหน้า Review]\n${q.t || ''}`;
-      }
-      continue;
-    }
-
-    const pageNo = Math.max(1, Number(q.img_page) || 1);
-    const cacheKey = `${fileIdx}_${pageNo}`;
-    const boxKey = `${cacheKey}_${box.join('_')}`;
-
-    let publicUrl = cropCache.get(boxKey) || '';
-    if (!publicUrl && client) {
-      let srcCanvas = pageCanvasCache.get(cacheKey);
-      if (srcCanvas === undefined) {
-        srcCanvas = await renderSourceFilePageToCanvas(mediaFiles[fileIdx], pageNo);
-        pageCanvasCache.set(cacheKey, srcCanvas);
-      }
-      if (srcCanvas && srcCanvas.width > 0 && srcCanvas.height > 0) {
-        const pad = 18;
-        const ymin = Math.max(0, box[0] - pad) / 1000;
-        const xmin = Math.max(0, box[1] - pad) / 1000;
-        const ymax = Math.min(1000, box[2] + pad) / 1000;
-        const xmax = Math.min(1000, box[3] + pad) / 1000;
-
-        const sx = Math.floor(xmin * srcCanvas.width);
-        const sy = Math.floor(ymin * srcCanvas.height);
-        const sw = Math.max(16, Math.floor((xmax - xmin) * srcCanvas.width));
-        const sh = Math.max(16, Math.floor((ymax - ymin) * srcCanvas.height));
-
-        const outCanvas = document.createElement('canvas');
-        outCanvas.width = sw;
-        outCanvas.height = sh;
-        outCanvas.getContext('2d').drawImage(srcCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
-
-        const blob = await new Promise((resolve) => outCanvas.toBlob(resolve, 'image/jpeg', 0.88));
-        if (blob) {
-          const storagePath = `question-crops/${batchId}/q_${i + 1}_${Date.now()}.jpg`;
-          const { error: upErr } = await client.storage
-            .from('promo-images')
-            .upload(storagePath, blob, { contentType: 'image/jpeg', upsert: true });
-          if (!upErr) {
-            const { data: pubData } = client.storage.from('promo-images').getPublicUrl(storagePath);
-            if (pubData?.publicUrl) {
-              publicUrl = pubData.publicUrl;
-              cropCache.set(boxKey, publicUrl);
-            }
-          }
-        }
-      }
-    }
-
-    if (publicUrl) {
-      q.t = `[IMG:${publicUrl}]\n${q.t || ''}`;
-    } else if (q.needs_img === true) {
-      q.t = `[🖼️ ข้อนี้มีรูปภาพประกอบจากไฟล์ต้นฉบับ]\n${q.t || ''}`;
-    }
-  }
+  });
 }
 
 const UploadQueueService = {
@@ -7549,39 +7411,10 @@ const UploadQueueService = {
         throw new Error('ไม่พบข้อสอบที่สมบูรณ์จากไฟล์ที่ส่ง');
       }
 
-      // Step 1.5: Smart Escalation to Vision Pro Model if visual/image questions detected
+      // Flag visual/image questions for manual drag-to-crop in Review & Edit (and use Vision Pro for Solver)
       const hasMediaFiles = filesArray.some((f) => f.mimeType === 'application/pdf' || f.mimeType?.startsWith('image/'));
       const isVisualExam = hasMediaFiles && hasVisualQuestionSignals(rawQuestions);
-      if (isVisualExam) {
-        queueJob.errorMessage = 'Step 1.5/3: พบข้อสอบรูปภาพ — เรียกใช้โมเดลใหญ่ (Gemini 2.5 Pro) สกัดพิกัดภาพ...';
-        refreshQueueUi();
-        try {
-          const resJsonPro = await callOpenRouterApi(
-            {
-              model: CONFIG.MODEL_VISION_PRO,
-              messages: [{ role: 'user', content: contentParts }],
-              temperature: 0.0,
-              response_format: { type: 'json_object' }
-            },
-            'QuizSilo Vision Pro Extraction'
-          );
-          const parsedPro = safeParseJsonString(resJsonPro?.choices?.[0]?.message?.content);
-          if (Array.isArray(parsedPro?.q) && parsedPro.q.length > 0) {
-            rawQuestions = parsedPro.q;
-          }
-        } catch (proErr) {
-          console.warn('Vision Pro escalation fallback to Flash:', proErr);
-        }
-
-        // Auto-crop and upload visual regions for each question
-        queueJob.errorMessage = 'Step 1.8/3: กำลังตัดภาพประกอบข้อสอบและอัปโหลด...';
-        refreshQueueUi();
-        try {
-          await cropAndUploadQuestionImages(rawQuestions, filesArray, batchId);
-        } catch (cropErr) {
-          console.warn('Auto-crop warning:', cropErr);
-        }
-      }
+      flagVisualQuestionsForManualCrop(rawQuestions);
 
       // Step 2: Solver Double-Check (uses Vision Pro + media if visual questions exist)
       queueJob.errorMessage = isVisualExam
@@ -13769,7 +13602,10 @@ if (typeof window !== 'undefined') {
 
           <div data-review-q-wrap="${idx}">
             <div class="flex items-center justify-between gap-2 mb-1 flex-wrap">
-              <label class="block text-[11px] font-semibold text-slate-600">โจทย์ปัญหา</label>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <label class="block text-[11px] font-semibold text-slate-600">โจทย์ปัญหา</label>
+                ${String(q.text || '').includes('[🖼️') && parseQuestionRichContent(q.text).imageUrls.length === 0 ? `<span class="text-[10px] font-bold text-amber-800 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full">🖼️ ข้อนี้ต้องแนบรูป</span>` : ''}
+              </div>
               <div class="flex items-center gap-1.5">
                 <button type="button" onclick="startCropFromReviewSource(${idx})" class="text-[11px] font-bold text-amber-700 hover:text-amber-800 bg-amber-50 hover:bg-amber-100 px-2 py-0.5 rounded-lg border border-amber-200/80 transition-colors cursor-pointer">✂️ ครอปจากไฟล์</button>
                 <button type="button" onclick="attachImageToReviewQuestion(${idx})" class="text-[11px] font-bold text-indigo-600 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-2 py-0.5 rounded-lg border border-indigo-200/80 transition-colors cursor-pointer">🖼️ อัปโหลดรูป</button>
