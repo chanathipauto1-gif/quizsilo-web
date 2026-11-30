@@ -118,7 +118,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 text-brand-700 border border-brand-200/70 rounded-full font-bold">BETA 30.11.16.02</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 text-brand-700 border border-brand-200/70 rounded-full font-bold">BETA 30.11.16.43</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -7318,6 +7318,16 @@ async function cropAndUploadQuestionImages(rawQuestions, filesArray, batchId) {
     }
 
     const fileIdx = Math.max(0, Math.min((Number(q.img_file) || 1) - 1, mediaFiles.length - 1));
+    const targetFile = mediaFiles[fileIdx];
+    // OpenRouter PDF-to-image scaling differs from pdf.js, causing inaccurate bounding-box crops on dense PDFs.
+    // Auto-crop only for direct image files; for PDFs, flag for 1-click drag-to-crop in Review & Edit.
+    if (targetFile?.mimeType === 'application/pdf') {
+      if (q.needs_img === true && !String(q.t || '').includes('[IMG:')) {
+        q.t = `[🖼️ ข้อนี้มีรูปภาพประกอบ — กด "✂️ ครอปจากไฟล์" ในหน้า Review]\n${q.t || ''}`;
+      }
+      continue;
+    }
+
     const pageNo = Math.max(1, Number(q.img_page) || 1);
     const cacheKey = `${fileIdx}_${pageNo}`;
     const boxKey = `${cacheKey}_${box.join('_')}`;
@@ -13758,9 +13768,13 @@ if (typeof window !== 'undefined') {
           </div>
 
           <div>
-            <div class="flex items-center justify-between gap-2 mb-1">
+            <div class="flex items-center justify-between gap-2 mb-1 flex-wrap">
               <label class="block text-[11px] font-semibold text-slate-600">โจทย์ปัญหา</label>
-              <button type="button" onclick="attachImageToReviewQuestion(${idx})" class="text-[11px] font-bold text-indigo-600 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-2 py-0.5 rounded-lg border border-indigo-200/80 transition-colors cursor-pointer">🖼️ แนบ/เปลี่ยนรูป</button>
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="startCropFromReviewSource(${idx})" class="text-[11px] font-bold text-amber-700 hover:text-amber-800 bg-amber-50 hover:bg-amber-100 px-2 py-0.5 rounded-lg border border-amber-200/80 transition-colors cursor-pointer">✂️ ครอปจากไฟล์</button>
+                <button type="button" onclick="attachImageToReviewQuestion(${idx})" class="text-[11px] font-bold text-indigo-600 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-2 py-0.5 rounded-lg border border-indigo-200/80 transition-colors cursor-pointer">🖼️ อัปโหลดรูป</button>
+                ${parseQuestionRichContent(q.text).imageUrls.length > 0 ? `<button type="button" onclick="removeImageFromReviewQuestion(${idx})" class="text-[11px] font-bold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-2 py-0.5 rounded-lg border border-rose-200/80 transition-colors cursor-pointer">🗑️ ลบรูป</button>` : ''}
+              </div>
             </div>
             ${(() => {
               const parsed = parseQuestionRichContent(q.text);
@@ -18012,6 +18026,47 @@ if (typeof window !== 'undefined') {
     if (icon) icon.style.transform = isHidden ? 'rotate(0deg)' : 'rotate(180deg)';
   }
 
+  async function uploadQuestionImageBlob(blobOrFile, idx, ext = 'jpg') {
+    const client = window.sbClient;
+    if (!client) throw new Error('Supabase client not ready (window.sbClient)');
+    const bId = currentReviewBatchId || 'manual';
+    const path = `question-crops/${bId}/q_${idx + 1}_${Date.now()}.${ext}`;
+    const { error: upErr } = await client.storage
+      .from('promo-images')
+      .upload(path, blobOrFile, { contentType: blobOrFile.type || 'image/jpeg', upsert: true });
+    if (upErr) throw upErr;
+    const { data: pubData } = client.storage.from('promo-images').getPublicUrl(path);
+    const url = pubData?.publicUrl;
+    if (!url) throw new Error('ไม่ได้รับ URL รูปภาพ');
+
+    const cards = document.querySelectorAll('#review-questions-list > div');
+    const card = cards[idx];
+    const ta = card ? card.querySelector('.review-q-text') : null;
+    if (ta) {
+      let val = ta.value.replace(/\[IMG:https?:\/\/[^\]\s]+\]\s*/g, '').replace(/\[🖼️[^\]]*\]\s*/g, '');
+      ta.value = `[IMG:${url}]\n` + val;
+      if (currentReviewQuestions && currentReviewQuestions[idx]) {
+        currentReviewQuestions[idx].text = ta.value;
+      }
+      renderReviewQuestions();
+    }
+    return url;
+  }
+
+  function removeImageFromReviewQuestion(idx) {
+    const cards = document.querySelectorAll('#review-questions-list > div');
+    const card = cards[idx];
+    const ta = card ? card.querySelector('.review-q-text') : null;
+    if (ta) {
+      ta.value = ta.value.replace(/\[IMG:https?:\/\/[^\]\s]+\]\s*/g, '').replace(/\[🖼️[^\]]*\]\s*/g, '');
+      if (currentReviewQuestions && currentReviewQuestions[idx]) {
+        currentReviewQuestions[idx].text = ta.value;
+      }
+      renderReviewQuestions();
+      showToast('info', 'ลบรูปภาพออกจากข้อนี้แล้ว (อย่าลืมกดบันทึก)');
+    }
+  }
+
   function attachImageToReviewQuestion(idx) {
     const input = document.createElement('input');
     input.type = 'file';
@@ -18021,28 +18076,8 @@ if (typeof window !== 'undefined') {
       if (!file) return;
       try {
         showToast('info', 'กำลังอัปโหลดรูปภาพประกอบข้อสอบ...');
-        const client = typeof getSupabaseClient === 'function' ? getSupabaseClient() : (typeof supabaseClient !== 'undefined' ? supabaseClient : null);
-        if (!client) throw new Error('Supabase client not ready');
         const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
-        const bId = currentReviewBatchId || 'manual';
-        const path = `question-crops/${bId}/manual_${idx}_${Date.now()}.${ext}`;
-        const { error: upErr } = await client.storage.from('promo-images').upload(path, file, { contentType: file.type || 'image/jpeg', upsert: true });
-        if (upErr) throw upErr;
-        const { data: pubData } = client.storage.from('promo-images').getPublicUrl(path);
-        const url = pubData?.publicUrl;
-        if (!url) throw new Error('ไม่ได้รับ URL รูปภาพ');
-
-        const cards = document.querySelectorAll('#review-questions-list > div');
-        const card = cards[idx];
-        const ta = card ? card.querySelector('.review-q-text') : null;
-        if (ta) {
-          let val = ta.value.replace(/\[IMG:https?:\/\/[^\]\s]+\]\s*/g, '').replace(/\[🖼️[^\]]*\]\s*/g, '');
-          ta.value = `[IMG:${url}]\n` + val;
-          if (currentReviewQuestions && currentReviewQuestions[idx]) {
-            currentReviewQuestions[idx].text = ta.value;
-          }
-          renderReviewQuestions();
-        }
+        await uploadQuestionImageBlob(file, idx, ext);
         showToast('success', 'แนบรูปภาพเรียบร้อยแล้ว (อย่าลืมกดบันทึก)');
       } catch (err) {
         Swal.fire('อัปโหลดรูปไม่สำเร็จ', err?.message || String(err), 'error');
@@ -18051,9 +18086,150 @@ if (typeof window !== 'undefined') {
     input.click();
   }
 
+  function startCropFromReviewSource(idx) {
+    const container = document.getElementById('review-file-preview-container');
+    const zoomTarget = document.getElementById('review-zoom-target') || container;
+    if (!container || !zoomTarget) {
+      Swal.fire('ไม่พบไฟล์ต้นฉบับ', 'กรุณาเปิดหน้าต่าง Review ที่มีไฟล์ต้นฉบับด้านซ้าย', 'info');
+      return;
+    }
+    const mediaEls = [...zoomTarget.querySelectorAll('canvas, img')].filter(el => el.offsetWidth > 0 && el.offsetHeight > 0);
+    if (mediaEls.length === 0) {
+      Swal.fire('ยังไม่มีภาพให้ครอป', 'กรุณารอให้ไฟล์ต้นฉบับโหลดเสร็จ หรือใช้ปุ่ม "🖼️ อัปโหลดรูป" แทน', 'info');
+      return;
+    }
+
+    container.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const oldOverlay = document.getElementById('review-crop-overlay');
+    if (oldOverlay) oldOverlay.remove();
+
+    const rect = container.getBoundingClientRect();
+    const overlay = document.createElement('div');
+    overlay.id = 'review-crop-overlay';
+    overlay.style.cssText = `position:fixed; left:${rect.left}px; top:${rect.top}px; width:${rect.width}px; height:${rect.height}px; z-index:9999; cursor:crosshair; background:rgba(15,23,42,0.18); border:2px dashed #6366f1; border-radius:12px; touch-action:none; user-select:none;`;
+
+    const banner = document.createElement('div');
+    banner.style.cssText = 'position:absolute; top:8px; left:50%; transform:translateX(-50%); background:#1e1b4b; color:#fff; padding:6px 12px; border-radius:999px; font-size:12px; font-weight:700; display:flex; align-items:center; gap:8px; box-shadow:0 4px 12px rgba(0,0,0,0.3); white-space:nowrap; z-index:2;';
+    banner.innerHTML = `<span>✂️ ลากกรอบครอบรูปสำหรับข้อที่ ${idx + 1}</span><button type="button" id="btn-cancel-review-crop" style="background:#ef4444; color:#fff; border:none; border-radius:999px; padding:2px 8px; font-size:11px; cursor:pointer;">ยกเลิก</button>`;
+    overlay.appendChild(banner);
+
+    const selBox = document.createElement('div');
+    selBox.style.cssText = 'position:absolute; border:2px solid #22c55e; background:rgba(34,197,94,0.18); display:none; pointer-events:none;';
+    overlay.appendChild(selBox);
+
+    document.body.appendChild(overlay);
+
+    let startX = 0, startY = 0, dragging = false;
+    const cleanup = () => {
+      document.removeEventListener('keydown', onKey);
+      overlay.remove();
+    };
+    const onKey = (e) => { if (e.key === 'Escape') cleanup(); };
+    document.addEventListener('keydown', onKey);
+    banner.querySelector('#btn-cancel-review-crop').onclick = (e) => { e.stopPropagation(); cleanup(); };
+
+    const getPt = (e) => {
+      const t = e.touches && e.touches[0] ? e.touches[0] : (e.changedTouches && e.changedTouches[0] ? e.changedTouches[0] : e);
+      return { x: t.clientX, y: t.clientY };
+    };
+
+    const onDown = (e) => {
+      if (e.target.id === 'btn-cancel-review-crop') return;
+      e.preventDefault();
+      const pt = getPt(e);
+      startX = pt.x;
+      startY = pt.y;
+      dragging = true;
+      selBox.style.display = 'block';
+      selBox.style.left = (startX - rect.left) + 'px';
+      selBox.style.top = (startY - rect.top) + 'px';
+      selBox.style.width = '0px';
+      selBox.style.height = '0px';
+    };
+
+    const onMove = (e) => {
+      if (!dragging) return;
+      e.preventDefault();
+      const pt = getPt(e);
+      const x1 = Math.max(rect.left, Math.min(startX, pt.x));
+      const y1 = Math.max(rect.top, Math.min(startY, pt.y));
+      const x2 = Math.min(rect.right, Math.max(startX, pt.x));
+      const y2 = Math.min(rect.bottom, Math.max(startY, pt.y));
+      selBox.style.left = (x1 - rect.left) + 'px';
+      selBox.style.top = (y1 - rect.top) + 'px';
+      selBox.style.width = (x2 - x1) + 'px';
+      selBox.style.height = (y2 - y1) + 'px';
+    };
+
+    const onUp = async (e) => {
+      if (!dragging) return;
+      dragging = false;
+      const pt = getPt(e);
+      const x1 = Math.max(rect.left, Math.min(startX, pt.x));
+      const y1 = Math.max(rect.top, Math.min(startY, pt.y));
+      const x2 = Math.min(rect.right, Math.max(startX, pt.x));
+      const y2 = Math.min(rect.bottom, Math.max(startY, pt.y));
+      cleanup();
+
+      if ((x2 - x1) < 12 || (y2 - y1) < 12) return;
+
+      // Find media element (canvas or img) with largest overlap
+      let bestEl = null, bestArea = 0, bestIx = null;
+      mediaEls.forEach(el => {
+        const mr = el.getBoundingClientRect();
+        const ix1 = Math.max(x1, mr.left);
+        const iy1 = Math.max(y1, mr.top);
+        const ix2 = Math.min(x2, mr.right);
+        const iy2 = Math.min(y2, mr.bottom);
+        const area = Math.max(0, ix2 - ix1) * Math.max(0, iy2 - iy1);
+        if (area > bestArea) {
+          bestArea = area;
+          bestEl = el;
+          bestIx = { mr, ix1, iy1, ix2, iy2 };
+        }
+      });
+
+      if (!bestEl || !bestIx || bestArea <= 0) {
+        showToast('warning', 'กรุณาลากกรอบทับบนภาพหรือหน้า PDF ต้นฉบับ');
+        return;
+      }
+
+      try {
+        showToast('info', 'กำลังครอปและอัปโหลดรูปภาพ...');
+        const { mr, ix1, iy1, ix2, iy2 } = bestIx;
+        const natW = bestEl.tagName === 'CANVAS' ? bestEl.width : (bestEl.naturalWidth || mr.width);
+        const natH = bestEl.tagName === 'CANVAS' ? bestEl.height : (bestEl.naturalHeight || mr.height);
+        const sx = Math.floor(((ix1 - mr.left) / mr.width) * natW);
+        const sy = Math.floor(((iy1 - mr.top) / mr.height) * natH);
+        const sw = Math.max(12, Math.floor(((ix2 - ix1) / mr.width) * natW));
+        const sh = Math.max(12, Math.floor(((iy2 - iy1) / mr.height) * natH));
+
+        const out = document.createElement('canvas');
+        out.width = sw;
+        out.height = sh;
+        out.getContext('2d').drawImage(bestEl, sx, sy, sw, sh, 0, 0, sw, sh);
+        const blob = await new Promise(resolve => out.toBlob(resolve, 'image/jpeg', 0.9));
+        if (!blob) throw new Error('สร้างไฟล์ภาพไม่สำเร็จ');
+        await uploadQuestionImageBlob(blob, idx, 'jpg');
+        showToast('success', 'ครอปและแนบรูปภาพเรียบร้อย (อย่าลืมกดบันทึก)');
+      } catch (err) {
+        Swal.fire('ครอป/อัปโหลดไม่สำเร็จ', err?.message || String(err), 'error');
+      }
+    };
+
+    overlay.addEventListener('mousedown', onDown);
+    overlay.addEventListener('mousemove', onMove);
+    overlay.addEventListener('mouseup', onUp);
+    overlay.addEventListener('touchstart', onDown, { passive: false });
+    overlay.addEventListener('touchmove', onMove, { passive: false });
+    overlay.addEventListener('touchend', onUp, { passive: false });
+  }
+
   window.previewQuestionImage = previewQuestionImage;
   window.toggleExamPassageCard = toggleExamPassageCard;
   window.attachImageToReviewQuestion = attachImageToReviewQuestion;
+  window.removeImageFromReviewQuestion = removeImageFromReviewQuestion;
+  window.startCropFromReviewSource = startCropFromReviewSource;
   window.toggleExamGridMobile = toggleExamGridMobile;
   window.handleNextOrSubmitExam = handleNextOrSubmitExam;
   window.toggleLibAnalyticsMobile = toggleLibAnalyticsMobile;
