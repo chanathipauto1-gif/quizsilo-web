@@ -118,7 +118,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 text-brand-700 border border-brand-200/70 rounded-full font-bold">BETA 30.11.16.55</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 text-brand-700 border border-brand-200/70 rounded-full font-bold">BETA 30.11.17.16</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -13402,6 +13402,7 @@ if (typeof window !== 'undefined') {
     // นับประเภทความผิดปกติและตรวจจับ OMR
     let countInvalid = 0;
     let countAmber = 0;
+    let countNeedImg = 0;
     let isOmrDetected = false;
     if (currentExamBatch && currentExamBatch.sourceSummary && currentExamBatch.sourceSummary.includes('ตาราง OMR')) {
       isOmrDetected = true;
@@ -13411,13 +13412,14 @@ if (typeof window !== 'undefined') {
       const meta = getSourceFlagMeta(q.sourceType);
       if (meta.type === 'INVALID') countInvalid++;
       else if (meta.isFlag) countAmber++;
+      if (String(q.text || '').includes('[🖼️') && parseQuestionRichContent(q.text).imageUrls.length === 0) countNeedImg++;
       if (q.sourceType && q.sourceType.includes('OMR')) isOmrDetected = true;
     });
 
     // แสดง Alert Banner สรุปผลการตรวจสอบเฉลย (Section 5)
     const bannerEl = document.getElementById('review-alert-banner');
     if (bannerEl) {
-      if (countInvalid > 0 || countAmber > 0 || isOmrDetected) {
+      if (countInvalid > 0 || countAmber > 0 || countNeedImg > 0 || isOmrDetected) {
         bannerEl.className = 'rounded-xl p-3 border text-xs bg-amber-50/90 border-amber-300 text-amber-900 shadow-2xs space-y-1 block';
         let bannerHtml = `
           <div class="flex items-center gap-1.5 font-bold">
@@ -13428,6 +13430,9 @@ if (typeof window !== 'undefined') {
         `;
         if (isOmrDetected) {
           bannerHtml += `<div>• <b>ตรวจพบตารางแรเงา (OMR):</b> ตรวจสอบระดับความเข้มของช่องแรเงาเทียบกับไฟล์ทางซ้าย</div>`;
+        }
+        if (countNeedImg > 0) {
+          bannerHtml += `<div>• <b>ข้อที่ต้องแนบรูปภาพ (สัญลักษณ์ 🖼️):</b> พบ ${countNeedImg} ข้อ (กด <b>✂️ ครอปจากไฟล์</b> หรือ <b>🖼️ อัปโหลดรูป</b> ได้เลย)</div>`;
         }
         if (countInvalid > 0) {
           bannerHtml += `<div>• <b>ข้อผิดพลาด/ไม่ตรงช้อยส์ (ปุ่มสีแดง):</b> พบ ${countInvalid} ข้อ (โปรดระบุช้อยส์ที่ถูกต้อง)</div>`;
@@ -13453,14 +13458,16 @@ if (typeof window !== 'undefined') {
       const isVer = !!q.isVerified;
       const isFlagged = Boolean(q.flaggedReport || (q.flagReports && q.flagReports.length > 0));
       const flagCountOnQ = q.flagCount || (q.flagReports ? q.flagReports.length : (q.flaggedReport ? 1 : 0));
+      const needsImgFlag = String(q.text || '').includes('[🖼️') && parseQuestionRichContent(q.text).imageUrls.length === 0;
       const flagBadge = isFlagged
         ? `<span class="absolute -top-1.5 -right-1.5 text-[9px] font-black bg-rose-600 text-white rounded-full w-4 h-4 flex items-center justify-center shadow-xs ring-1 ring-white" title="ข้อนี้ถูกรายงานข้อบกพร่อง ${flagCountOnQ} ครั้ง">${flagCountOnQ}</span>`
         : (meta.isFlag ? ('<span class="absolute -top-1 -right-1 text-[10px]" title="' + meta.tooltip + '">⚠️</span>') : '');
+      const imgGridBadge = `<span id="review-grid-img-badge-${idx}" class="${needsImgFlag ? '' : 'hidden '}absolute -top-1.5 -left-1.5 text-[10px] bg-amber-400 text-amber-950 rounded-full w-4 h-4 flex items-center justify-center shadow-xs ring-1 ring-white" title="ข้อนี้ต้องแนบรูปภาพประกอบ">🖼️</span>`;
       let bgClass = isFlagged
         ? 'bg-rose-50 text-rose-700 border-rose-300 ring-2 ring-rose-400 font-black'
         : (isVer ? 'bg-sky-500 text-white border-sky-600' : meta.gridCls);
       const dispNo = q.qNo || q.no || (idx + 1);
-      gridHtml += `<button id="review-grid-btn-${idx}" type="button" onclick="document.getElementById('review-q-item-${idx}').scrollIntoView({behavior: 'smooth', block: 'center'})" class="relative h-8 rounded-lg font-bold text-xs ${bgClass} border hover:opacity-90 transition-all shadow-sm">${dispNo}${flagBadge}</button>`;
+      gridHtml += `<button id="review-grid-btn-${idx}" type="button" onclick="document.getElementById('review-q-item-${idx}').scrollIntoView({behavior: 'smooth', block: 'center'})" class="relative h-8 rounded-lg font-bold text-xs ${bgClass} border hover:opacity-90 transition-all shadow-sm">${dispNo}${imgGridBadge}${flagBadge}</button>`;
     });
     gridHtml += '</div>';
 
@@ -13604,11 +13611,12 @@ if (typeof window !== 'undefined') {
             <div class="flex items-center justify-between gap-2 mb-1 flex-wrap">
               <div class="flex items-center gap-1.5 flex-wrap">
                 <label class="block text-[11px] font-semibold text-slate-600">โจทย์ปัญหา</label>
-                ${String(q.text || '').includes('[🖼️') && parseQuestionRichContent(q.text).imageUrls.length === 0 ? `<span class="text-[10px] font-bold text-amber-800 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full">🖼️ ข้อนี้ต้องแนบรูป</span>` : ''}
+                <span id="review-q-need-img-badge-${idx}" class="${String(q.text || '').includes('[🖼️') && parseQuestionRichContent(q.text).imageUrls.length === 0 ? '' : 'hidden '}text-[10px] font-bold text-amber-800 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full">🖼️ ข้อนี้ต้องแนบรูป</span>
               </div>
-              <div class="flex items-center gap-1.5">
+              <div class="flex items-center gap-1.5 flex-wrap">
                 <button type="button" onclick="startCropFromReviewSource(${idx})" class="text-[11px] font-bold text-amber-700 hover:text-amber-800 bg-amber-50 hover:bg-amber-100 px-2 py-0.5 rounded-lg border border-amber-200/80 transition-colors cursor-pointer">✂️ ครอปจากไฟล์</button>
                 <button type="button" onclick="attachImageToReviewQuestion(${idx})" class="text-[11px] font-bold text-indigo-600 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-2 py-0.5 rounded-lg border border-indigo-200/80 transition-colors cursor-pointer">🖼️ อัปโหลดรูป</button>
+                <button type="button" id="btn-apply-review-img-${idx}" onclick="openApplyReviewImageModal(${idx})" class="${parseQuestionRichContent(q.text).imageUrls.length > 0 ? '' : 'hidden '}text-[11px] font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded-lg border border-emerald-200/80 transition-colors cursor-pointer">📋 ใช้รูปนี้กับข้ออื่น</button>
                 <button type="button" id="btn-remove-review-img-${idx}" onclick="removeImageFromReviewQuestion(${idx})" class="${parseQuestionRichContent(q.text).imageUrls.length > 0 ? '' : 'hidden '}text-[11px] font-bold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-2 py-0.5 rounded-lg border border-rose-200/80 transition-colors cursor-pointer">🗑️ ลบรูป</button>
               </div>
             </div>
@@ -17862,10 +17870,15 @@ if (typeof window !== 'undefined') {
 
   function syncReviewQuestionImagePreview(idx, textVal) {
     const parsed = parseQuestionRichContent(textVal);
+    const hasImg = parsed.imageUrls.length > 0;
+    const needsImg = String(textVal || '').includes('[🖼️') && !hasImg;
     const prevBox = document.getElementById(`review-q-img-preview-${idx}`);
     const remBtn = document.getElementById(`btn-remove-review-img-${idx}`);
+    const applyBtn = document.getElementById(`btn-apply-review-img-${idx}`);
+    const cardNeedBadge = document.getElementById(`review-q-need-img-badge-${idx}`);
+    const gridNeedBadge = document.getElementById(`review-grid-img-badge-${idx}`);
     if (prevBox) {
-      if (parsed.imageUrls.length > 0) {
+      if (hasImg) {
         prevBox.innerHTML = parsed.imageUrls.map(u => `<img src="${escapeHtml(u)}" class="h-20 w-auto rounded-lg border border-slate-200 object-contain bg-white p-0.5 cursor-zoom-in" onclick="previewQuestionImage('${escapeHtml(u)}')">`).join('');
         prevBox.classList.remove('hidden');
       } else {
@@ -17873,8 +17886,135 @@ if (typeof window !== 'undefined') {
         prevBox.classList.add('hidden');
       }
     }
-    if (remBtn) {
-      remBtn.classList.toggle('hidden', parsed.imageUrls.length === 0);
+    if (remBtn) remBtn.classList.toggle('hidden', !hasImg);
+    if (applyBtn) applyBtn.classList.toggle('hidden', !hasImg);
+    if (cardNeedBadge) cardNeedBadge.classList.toggle('hidden', !needsImg);
+    if (gridNeedBadge) gridNeedBadge.classList.toggle('hidden', !needsImg);
+  }
+
+  function getReviewQuestionTextAt(idx) {
+    const wrap = document.querySelector(`[data-review-q-wrap="${idx}"]`);
+    const ta = wrap ? wrap.querySelector('.review-q-text') : null;
+    if (ta) return ta.value;
+    return (typeof currentQuestions !== 'undefined' && currentQuestions && currentQuestions[idx]) ? (currentQuestions[idx].text || '') : '';
+  }
+
+  function getReviewDispNo(idx) {
+    const q = (typeof currentQuestions !== 'undefined' && currentQuestions) ? currentQuestions[idx] : null;
+    return Number((q && (q.qNo || q.no)) || (idx + 1));
+  }
+
+  function detectContiguousNeedImageRange(anchorIdx) {
+    const total = (typeof currentQuestions !== 'undefined' && Array.isArray(currentQuestions)) ? currentQuestions.length : 0;
+    if (total === 0) return { indices: [anchorIdx], rangeStr: String(anchorIdx + 1) };
+
+    const needsImgAt = (i) => {
+      const txt = getReviewQuestionTextAt(i);
+      return String(txt || '').includes('[🖼️') && parseQuestionRichContent(txt).imageUrls.length === 0;
+    };
+
+    let start = anchorIdx;
+    let end = anchorIdx;
+    while (start > 0 && needsImgAt(start - 1)) start--;
+    while (end < total - 1 && needsImgAt(end + 1)) end++;
+
+    const indices = [];
+    for (let i = start; i <= end; i++) indices.push(i);
+    const startNo = getReviewDispNo(start);
+    const endNo = getReviewDispNo(end);
+    const rangeStr = start === end ? String(startNo) : `${startNo}-${endNo}`;
+    return { indices, rangeStr };
+  }
+
+  function parseQuestionRangeToIndices(rangeStr) {
+    const total = (typeof currentQuestions !== 'undefined' && Array.isArray(currentQuestions)) ? currentQuestions.length : 0;
+    const dispToIdx = new Map();
+    for (let i = 0; i < total; i++) {
+      dispToIdx.set(getReviewDispNo(i), i);
+    }
+    const result = new Set();
+    String(rangeStr || '').split(/[,;\s]+/).forEach(part => {
+      const p = part.trim();
+      if (!p) return;
+      const m = p.match(/^(\d+)\s*[-–ถึง]+\s*(\d+)$/);
+      if (m) {
+        const a = Math.min(parseInt(m[1], 10), parseInt(m[2], 10));
+        const b = Math.max(parseInt(m[1], 10), parseInt(m[2], 10));
+        for (let n = a; n <= b; n++) {
+          if (dispToIdx.has(n)) result.add(dispToIdx.get(n));
+        }
+      } else if (/^\d+$/.test(p)) {
+        const n = parseInt(p, 10);
+        if (dispToIdx.has(n)) result.add(dispToIdx.get(n));
+      }
+    });
+    return [...result].sort((a, b) => a - b);
+  }
+
+  function applyImageUrlToReviewIndices(url, indices) {
+    if (!url || !Array.isArray(indices)) return 0;
+    let applied = 0;
+    indices.forEach(i => {
+      const wrap = document.querySelector(`[data-review-q-wrap="${i}"]`);
+      const ta = wrap ? wrap.querySelector('.review-q-text') : null;
+      if (ta) {
+        let val = ta.value.replace(/\[IMG:https?:\/\/[^\]\s]+\]\s*/g, '').replace(/\[🖼️[^\]]*\]\s*/g, '');
+        ta.value = `[IMG:${url}]\n` + val;
+        if (typeof currentQuestions !== 'undefined' && currentQuestions && currentQuestions[i]) {
+          currentQuestions[i].text = ta.value;
+        }
+        syncReviewQuestionImagePreview(i, ta.value);
+        applied++;
+      }
+    });
+    return applied;
+  }
+
+  async function openApplyReviewImageModal(idx, isAutoPrompt = false) {
+    const txt = getReviewQuestionTextAt(idx);
+    const parsed = parseQuestionRichContent(txt);
+    const url = parsed.imageUrls[0];
+    if (!url || typeof Swal === 'undefined') return;
+
+    const suggested = detectContiguousNeedImageRange(idx);
+    const dispNo = getReviewDispNo(idx);
+    const defaultVal = suggested.indices.length > 1 ? suggested.rangeStr : String(dispNo);
+
+    const res = await Swal.fire({
+      title: isAutoPrompt ? `แนบรูปข้อ ${dispNo} สำเร็จ!` : `ใช้รูปข้อ ${dispNo} กับข้ออื่น`,
+      html: `
+        <div class="text-left space-y-2.5 text-xs sm:text-sm">
+          <div class="flex justify-center bg-slate-50 border border-slate-200 rounded-xl p-2">
+            <img src="${escapeHtml(url)}" class="max-h-36 w-auto rounded-lg object-contain">
+          </div>
+          ${isAutoPrompt && suggested.indices.length > 1
+            ? `<div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs leading-relaxed">💡 ระบบพบข้อที่ติดกัน (<b>ข้อ ${escapeHtml(suggested.rangeStr)}</b>) ต้องการรูปภาพประกอบเหมือนกัน กดยืนยันเพื่อนำรูปนี้ไปใช้ร่วมกันได้เลย</div>`
+            : `<div class="text-xs text-slate-600">ระบุเลขข้อหรือช่วงข้อที่ต้องการใช้รูปนี้ร่วมกัน (เช่น <code class="px-1 py-0.5 bg-slate-100 rounded">16-20</code> หรือ <code class="px-1 py-0.5 bg-slate-100 rounded">16,18,19</code>)</div>`
+          }
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">ช่วงข้อที่จะใช้รูปนี้:</label>
+            <input id="swal-img-range-input" type="text" value="${escapeHtml(defaultVal)}" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500" placeholder="เช่น 16-20">
+          </div>
+        </div>
+      `,
+      showCancelButton: true,
+      confirmButtonText: `นำไปใช้กับข้อที่ระบุ`,
+      cancelButtonText: isAutoPrompt ? 'ใช้เฉพาะข้อนี้' : 'ยกเลิก',
+      confirmButtonColor: '#059669',
+      preConfirm: () => {
+        const v = document.getElementById('swal-img-range-input')?.value?.trim();
+        const targetIndices = parseQuestionRangeToIndices(v);
+        if (targetIndices.length === 0) {
+          Swal.showValidationMessage('ไม่พบเลขข้อที่ตรงกับรูปแบบ กรุณาระบุเช่น 16-20');
+          return false;
+        }
+        return targetIndices;
+      }
+    });
+
+    if (res.isConfirmed && Array.isArray(res.value)) {
+      const count = applyImageUrlToReviewIndices(url, res.value);
+      showToast('success', `นำรูปไปใช้กับข้อสอบ ${count} ข้อเรียบร้อย (อย่าลืมกดบันทึก)`);
     }
   }
 
@@ -17900,6 +18040,10 @@ if (typeof window !== 'undefined') {
         currentQuestions[idx].text = ta.value;
       }
       syncReviewQuestionImagePreview(idx, ta.value);
+      const contiguous = detectContiguousNeedImageRange(idx);
+      if (contiguous.indices.length > 1) {
+        setTimeout(() => openApplyReviewImageModal(idx, true), 150);
+      }
     }
     return url;
   }
@@ -18079,6 +18223,7 @@ if (typeof window !== 'undefined') {
   window.toggleExamPassageCard = toggleExamPassageCard;
   window.attachImageToReviewQuestion = attachImageToReviewQuestion;
   window.removeImageFromReviewQuestion = removeImageFromReviewQuestion;
+  window.openApplyReviewImageModal = openApplyReviewImageModal;
   window.startCropFromReviewSource = startCropFromReviewSource;
   window.toggleExamGridMobile = toggleExamGridMobile;
   window.handleNextOrSubmitExam = handleNextOrSubmitExam;
