@@ -118,7 +118,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 text-brand-700 border border-brand-200/70 rounded-full font-bold">BETA 30.11.21.00</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 text-brand-700 border border-brand-200/70 rounded-full font-bold">BETA 30.11.22.19</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -2650,6 +2650,22 @@
               <span class="sm:hidden">ออโต้</span>
             </span>
           </label>
+
+          <!-- ปุ่มสลับข้อ (Question Shuffle) -->
+          <button id="btn-shuffle-questions" onclick="toggleExamShuffleQuestions()" type="button"
+            class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 border border-transparent dark:border-slate-700 transition-colors cursor-pointer select-none"
+            title="สุ่มสลับลำดับข้อสอบ (เฉพาะหน้าจอของคุณ)">
+            <i data-lucide="shuffle" class="w-3.5 h-3.5"></i>
+            <span>สลับข้อ</span>
+          </button>
+
+          <!-- ปุ่มสลับช้อยส์ (Choice Shuffle) -->
+          <button id="btn-shuffle-choices" onclick="toggleExamShuffleChoices()" type="button"
+            class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 border border-transparent dark:border-slate-700 transition-colors cursor-pointer select-none"
+            title="สุ่มสลับตำแหน่งตัวเลือก ก-ง และย้ายเฉลยตามอัตโนมัติ">
+            <i data-lucide="dices" class="w-3.5 h-3.5"></i>
+            <span>สลับช้อยส์</span>
+          </button>
 
           <!-- Admin/Assistant Exclusive: ปุ่มเตรียมโปรโมท -->
           <button id="btn-exam-promo" onclick="togglePromoQueueFromExam()" class="hidden px-3 py-1.5 text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 border border-indigo-200 dark:border-indigo-800/60 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs" title="เพิ่มข้อนี้เข้าคิวเตรียมโปรโมท">
@@ -12075,7 +12091,11 @@ if (typeof window !== 'undefined') {
           Swal.fire('ไม่พบข้อสอบ', 'ชุดข้อสอบนี้ยังไม่มีโจทย์', 'info');
           return;
         }
-        currentQuestions = questions;
+        originalExamQuestions = cloneExamQuestionsList(questions);
+        isShuffleQuestions = false;
+        isShuffleChoices = false;
+        examShufflePlan = null;
+        currentQuestions = cloneExamQuestionsList(originalExamQuestions);
         currentQuestionIndex = 0;
         userAnswers = {};
         revealedQuestions = {};
@@ -12087,9 +12107,15 @@ if (typeof window !== 'undefined') {
         // ตรวจสอบ In-Progress Draft เฉพาะของ Profile ตนเอง
         const draft = !isRetake ? getProfileDraft(batchId) : null;
         if (draft && draft.answers && Object.keys(draft.answers).length > 0) {
+          if (draft.shufflePlan) {
+            isShuffleQuestions = Boolean(draft.shufflePlan.shuffleQ);
+            isShuffleChoices = Boolean(draft.shufflePlan.shuffleC);
+            examShufflePlan = draft.shufflePlan;
+            currentQuestions = applyShufflePlanToQuestions(originalExamQuestions, examShufflePlan);
+          }
           userAnswers = draft.answers || {};
           examSecondsElapsed = draft.seconds || 0;
-          currentQuestionIndex = draft.currentIndex || 0;
+          currentQuestionIndex = Math.min(draft.currentIndex || 0, Math.max(0, currentQuestions.length - 1));
           revealedQuestions = draft.revealed || {};
           showToast('info', `โหลดข้อสอบที่คุณทำค้างไว้แล้ว (${Object.keys(userAnswers).length}/${currentQuestions.length} ข้อ)`);
         }
@@ -12190,7 +12216,8 @@ if (typeof window !== 'undefined') {
         answers: userAnswers,
         seconds: examSecondsElapsed,
         currentIndex: currentQuestionIndex,
-        revealed: revealedQuestions
+        revealed: revealedQuestions,
+        shufflePlan: examShufflePlan
       }, true);
     }
     stopExamTimer();
@@ -12446,6 +12473,151 @@ if (typeof window !== 'undefined') {
     if (tReveal && tReveal.checked !== isInstantRevealMode) tReveal.checked = isInstantRevealMode;
     if (tNext && tNext.checked !== isAutoNextMode) tNext.checked = isAutoNextMode;
     applyExamDarkMode(isExamDarkMode);
+    syncExamShuffleButtonsUI();
+  }
+
+  let originalExamQuestions = [];
+  let isShuffleQuestions = false;
+  let isShuffleChoices = false;
+  let examShufflePlan = null;
+
+  function cloneExamQuestionsList(list) {
+    return (Array.isArray(list) ? list : []).map(q => ({
+      ...q,
+      choices: Array.isArray(q.choices) ? q.choices.map(c => ({ ...c })) : []
+    }));
+  }
+
+  function fisherYatesShuffle(arr) {
+    const out = arr.slice();
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
+  }
+
+  function isChoiceOrderDependent(text) {
+    return /ถูกทุกข้อ|ผิดทุกข้อ|ไม่มีข้อ.*ถูก|ไม่มีคำตอบ|ถูกทั้ง|ผิดทั้ง|ทั้ง\s*[กขคง]|ข้อ\s*[กขคง]\s*และ/i.test(String(text || ''));
+  }
+
+  function buildExamShufflePlan(origList, shuffleQ, shuffleC) {
+    const n = origList.length;
+    const baseIndices = Array.from({ length: n }, (_, i) => i);
+    const qOrder = shuffleQ ? fisherYatesShuffle(baseIndices) : baseIndices;
+    const cOrders = {};
+
+    if (shuffleC) {
+      origList.forEach((q, origIdx) => {
+        const ch = Array.isArray(q.choices) ? q.choices : [];
+        if (ch.length <= 1) return;
+        const hasDependent = ch.some(c => isChoiceOrderDependent(c.text));
+        if (hasDependent) return; // Smart Lock: skip shuffling choices that reference other choices
+        const perm = fisherYatesShuffle(ch.map(c => c.key));
+        cOrders[origIdx] = perm;
+      });
+    }
+
+    return { shuffleQ: Boolean(shuffleQ), shuffleC: Boolean(shuffleC), qOrder, cOrders };
+  }
+
+  function applyShufflePlanToQuestions(origList, plan) {
+    if (!Array.isArray(origList) || origList.length === 0) return [];
+    if (!plan || (!plan.shuffleQ && !plan.shuffleC)) return cloneExamQuestionsList(origList);
+
+    const qOrder = Array.isArray(plan.qOrder) && plan.qOrder.length === origList.length
+      ? plan.qOrder
+      : Array.from({ length: origList.length }, (_, i) => i);
+    const cOrders = plan.cOrders || {};
+
+    return qOrder.map((origIdx) => {
+      const srcQ = origList[origIdx];
+      if (!srcQ) return null;
+      const cloned = {
+        ...srcQ,
+        choices: Array.isArray(srcQ.choices) ? srcQ.choices.map(c => ({ ...c })) : []
+      };
+      const perm = cOrders[origIdx];
+      if (plan.shuffleC && Array.isArray(perm) && perm.length === cloned.choices.length) {
+        const originalKeys = cloned.choices.map(c => c.key);
+        const byOldKey = new Map(cloned.choices.map(c => [c.key, c]));
+        let newAnswer = cloned.answer;
+        const newChoices = perm.map((oldKey, pos) => {
+          const origChoice = byOldKey.get(oldKey);
+          const newKey = originalKeys[pos];
+          if (oldKey === cloned.answer) newAnswer = newKey;
+          return { key: newKey, text: origChoice ? origChoice.text : '' };
+        });
+        cloned.choices = newChoices;
+        cloned.answer = newAnswer;
+      }
+      return cloned;
+    }).filter(Boolean);
+  }
+
+  function syncExamShuffleButtonsUI() {
+    const btnQ = document.getElementById('btn-shuffle-questions');
+    const btnC = document.getElementById('btn-shuffle-choices');
+    const hideControls = Boolean(isExamSubmitted || isReviewMode);
+    if (btnQ) {
+      btnQ.classList.toggle('hidden', hideControls);
+      btnQ.className = (hideControls ? 'hidden ' : 'inline-flex ') +
+        'items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer select-none ' +
+        (isShuffleQuestions
+          ? 'bg-brand-600 text-white border-brand-600 shadow-xs'
+          : 'bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-transparent dark:border-slate-700');
+    }
+    if (btnC) {
+      btnC.classList.toggle('hidden', hideControls);
+      btnC.className = (hideControls ? 'hidden ' : 'inline-flex ') +
+        'items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer select-none ' +
+        (isShuffleChoices
+          ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+          : 'bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-transparent dark:border-slate-700');
+    }
+  }
+
+  async function applyExamShuffleToggle(nextShuffleQ, nextShuffleC, toastMsg) {
+    if (isExamSubmitted || isReviewMode || originalExamQuestions.length === 0) return;
+    const hasAnswers = Object.keys(userAnswers || {}).length > 0;
+    if (hasAnswers) {
+      const res = await Swal.fire({
+        title: 'จัดเรียงข้อสอบใหม่?',
+        text: 'คุณตอบคำถามไปแล้วบางข้อ หากสลับตำแหน่งตอนนี้ระบบจะล้างคำตอบรอบนี้เพื่อเริ่มทำใหม่',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'ยืนยันสุ่มใหม่',
+        cancelButtonText: 'ยกเลิก',
+        confirmButtonColor: '#4f46e5'
+      });
+      if (!res.isConfirmed) return;
+      userAnswers = {};
+      revealedQuestions = {};
+      if (currentExamBatch && !currentExamBatch.isVirtual) {
+        clearProfileDraft(currentExamBatch.batchId);
+      }
+    }
+
+    isShuffleQuestions = nextShuffleQ;
+    isShuffleChoices = nextShuffleC;
+    examShufflePlan = (isShuffleQuestions || isShuffleChoices)
+      ? buildExamShufflePlan(originalExamQuestions, isShuffleQuestions, isShuffleChoices)
+      : null;
+    currentQuestions = applyShufflePlanToQuestions(originalExamQuestions, examShufflePlan);
+    currentQuestionIndex = 0;
+    updateExamSidebar();
+    renderCurrentQuestion();
+    showToast('info', toastMsg);
+  }
+
+  function toggleExamShuffleQuestions() {
+    const next = !isShuffleQuestions;
+    applyExamShuffleToggle(next, isShuffleChoices, next ? '🔀 สุ่มลำดับข้อสอบเรียบร้อยแล้ว' : 'เรียงลำดับข้อสอบตามต้นฉบับแล้ว');
+  }
+
+  function toggleExamShuffleChoices() {
+    const next = !isShuffleChoices;
+    applyExamShuffleToggle(isShuffleQuestions, next, next ? '🎲 สุ่มตำแหน่งตัวเลือก (ก–ง) เรียบร้อยแล้ว' : 'เรียงตัวเลือกตามต้นฉบับแล้ว');
   }
 
   function jumpToQuestion(idx) {
@@ -12758,7 +12930,8 @@ if (typeof window !== 'undefined') {
         answers: userAnswers,
         seconds: examSecondsElapsed,
         currentIndex: currentQuestionIndex,
-        revealed: revealedQuestions
+        revealed: revealedQuestions,
+        shufflePlan: examShufflePlan
       });
     }
     
@@ -12792,7 +12965,8 @@ if (typeof window !== 'undefined') {
         answers: userAnswers,
         seconds: examSecondsElapsed,
         currentIndex: currentQuestionIndex,
-        revealed: revealedQuestions
+        revealed: revealedQuestions,
+        shufflePlan: examShufflePlan
       });
     }
 
@@ -18234,6 +18408,8 @@ if (typeof window !== 'undefined') {
   window.toggleExamPassageCard = toggleExamPassageCard;
   window.attachImageToReviewQuestion = attachImageToReviewQuestion;
   window.removeImageFromReviewQuestion = removeImageFromReviewQuestion;
+  window.toggleExamShuffleQuestions = toggleExamShuffleQuestions;
+  window.toggleExamShuffleChoices = toggleExamShuffleChoices;
   window.openApplyReviewImageModal = openApplyReviewImageModal;
   window.startCropFromReviewSource = startCropFromReviewSource;
   window.toggleExamGridMobile = toggleExamGridMobile;
