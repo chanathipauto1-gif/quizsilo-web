@@ -118,7 +118,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 text-brand-700 border border-brand-200/70 rounded-full font-bold">BETA 30.11.23.41</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 text-brand-700 border border-brand-200/70 rounded-full font-bold">BETA 01.12.00.16</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -2887,33 +2887,37 @@
 <section id="page-dashboard" class="space-y-3 sm:space-y-5">
 
   <!-- Guest Quota & Login Encouragement Banner -->
-  <div id="dash-guest-quota-banner" class="hidden p-4 rounded-3xl bg-gradient-to-r from-amber-50 via-orange-50 to-amber-50 border border-amber-200/90 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
-    <div class="flex items-center gap-3.5">
-      <div class="w-11 h-11 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center text-xl shrink-0 shadow-2xs">📢</div>
+  <div id="dash-guest-quota-banner" class="hidden p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-amber-50 via-orange-50/80 to-amber-50 border border-amber-200/90 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5 shadow-xs">
+    <div class="flex items-start sm:items-center gap-3.5">
+      <div class="w-11 h-11 rounded-2xl bg-amber-100 text-amber-700 border border-amber-200/70 flex items-center justify-center shrink-0 shadow-2xs">
+        <i data-lucide="sparkles" class="w-5 h-5"></i>
+      </div>
       <div>
-        <div class="font-extrabold text-amber-950 text-sm flex items-center gap-2">
+        <div class="font-extrabold text-amber-950 text-sm flex items-center gap-2 flex-wrap">
           <span>คุณกำลังใช้งานในโหมดผู้เยี่ยมชม (Guest Mode)</span>
-          <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-200/80 text-amber-900 font-bold">ฝึกทำข้อสอบฟรี</span>
+          <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-amber-200/80 text-amber-950 font-bold">ฝึกทำข้อสอบฟรี</span>
         </div>
-        <div class="text-xs text-amber-800 font-medium mt-0.5">สมัครสมาชิกหรือเข้าสู่ระบบฟรี เพื่อบันทึกสถิติผลสอบถาวร วิเคราะห์จุดอ่อนรายบุคคล และรับโควต้าแปลงข้อสอบ AI ฟรี 10 ไฟล์ (500 ข้อ)</div>
+        <div class="text-xs sm:text-[13px] text-amber-900/90 font-medium mt-1 leading-relaxed">สมัครสมาชิกหรือเข้าสู่ระบบฟรี เพื่อบันทึกสถิติผลสอบถาวร วิเคราะห์จุดอ่อนรายบุคคล และรับโควต้าแปลงข้อสอบ AI ฟรี 10 ไฟล์ (500 ข้อ)</div>
       </div>
     </div>
-    <button onclick="openAuthModal('signup')" class="px-4 py-2 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs shrink-0 cursor-pointer">
+    <button onclick="openAuthModal('signup')" class="min-h-[44px] w-full sm:w-auto px-5 py-2.5 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 active:scale-[0.98] text-white rounded-xl text-xs sm:text-sm font-bold transition-all shadow-sm shrink-0 cursor-pointer">
       สมัคร / เข้าสู่ระบบ (ฟรี)
     </button>
   </div>
 
   <!-- Progressive Profiling Prompt (Personalize your prep) -->
-  <div id="dash-profiling-card" class="hidden p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-blue-50 via-indigo-50 to-purple-50 border border-blue-200/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-    <div class="flex items-start gap-3.5">
-      <div class="w-10 h-10 rounded-2xl bg-brand-100 text-brand-700 flex items-center justify-center text-lg shrink-0 shadow-2xs">🎯</div>
+  <div id="dash-profiling-card" class="hidden p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-blue-50 via-indigo-50/90 to-purple-50 border border-blue-200/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+    <div class="flex items-start sm:items-center gap-3.5">
+      <div class="w-11 h-11 rounded-2xl bg-brand-100 text-brand-700 border border-brand-200/70 flex items-center justify-center shrink-0 shadow-2xs">
+        <i data-lucide="target" class="w-5 h-5"></i>
+      </div>
       <div>
-        <h4 class="font-extrabold text-slate-900 text-xs sm:text-sm">บอกเราเกี่ยวกับข้อมูลของคุณ</h4>
-        <p class="text-xs text-slate-600 mt-0.5">ระบุสนามสอบและเป้าหมายของคุณ เพื่อให้เราคัดสรรและเสนอข้อสอบได้ตรงกับความต้องการของคุณมากขึ้น</p>
+        <h4 class="font-extrabold text-slate-900 text-sm">บอกเราเกี่ยวกับข้อมูลของคุณ</h4>
+        <p class="text-xs sm:text-[13px] text-slate-600 mt-0.5 leading-relaxed">ระบุสนามสอบและเป้าหมายของคุณ เพื่อให้เราคัดสรรและเสนอข้อสอบได้ตรงกับความต้องการของคุณมากขึ้น</p>
       </div>
     </div>
-    <button onclick="openOnboardingModal(true)" class="px-3.5 py-2 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs shrink-0 cursor-pointer flex items-center gap-1.5">
-      <i data-lucide="sliders" class="w-3.5 h-3.5"></i>
+    <button onclick="openOnboardingModal(true)" class="min-h-[44px] w-full sm:w-auto px-4 py-2.5 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 active:scale-[0.98] text-white rounded-xl text-xs font-bold transition-all shadow-sm shrink-0 cursor-pointer flex items-center justify-center gap-2">
+      <i data-lucide="sliders" class="w-4 h-4"></i>
       <span>ระบุข้อมูลเป้าหมาย</span>
     </button>
   </div>
@@ -2928,7 +2932,7 @@
           <div class="h-3.5 w-64 bg-slate-100 rounded-lg"></div>
         </div>
       </div>
-      <div class="h-8 w-36 bg-slate-100 rounded-xl"></div>
+      <div class="h-10 w-36 bg-slate-100 rounded-xl"></div>
     </div>
     <div class="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between gap-4">
       <div class="h-3 w-40 bg-slate-100 rounded"></div>
@@ -2937,61 +2941,62 @@
   </div>
 
   <!-- Unified Homepage Welcome & Tier Banner -->
-  <div id="dash-welcome-card" class="bg-gradient-to-r from-brand-600 via-indigo-600 to-purple-600 rounded-2xl sm:rounded-3xl p-3.5 sm:p-7 text-white shadow-lg relative overflow-hidden">
-    <div class="absolute -right-8 -bottom-8 w-44 h-44 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
-    <div class="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3 sm:gap-5 relative z-10">
+  <div id="dash-welcome-card" class="bg-gradient-to-br from-brand-600 via-indigo-600 to-indigo-700 rounded-2xl sm:rounded-3xl p-4 sm:p-7 text-white shadow-lg shadow-indigo-950/10 relative overflow-hidden border border-indigo-400/20">
+    <div class="absolute -right-10 -top-10 w-52 h-52 bg-white/10 rounded-full blur-3xl pointer-events-none"></div>
+    <div class="absolute -left-10 -bottom-12 w-44 h-44 bg-purple-400/15 rounded-full blur-2xl pointer-events-none"></div>
+    <div class="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 sm:gap-6 relative z-10">
       
       <!-- User Greeting & Info -->
-      <div class="flex items-start sm:items-center gap-3 sm:gap-5 flex-1 min-w-0">
-        <div id="dash-hero-avatar-wrap" class="w-11 h-11 sm:w-16 sm:h-16 bg-white/20 backdrop-blur-md rounded-xl sm:rounded-2xl flex items-center justify-center border-2 border-white/40 shadow-inner shrink-0 overflow-hidden transition-transform hover:scale-105">
+      <div class="flex items-start sm:items-center gap-3.5 sm:gap-5 flex-1 min-w-0 w-full">
+        <div id="dash-hero-avatar-wrap" class="w-12 h-12 sm:w-16 sm:h-16 bg-white/15 backdrop-blur-md rounded-2xl flex items-center justify-center border border-white/35 shadow-inner shrink-0 overflow-hidden transition-transform duration-200 hover:scale-105">
           <img id="dash-hero-avatar-img" src="" class="w-full h-full object-cover hidden" alt="Avatar">
           <span id="dash-hero-avatar-fallback" class="text-xl sm:text-3xl">👤</span>
         </div>
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-2 flex-wrap">
-            <h1 class="text-sm sm:text-xl md:text-2xl font-black tracking-tight leading-snug">
-              สวัสดี <span id="dash-hero-name" class="underline decoration-amber-300 decoration-wavy">ผู้ฝึกซ้อม</span> 👋
+            <h1 class="text-base sm:text-xl md:text-2xl font-extrabold tracking-tight leading-snug">
+              สวัสดี <span id="dash-hero-name" class="text-amber-200">ผู้ฝึกซ้อม</span>
             </h1>
-            <span id="dash-hero-badge" class="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-extrabold bg-white/20 border border-white/30 tracking-wide uppercase">ผู้ฝึกซ้อม</span>
+            <span id="dash-hero-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-white/15 border border-white/25 tracking-wide uppercase backdrop-blur-xs">ผู้ฝึกซ้อม</span>
           </div>
-          <p class="hidden sm:block text-sm text-indigo-100 mt-1 font-medium leading-relaxed">
+          <p class="hidden sm:block text-sm text-indigo-100/95 mt-1 font-medium leading-relaxed">
             ยินดีต้อนรับสู่ <span class="font-bold text-white">QuizSilo</span> คลังข้อสอบอัจฉริยะสำหรับคนเตรียมสอบ
           </p>
 
           <!-- Merged Tier & Quota Bar inside Welcome Banner -->
-          <div class="mt-1.5 sm:mt-3 pt-1.5 sm:pt-3 border-t border-white/15 max-w-xl">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px] sm:text-xs text-indigo-100 font-bold mb-1">
+          <div class="mt-2 sm:mt-3 pt-2 sm:pt-3 border-t border-white/15 max-w-xl">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs text-indigo-100 font-semibold mb-1.5">
               <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                <span id="dash-tier-icon-wrap" class="w-4 h-4 sm:w-5 sm:h-5 rounded-md sm:rounded-lg bg-white/20 flex items-center justify-center text-[10px] sm:text-xs">👑</span>
-                <span class="text-indigo-200 font-normal">ระดับ:</span>
-                <span id="dash-tier-name-badge" class="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-extrabold bg-white/20 border border-white/30 text-white">Super Admin</span>
-                <span id="dash-quota-summary-text" class="text-amber-300 font-bold ml-0.5">โควต้า: ไม่จำกัด (Unlimited 🚀)</span>
+                <span id="dash-tier-icon-wrap" class="w-5 h-5 rounded-lg bg-white/20 flex items-center justify-center text-xs">👑</span>
+                <span class="text-indigo-100 font-normal">ระดับ:</span>
+                <span id="dash-tier-name-badge" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-white/20 border border-white/30 text-white">Super Admin</span>
+                <span id="dash-quota-summary-text" class="text-amber-200 font-bold ml-0.5">โควต้า: ไม่จำกัด (Unlimited 🚀)</span>
               </div>
-              <div id="dash-quota-numbers-wrap" class="flex items-center gap-2 text-[10px] sm:text-[11px] font-semibold text-white/90 hidden">
+              <div id="dash-quota-numbers-wrap" class="flex items-center gap-2 text-[11px] font-semibold text-white/95 hidden">
                 <span id="dash-quota-files-text">ไฟล์คงเหลือ: 10/10 ไฟล์</span>
                 <span class="text-white/40">•</span>
                 <span id="dash-quota-questions-text">ข้อคงเหลือ: 500/500 ข้อ</span>
               </div>
             </div>
-            <div id="dash-quota-progress-container" class="w-full h-1.5 sm:h-2 bg-black/25 rounded-full overflow-hidden border border-white/20 hidden">
+            <div id="dash-quota-progress-container" class="w-full h-2 bg-black/25 rounded-full overflow-hidden border border-white/20 hidden">
               <div id="dash-quota-progress-bar" class="h-full bg-gradient-to-r from-emerald-400 to-amber-300 transition-all duration-500 rounded-full" style="width: 0%"></div>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- Action Buttons -->
-      <div class="flex items-center gap-2 shrink-0 w-full sm:w-auto">
-        <button onclick="openCustomQuizModal()" class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2.5 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 text-slate-900 rounded-xl text-xs font-black shadow-sm transition-all cursor-pointer whitespace-nowrap">
-          <i data-lucide="shuffle" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i>
+      <!-- Action Buttons (Touch-ready 44px+) -->
+      <div class="flex items-center gap-2 shrink-0 w-full lg:w-auto">
+        <button onclick="openCustomQuizModal()" class="min-h-[44px] flex-1 lg:flex-initial inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 active:scale-[0.98] text-slate-950 rounded-xl text-xs font-extrabold shadow-sm transition-all cursor-pointer whitespace-nowrap">
+          <i data-lucide="shuffle" class="w-4 h-4"></i>
           <span>สุ่มชุดข้อสอบ</span>
         </button>
-        <button onclick="switchPage('upload')" class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2.5 bg-white/20 hover:bg-white/30 border border-white/40 rounded-xl text-xs font-bold text-white transition-all shadow-xs cursor-pointer whitespace-nowrap">
-          <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i>
+        <button onclick="switchPage('upload')" class="min-h-[44px] flex-1 lg:flex-initial inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-white/15 hover:bg-white/25 active:scale-[0.98] border border-white/35 rounded-xl text-xs font-bold text-white transition-all shadow-xs cursor-pointer whitespace-nowrap backdrop-blur-xs">
+          <i data-lucide="cloud-upload" class="w-4 h-4"></i>
           <span>นำเข้าไฟล์</span>
         </button>
-        <button onclick="loadUserDashboard(true)" class="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 sm:px-3 sm:py-2.5 bg-white/15 hover:bg-white/25 border border-white/30 rounded-xl text-xs font-bold text-white transition-all shadow-xs cursor-pointer shrink-0" title="รีเฟรชสถิติ">
-          <i data-lucide="refresh-cw" id="dash-refresh-icon" class="w-3.5 h-3.5"></i>
+        <button onclick="loadUserDashboard(true)" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 bg-white/15 hover:bg-white/25 active:scale-[0.98] border border-white/30 rounded-xl text-xs font-bold text-white transition-all shadow-xs cursor-pointer shrink-0 backdrop-blur-xs" title="รีเฟรชสถิติ" aria-label="รีเฟรชสถิติ">
+          <i data-lucide="refresh-cw" id="dash-refresh-icon" class="w-4 h-4"></i>
           <span class="hidden sm:inline">รีเฟรช</span>
         </button>
       </div>
@@ -2999,98 +3004,98 @@
   </div>
 
   <!-- Collapsible Stats & Insights Section -->
-  <div class="bg-white/70 backdrop-blur-xs rounded-2xl sm:rounded-3xl border border-slate-200/80 p-2.5 sm:p-4 shadow-2xs space-y-2.5 sm:space-y-3">
-    <div class="flex items-center justify-between gap-2 px-1">
+  <div class="bg-white/85 backdrop-blur-xs rounded-2xl sm:rounded-3xl border border-slate-200/90 p-3 sm:p-5 shadow-xs space-y-3 sm:space-y-4">
+    <div class="flex items-center justify-between gap-2">
       <div class="flex items-center gap-2 min-w-0">
-        <span class="text-xs sm:text-sm font-extrabold text-slate-700 flex items-center gap-1.5 shrink-0">
-          <i data-lucide="bar-chart-3" class="w-4 h-4 text-brand-600"></i>
-          <span>สถิติการฝึกซ้อม</span>
-        </span>
-        <span id="dash-stats-collapsed-summary" class="hidden text-[11px] font-semibold text-slate-500 truncate"></span>
+        <div class="w-7 h-7 rounded-lg bg-brand-50 text-brand-600 border border-brand-100 flex items-center justify-center shrink-0">
+          <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+        </div>
+        <span class="text-xs sm:text-sm font-extrabold text-slate-800 shrink-0">สถิติการฝึกซ้อม</span>
+        <span id="dash-stats-collapsed-summary" class="hidden text-xs font-semibold text-slate-600 truncate"></span>
       </div>
-      <button id="btn-toggle-dash-stats" type="button" onclick="toggleDashStatsPanel()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-600 text-[11px] font-bold transition-colors shrink-0 cursor-pointer">
+      <button id="btn-toggle-dash-stats" type="button" onclick="toggleDashStatsPanel()" class="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 border border-slate-200/70 text-slate-700 text-xs font-bold transition-colors shrink-0 cursor-pointer">
         <span id="dash-stats-toggle-text">ซ่อนสถิติ</span>
-        <i id="dash-stats-toggle-icon" data-lucide="chevron-up" class="w-3.5 h-3.5 transition-transform"></i>
+        <i id="dash-stats-toggle-icon" data-lucide="chevron-up" class="w-4 h-4 transition-transform"></i>
       </button>
     </div>
 
-    <div id="dash-stats-collapsible-body" class="space-y-2.5 sm:space-y-3">
+    <div id="dash-stats-collapsible-body" class="space-y-3 sm:space-y-4">
       <!-- 4 Bento Stat Cards (Mobile Optimized: 2x2 Compact Grid, Tablet/PC: 4 Columns) -->
-      <div class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3.5">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         
         <!-- Stat 1: ชุดข้อสอบที่ทำแล้ว + Streak -->
-        <div class="bg-white p-2.5 sm:p-4 rounded-2xl border border-slate-200/80 shadow-2xs hover:shadow-sm transition-shadow">
-          <div class="flex items-center justify-between mb-1 sm:mb-2">
-            <span class="text-[11px] sm:text-xs font-bold text-slate-500 truncate">ชุดที่ฝึกซ้อมแล้ว</span>
-            <div class="w-6 h-6 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl bg-amber-50 text-amber-600 border border-amber-200/60 flex items-center justify-center shrink-0">
-              <i data-lucide="book-check" class="w-3 h-3 sm:w-4 sm:h-4"></i>
+        <div class="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs hover:border-brand-200 hover:shadow-md transition-all duration-200">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span class="text-xs font-bold text-slate-600 truncate">ชุดที่ฝึกซ้อมแล้ว</span>
+            <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-amber-50 text-amber-600 border border-amber-200/70 flex items-center justify-center shrink-0">
+              <i data-lucide="book-check" class="w-4 h-4"></i>
             </div>
           </div>
-          <div class="flex items-baseline gap-1 sm:gap-1.5">
-            <span id="stat-total-attempts" class="text-lg sm:text-2xl font-extrabold text-slate-800 tracking-tight">0</span>
-            <span class="text-[10px] sm:text-xs font-semibold text-slate-400">รอบ</span>
+          <div class="flex items-baseline gap-1.5 tabular-nums">
+            <span id="stat-total-attempts" class="text-xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">0</span>
+            <span class="text-xs font-semibold text-slate-500">รอบ</span>
           </div>
-          <p id="stat-streak-badge" class="text-[10px] sm:text-[11px] font-bold text-orange-600 mt-1 truncate">🔥 ต่อเนื่อง 0 วัน</p>
+          <p id="stat-streak-badge" class="text-[11px] font-bold text-orange-700 mt-1.5 truncate">🔥 ต่อเนื่อง 0 วัน</p>
         </div>
 
         <!-- Stat 2: จำนวนข้อที่ทำทั้งหมด -->
-        <div class="bg-white p-2.5 sm:p-4 rounded-2xl border border-slate-200/80 shadow-2xs hover:shadow-sm transition-shadow">
-          <div class="flex items-center justify-between mb-1 sm:mb-2">
-            <span class="text-[11px] sm:text-xs font-bold text-slate-500 truncate">ข้อที่ฝึกทำทั้งหมด</span>
-            <div class="w-6 h-6 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl bg-blue-50 text-blue-600 border border-blue-200/60 flex items-center justify-center shrink-0">
-              <i data-lucide="check-circle-2" class="w-3 h-3 sm:w-4 sm:h-4"></i>
+        <div class="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs hover:border-brand-200 hover:shadow-md transition-all duration-200">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span class="text-xs font-bold text-slate-600 truncate">ข้อที่ฝึกทำทั้งหมด</span>
+            <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-blue-50 text-blue-600 border border-blue-200/70 flex items-center justify-center shrink-0">
+              <i data-lucide="check-circle-2" class="w-4 h-4"></i>
             </div>
           </div>
-          <div class="flex items-baseline gap-1 sm:gap-1.5">
-            <span id="stat-total-questions" class="text-lg sm:text-2xl font-extrabold text-slate-800 tracking-tight">0</span>
-            <span class="text-[10px] sm:text-xs font-semibold text-slate-400">ข้อ</span>
+          <div class="flex items-baseline gap-1.5 tabular-nums">
+            <span id="stat-total-questions" class="text-xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">0</span>
+            <span class="text-xs font-semibold text-slate-500">ข้อ</span>
           </div>
-          <p class="text-[10px] sm:text-[11px] text-slate-400 mt-1 truncate">สะสมจากการฝึกฝน</p>
+          <p class="text-[11px] font-medium text-slate-500 mt-1.5 truncate">สะสมจากการฝึกฝน</p>
         </div>
 
         <!-- Stat 3: คะแนนเฉลี่ยความถูกต้อง + แนวโน้ม & สูงสุด -->
-        <div class="bg-white p-2.5 sm:p-4 rounded-2xl border border-slate-200/80 shadow-2xs hover:shadow-sm transition-shadow">
-          <div class="flex items-center justify-between mb-1 sm:mb-2">
-            <span class="text-[11px] sm:text-xs font-bold text-slate-500 truncate">ความถูกต้องเฉลี่ย</span>
-            <div class="w-6 h-6 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200/60 flex items-center justify-center shrink-0">
-              <i data-lucide="trending-up" class="w-3 h-3 sm:w-4 sm:h-4"></i>
+        <div class="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs hover:border-brand-200 hover:shadow-md transition-all duration-200">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span class="text-xs font-bold text-slate-600 truncate">ความถูกต้องเฉลี่ย</span>
+            <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200/70 flex items-center justify-center shrink-0">
+              <i data-lucide="trending-up" class="w-4 h-4"></i>
             </div>
           </div>
-          <div class="flex items-baseline gap-1 sm:gap-1.5">
-            <span id="stat-avg-score" class="text-lg sm:text-2xl font-extrabold text-emerald-600 tracking-tight">0%</span>
-            <span class="text-[10px] sm:text-xs font-semibold text-slate-400">เฉลี่ย</span>
+          <div class="flex items-baseline gap-1.5 tabular-nums">
+            <span id="stat-avg-score" class="text-xl sm:text-3xl font-extrabold text-emerald-600 tracking-tight">0%</span>
+            <span class="text-xs font-semibold text-slate-500">เฉลี่ย</span>
           </div>
-          <div class="w-full bg-slate-100 h-1.5 rounded-full mt-1.5 overflow-hidden">
+          <div class="w-full bg-slate-100 h-1.5 rounded-full mt-2 overflow-hidden">
             <div id="stat-avg-score-bar" class="bg-emerald-500 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
           </div>
-          <p id="stat-score-trend" class="text-[10px] sm:text-[11px] font-semibold text-slate-500 mt-1 truncate">🏆 สูงสุด 0%</p>
+          <p id="stat-score-trend" class="text-[11px] font-semibold text-slate-600 mt-1.5 truncate">🏆 สูงสุด 0%</p>
         </div>
 
         <!-- Stat 4: เวลาเฉลี่ยต่อข้อ -->
-        <div class="bg-white p-2.5 sm:p-4 rounded-2xl border border-slate-200/80 shadow-2xs hover:shadow-sm transition-shadow">
-          <div class="flex items-center justify-between mb-1 sm:mb-2">
-            <span class="text-[11px] sm:text-xs font-bold text-slate-500 truncate">เวลาเฉลี่ยต่อข้อ</span>
-            <div class="w-6 h-6 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl bg-purple-50 text-purple-600 border border-purple-200/60 flex items-center justify-center shrink-0">
-              <i data-lucide="clock" class="w-3 h-3 sm:w-4 sm:h-4"></i>
+        <div class="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs hover:border-brand-200 hover:shadow-md transition-all duration-200">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span class="text-xs font-bold text-slate-600 truncate">เวลาเฉลี่ยต่อข้อ</span>
+            <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-purple-50 text-purple-600 border border-purple-200/70 flex items-center justify-center shrink-0">
+              <i data-lucide="clock" class="w-4 h-4"></i>
             </div>
           </div>
-          <div class="flex items-baseline gap-1 sm:gap-1.5">
-            <span id="stat-avg-time" class="text-lg sm:text-2xl font-extrabold text-slate-800 tracking-tight">-</span>
-            <span class="text-[10px] sm:text-xs font-semibold text-slate-400">ต่อข้อ</span>
+          <div class="flex items-baseline gap-1.5 tabular-nums">
+            <span id="stat-avg-time" class="text-xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">-</span>
+            <span class="text-xs font-semibold text-slate-500">ต่อข้อ</span>
           </div>
-          <p class="text-[10px] sm:text-[11px] text-slate-400 mt-1 truncate">เกณฑ์สอบ ~45-60 วิ/ข้อ</p>
+          <p class="text-[11px] font-medium text-slate-500 mt-1.5 truncate">เกณฑ์สอบ ~45-60 วิ/ข้อ</p>
         </div>
 
       </div>
 
       <!-- Category Accuracy Breakdown -->
-      <div id="dash-category-insights" class="hidden bg-white p-3 sm:p-4 rounded-2xl border border-slate-200/80 shadow-2xs space-y-2.5">
+      <div id="dash-category-insights" class="hidden bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200/90 shadow-2xs space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <span class="text-xs font-extrabold text-slate-700 flex items-center gap-1.5">
-            <span>🎯</span>
+          <span class="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
+            <i data-lucide="target" class="w-4 h-4 text-brand-600"></i>
             <span>ความแม่นยำแยกตามหมวดวิชา</span>
           </span>
-          <div id="dash-category-highlights" class="flex flex-wrap items-center gap-1.5 text-[10px] sm:text-[11px]"></div>
+          <div id="dash-category-highlights" class="flex flex-wrap items-center gap-1.5 text-[11px]"></div>
         </div>
         <div id="dash-category-bars" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
       </div>
@@ -3100,57 +3105,57 @@
   <!-- Zone: ชุดข้อสอบที่กำลังทำค้างไว้ (In-Progress) -->
   <div id="dash-in-progress-container" class="hidden"></div>
 
-  <!-- Segmented Switcher for Sub-tabs -->
+  <!-- Segmented Switcher for Sub-tabs (Touch-ready 44px+) -->
   <div class="flex justify-center my-2 sm:my-3">
-    <div class="bg-slate-100/90 p-1.5 rounded-2xl flex items-center border border-slate-200/80 shadow-inner">
+    <div class="bg-slate-100/90 p-1.5 rounded-2xl flex items-center gap-1 border border-slate-200/80 shadow-inner w-full sm:w-auto max-w-md sm:max-w-none">
       <!-- ฝั่งซ้าย: ชุดข้อสอบของฉัน -->
       <button id="btn-tab-my-batches" type="button" onclick="switchDashboardSubTab('my-batches')" 
-        class="flex items-center gap-2 px-4 sm:px-6 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all shadow-xs bg-white text-indigo-600">
-        <i data-lucide="folder-git-2" class="w-4 h-4"></i>
-        <span>ชุดข้อสอบของฉัน</span>
-        <span id="tab-badge-my-batches" class="px-2 py-0.5 rounded-full text-[10px] bg-indigo-50 text-indigo-600 font-bold border border-indigo-200/60">0</span>
+        class="min-h-[44px] flex-1 sm:flex-initial flex items-center justify-center gap-2 px-3.5 sm:px-6 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all shadow-xs bg-white text-indigo-600 cursor-pointer">
+        <i data-lucide="folder-git-2" class="w-4 h-4 shrink-0"></i>
+        <span class="truncate">ชุดข้อสอบของฉัน</span>
+        <span id="tab-badge-my-batches" class="px-2 py-0.5 rounded-full text-[10px] bg-indigo-50 text-indigo-600 font-bold border border-indigo-200/60 tabular-nums">0</span>
       </button>
       <!-- ฝั่งขวา: ประวัติการฝึกซ้อมล่าสุด -->
       <button id="btn-tab-recent-attempts" type="button" onclick="switchDashboardSubTab('recent-attempts')" 
-        class="flex items-center gap-2 px-4 sm:px-6 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all text-slate-600 hover:text-slate-900">
-        <i data-lucide="history" class="w-4 h-4"></i>
-        <span>ประวัติการฝึกซ้อมล่าสุด</span>
-        <span id="tab-badge-recent-attempts" class="px-2 py-0.5 rounded-full text-[10px] bg-slate-200 text-slate-700 font-bold">0</span>
+        class="min-h-[44px] flex-1 sm:flex-initial flex items-center justify-center gap-2 px-3.5 sm:px-6 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all text-slate-600 hover:text-slate-900 cursor-pointer">
+        <i data-lucide="history" class="w-4 h-4 shrink-0"></i>
+        <span class="truncate">ประวัติการฝึกซ้อม</span>
+        <span id="tab-badge-recent-attempts" class="px-2 py-0.5 rounded-full text-[10px] bg-slate-200 text-slate-700 font-bold tabular-nums">0</span>
       </button>
     </div>
   </div>
 
-  <!-- Zone 1: 📂 ชุดข้อสอบของฉัน (My Uploaded Batches) -->
+  <!-- Zone 1: ชุดข้อสอบของฉัน (My Uploaded Batches) -->
   <div id="dash-subview-my-batches" class="bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden">
-    <div class="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="p-4 sm:p-6 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
       <div>
-        <h2 class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2">
+        <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
           <i data-lucide="folder-git-2" class="w-5 h-5 text-indigo-600"></i>
           <span>ชุดข้อสอบของฉัน (My Uploaded Batches)</span>
         </h2>
-        <p class="text-xs text-slate-400 mt-0.5">ชุดข้อสอบที่คุณนำเข้าสู่ระบบ ตรวจสอบเฉลยให้ครบ 100% เพื่อเผยแพร่สู่คลังกลาง</p>
+        <p class="text-xs text-slate-500 mt-0.5">ชุดข้อสอบที่คุณนำเข้าสู่ระบบ ตรวจสอบเฉลยให้ครบ 100% เพื่อเผยแพร่สู่คลังกลาง</p>
       </div>
-      <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+      <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
         <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-bold">
-          <button type="button" id="my-view-toggle-folder" onclick="setMyLibraryViewMode('folder')" class="px-2.5 py-1 rounded-lg bg-white text-indigo-700 shadow-2xs transition-all flex items-center gap-1 cursor-pointer">
+          <button type="button" id="my-view-toggle-folder" onclick="setMyLibraryViewMode('folder')" class="min-h-[34px] px-3 py-1 rounded-lg bg-white text-indigo-700 shadow-2xs transition-all flex items-center gap-1.5 cursor-pointer">
             <i data-lucide="folder" class="w-3.5 h-3.5"></i>
             <span>โฟลเดอร์</span>
           </button>
-          <button type="button" id="my-view-toggle-table" onclick="setMyLibraryViewMode('table')" class="px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition-all flex items-center gap-1 cursor-pointer">
+          <button type="button" id="my-view-toggle-table" onclick="setMyLibraryViewMode('table')" class="min-h-[34px] px-3 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition-all flex items-center gap-1.5 cursor-pointer">
             <i data-lucide="list" class="w-3.5 h-3.5"></i>
             <span>ตาราง</span>
           </button>
         </div>
-        <div class="relative">
-          <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
-          <input type="text" id="dash-my-search" oninput="renderMyBatches()" placeholder="ค้นหา..." class="pl-8 pr-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs w-32 sm:w-40 focus:outline-none focus:ring-2 focus:ring-brand-500/20">
+        <div class="relative flex-1 sm:flex-initial">
+          <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+          <input type="text" id="dash-my-search" oninput="renderMyBatches()" placeholder="ค้นหาชุดข้อสอบ..." class="min-h-[40px] pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 w-full sm:w-44 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">
         </div>
-        <button type="button" onclick="createMyFolderModal()" class="inline-flex items-center gap-1 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold rounded-xl transition-all cursor-pointer">
+        <button type="button" onclick="createMyFolderModal()" class="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold rounded-xl transition-all cursor-pointer">
           <i data-lucide="folder-plus" class="w-3.5 h-3.5"></i>
           <span>สร้างโฟลเดอร์</span>
         </button>
-        <span id="dash-my-batches-count" class="text-xs font-bold text-indigo-600 bg-indigo-50 border border-indigo-200/60 px-3 py-1.5 rounded-full">0 รายการ</span>
-        <button onclick="switchPage('upload')" class="inline-flex items-center gap-1 px-3 py-1.5 bg-brand-50 hover:bg-brand-600 hover:text-white text-brand-700 text-xs font-bold rounded-xl transition-all shadow-xs cursor-pointer">
+        <span id="dash-my-batches-count" class="text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200/70 px-3 py-1.5 rounded-full tabular-nums">0 รายการ</span>
+        <button onclick="switchPage('upload')" class="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold rounded-xl transition-all shadow-xs cursor-pointer">
           <i data-lucide="plus" class="w-3.5 h-3.5"></i>
           <span>เพิ่มชุดใหม่</span>
         </button>
@@ -3158,9 +3163,9 @@
     </div>
 
     <!-- Personal Folder Breadcrumb -->
-    <div id="dash-my-folder-breadcrumb" class="hidden px-5 py-3 bg-slate-50/80 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+    <div id="dash-my-folder-breadcrumb" class="hidden px-4 sm:px-6 py-3 bg-slate-50/80 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-2 text-xs font-bold text-slate-700">
-        <button type="button" onclick="closeMyFolder()" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-xl text-xs font-bold transition-colors cursor-pointer">
+        <button type="button" onclick="closeMyFolder()" class="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-xl text-xs font-bold transition-colors cursor-pointer">
           <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
           <span>กลับหน้าโฟลเดอร์</span>
         </button>
@@ -3170,51 +3175,51 @@
           <span id="dash-my-folder-breadcrumb-name">โฟลเดอร์</span>
         </span>
       </div>
-      <span id="dash-my-folder-breadcrumb-count" class="text-xs font-bold text-slate-500 bg-white border border-slate-200 px-2.5 py-1 rounded-full">0 ชุด</span>
+      <span id="dash-my-folder-breadcrumb-count" class="text-xs font-bold text-slate-600 bg-white border border-slate-200 px-2.5 py-1 rounded-full tabular-nums">0 ชุด</span>
     </div>
 
     <!-- Personal Library Bulk Action Bar -->
-    <div id="dash-my-bulk-bar" class="hidden px-5 py-3 bg-indigo-950 text-white flex flex-wrap items-center justify-between gap-3">
+    <div id="dash-my-bulk-bar" class="hidden px-4 sm:px-6 py-3 bg-indigo-950 text-white flex flex-wrap items-center justify-between gap-3">
       <span class="px-2.5 py-1 rounded-xl bg-indigo-500/30 border border-indigo-400/40 text-xs font-bold text-indigo-100">
         เลือกแล้ว <span id="dash-my-bulk-count">0</span> ชุด
       </span>
       <div class="flex flex-wrap items-center gap-2">
-        <button type="button" onclick="bulkMoveMyBatches()" class="px-3.5 py-1.5 bg-indigo-500 hover:bg-indigo-400 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer">
+        <button type="button" onclick="bulkMoveMyBatches()" class="min-h-[38px] px-3.5 py-1.5 bg-indigo-500 hover:bg-indigo-400 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer">
           <i data-lucide="folder-input" class="w-3.5 h-3.5"></i>
           <span>ย้ายเข้าโฟลเดอร์</span>
         </button>
-        <button type="button" onclick="bulkDeleteMyBatches()" class="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer">
+        <button type="button" onclick="bulkDeleteMyBatches()" class="min-h-[38px] px-3.5 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer">
           <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
           <span>ลบชุดที่เลือก</span>
         </button>
-        <button type="button" onclick="clearMySelection()" class="px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-semibold transition-all cursor-pointer">
+        <button type="button" onclick="clearMySelection()" class="min-h-[38px] px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-semibold transition-all cursor-pointer">
           ยกเลิก
         </button>
       </div>
     </div>
 
     <!-- Personal Folder Grid View -->
-    <div id="dash-my-folder-grid" class="hidden p-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4"></div>
+    <div id="dash-my-folder-grid" class="hidden p-4 sm:p-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4"></div>
 
     <!-- My Batches Table -->
     <div id="dash-my-table-container" class="overflow-x-auto custom-scrollbar">
       <table class="w-full text-left border-collapse">
         <thead>
-          <tr class="bg-slate-50/80 border-b border-slate-200/80 text-slate-500 text-xs font-bold whitespace-nowrap">
-            <th class="py-3 px-3 w-10 text-center">
+          <tr class="bg-slate-50/90 border-b border-slate-200/80 text-slate-600 text-xs font-bold whitespace-nowrap">
+            <th class="py-3.5 px-3 w-10 text-center">
               <input type="checkbox" id="my-select-all" onchange="toggleMySelectAll(this.checked)" class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer" title="เลือกทั้งหมด">
             </th>
-            <th class="py-3 px-4 w-12 text-center">#</th>
-            <th class="py-3 px-4 min-w-[220px]">ชื่อชุดข้อสอบ</th>
-            <th class="py-3 px-4 w-36 text-center">หมวดหมู่วิชา</th>
-            <th class="py-3 px-4 w-28 text-center">จำนวนข้อ</th>
-            <th class="py-3 px-4 w-44 text-center">สถานะการตรวจ & เผยแพร่</th>
-            <th class="py-3 px-4 w-40 text-center">การจัดการ</th>
+            <th class="py-3.5 px-4 w-12 text-center">#</th>
+            <th class="py-3.5 px-4 min-w-[220px]">ชื่อชุดข้อสอบ</th>
+            <th class="py-3.5 px-4 w-36 text-center">หมวดหมู่วิชา</th>
+            <th class="py-3.5 px-4 w-28 text-center">จำนวนข้อ</th>
+            <th class="py-3.5 px-4 w-44 text-center">สถานะการตรวจ & เผยแพร่</th>
+            <th class="py-3.5 px-4 w-40 text-center">การจัดการ</th>
           </tr>
         </thead>
         <tbody id="dash-my-batches-table-body" class="divide-y divide-slate-100 text-xs sm:text-sm">
           <tr>
-            <td colspan="6" class="py-10 text-center text-slate-400">
+            <td colspan="7" class="py-10 text-center text-slate-500">
               <div class="flex flex-col items-center justify-center space-y-2">
                 <i data-lucide="loader-2" class="w-5 h-5 animate-spin text-brand-500"></i>
                 <span>กำลังโหลดรายการชุดข้อสอบของคุณ...</span>
@@ -3226,61 +3231,62 @@
     </div>
 
     <!-- My Batches Empty State -->
-    <div id="dash-my-batches-empty-state" class="hidden p-10 text-center space-y-3">
-      <div class="w-14 h-14 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center mx-auto text-2xl shadow-xs">
-        📂
+    <div id="dash-my-batches-empty-state" class="hidden p-10 text-center space-y-3.5">
+      <div class="w-14 h-14 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-2xl flex items-center justify-center mx-auto shadow-xs">
+        <i data-lucide="folder-open" class="w-7 h-7"></i>
       </div>
-      <h3 class="text-sm font-bold text-slate-700">ยังไม่มีชุดข้อสอบที่คุณนำเข้า</h3>
-      <p class="text-xs text-slate-400 max-w-sm mx-auto">นำเข้าไฟล์รูปภาพ PDF หรือข้อความเพื่อสร้างชุดข้อสอบของคุณและฝึกฝนได้ทันที</p>
-      <button onclick="switchPage('upload')" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer">
-        นำเข้าไฟล์ข้อสอบใหม่
+      <h3 class="text-sm font-bold text-slate-800">ยังไม่มีชุดข้อสอบที่คุณนำเข้า</h3>
+      <p class="text-xs text-slate-500 max-w-sm mx-auto leading-relaxed">นำเข้าไฟล์รูปภาพ PDF หรือข้อความเพื่อสร้างชุดข้อสอบของคุณและฝึกฝนได้ทันที</p>
+      <button onclick="switchPage('upload')" class="min-h-[44px] px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer inline-flex items-center gap-1.5">
+        <i data-lucide="cloud-upload" class="w-4 h-4"></i>
+        <span>นำเข้าไฟล์ข้อสอบใหม่</span>
       </button>
     </div>
   </div>
 
   <!-- Recent Attempts Section (Zone 2) -->
   <div id="dash-subview-recent-attempts" class="hidden bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden">
-    <div class="p-5 sm:p-6 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3">
+    <div class="p-4 sm:p-6 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3.5">
       <div>
-        <h2 class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2">
+        <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
           <i data-lucide="history" class="w-5 h-5 text-brand-600"></i>
-          ประวัติการฝึกซ้อมล่าสุด
+          <span>ประวัติการฝึกซ้อมล่าสุด</span>
         </h2>
-        <p class="text-xs text-slate-400 mt-0.5">รายการชุดข้อสอบที่คุณได้ทำไป พร้อมผลคะแนนและเวลาที่ใช้</p>
+        <p class="text-xs text-slate-500 mt-0.5">รายการชุดข้อสอบที่คุณได้ทำไป พร้อมผลคะแนนและเวลาที่ใช้</p>
       </div>
 
       <!-- Controls: Search & Sort & Count -->
-      <div class="flex flex-wrap items-center gap-2">
-        <div class="relative flex-grow sm:flex-grow-0">
+      <div class="flex flex-wrap items-center gap-2 w-full md:w-auto">
+        <div class="relative flex-1 sm:flex-initial">
           <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
           <input type="text" id="dash-attempt-search" oninput="filterDashboardAttempts()" placeholder="ค้นหาชุดข้อสอบ..." 
-            class="pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 w-full sm:w-44 transition-all">
+            class="min-h-[40px] pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 w-full sm:w-44 transition-all">
         </div>
 
-        <div class="flex items-center bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
-          <i data-lucide="arrow-up-down" class="w-3.5 h-3.5 text-slate-400 mr-1.5 shrink-0"></i>
-          <select id="dash-attempt-sort" onchange="filterDashboardAttempts()" class="bg-transparent text-xs text-slate-700 font-medium focus:outline-none cursor-pointer">
-            <option value="RECENT_DESC">🕒 เพิ่งทำล่าสุด</option>
-            <option value="SCORE_DESC">🏆 คะแนนมาก ➔ น้อย</option>
-            <option value="SCORE_ASC">📉 คะแนนน้อย ➔ มาก</option>
+        <div class="min-h-[40px] flex items-center bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
+          <i data-lucide="arrow-up-down" class="w-3.5 h-3.5 text-slate-500 mr-1.5 shrink-0"></i>
+          <select id="dash-attempt-sort" onchange="filterDashboardAttempts()" class="bg-transparent text-xs text-slate-700 font-semibold focus:outline-none cursor-pointer">
+            <option value="RECENT_DESC">เพิ่งทำล่าสุด</option>
+            <option value="SCORE_DESC">คะแนนมาก ➔ น้อย</option>
+            <option value="SCORE_ASC">คะแนนน้อย ➔ มาก</option>
           </select>
         </div>
 
-        <span id="dash-attempts-count" class="text-xs font-bold text-slate-500 bg-slate-100 px-3 py-1.5 rounded-full">0 รายการ</span>
+        <span id="dash-attempts-count" class="text-xs font-bold text-slate-600 bg-slate-100 border border-slate-200/70 px-3 py-1.5 rounded-full tabular-nums">0 รายการ</span>
       </div>
     </div>
 
     <!-- Attempts Bulk Action Bar -->
-    <div id="dash-attempts-bulk-bar" class="hidden px-5 py-3 bg-rose-950 text-white flex flex-wrap items-center justify-between gap-3">
+    <div id="dash-attempts-bulk-bar" class="hidden px-4 sm:px-6 py-3 bg-rose-950 text-white flex flex-wrap items-center justify-between gap-3">
       <span class="px-2.5 py-1 rounded-xl bg-rose-500/30 border border-rose-400/40 text-xs font-bold text-rose-100">
         เลือกประวัติแล้ว <span id="dash-attempts-bulk-count">0</span> รายการ
       </span>
       <div class="flex items-center gap-2">
-        <button type="button" onclick="bulkDeleteDashboardAttempts()" class="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer">
+        <button type="button" onclick="bulkDeleteDashboardAttempts()" class="min-h-[38px] px-3.5 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer">
           <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
           <span>ลบประวัติที่เลือก</span>
         </button>
-        <button type="button" onclick="clearAttemptSelection()" class="px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-semibold transition-all cursor-pointer">
+        <button type="button" onclick="clearAttemptSelection()" class="min-h-[38px] px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-semibold transition-all cursor-pointer">
           ยกเลิก
         </button>
       </div>
@@ -3290,21 +3296,21 @@
     <div class="overflow-x-auto custom-scrollbar">
       <table class="w-full text-left border-collapse">
         <thead>
-          <tr class="bg-slate-50/80 border-b border-slate-200/80 text-slate-500 text-xs font-bold whitespace-nowrap">
-            <th class="py-3 px-3 w-10 text-center">
+          <tr class="bg-slate-50/90 border-b border-slate-200/80 text-slate-600 text-xs font-bold whitespace-nowrap">
+            <th class="py-3.5 px-3 w-10 text-center">
               <input type="checkbox" id="attempts-select-all" onchange="toggleAttemptsSelectAll(this.checked)" class="w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer" title="เลือกทั้งหมด">
             </th>
-            <th class="py-3 px-4 w-12 text-center">#</th>
-            <th class="py-3 px-4 min-w-[220px]">ชื่อชุดข้อสอบ</th>
-            <th class="py-3 px-4 w-36 text-center">วันที่ทำ</th>
-            <th class="py-3 px-4 w-32 text-center">คะแนนที่ได้</th>
-            <th class="py-3 px-4 w-28 text-center">เวลาที่ใช้</th>
-            <th class="py-3 px-4 w-36 text-center">การจัดการ</th>
+            <th class="py-3.5 px-4 w-12 text-center">#</th>
+            <th class="py-3.5 px-4 min-w-[220px]">ชื่อชุดข้อสอบ</th>
+            <th class="py-3.5 px-4 w-36 text-center">วันที่ทำ</th>
+            <th class="py-3.5 px-4 w-32 text-center">คะแนนที่ได้</th>
+            <th class="py-3.5 px-4 w-28 text-center">เวลาที่ใช้</th>
+            <th class="py-3.5 px-4 w-36 text-center">การจัดการ</th>
           </tr>
         </thead>
         <tbody id="dash-attempts-table-body" class="divide-y divide-slate-100 text-xs sm:text-sm">
           <tr>
-            <td colspan="6" class="py-12 text-center text-slate-400">
+            <td colspan="7" class="py-12 text-center text-slate-500">
               <div class="flex flex-col items-center justify-center space-y-2">
                 <i data-lucide="loader-2" class="w-6 h-6 animate-spin text-brand-500"></i>
                 <span>กำลังโหลดสถิติของคุณ...</span>
@@ -3316,14 +3322,15 @@
     </div>
 
     <!-- Empty State -->
-    <div id="dash-empty-state" class="hidden p-12 text-center space-y-3">
-      <div class="w-16 h-16 bg-brand-50 text-brand-600 rounded-3xl flex items-center justify-center mx-auto text-3xl shadow-sm">
-        🌱
+    <div id="dash-empty-state" class="hidden p-12 text-center space-y-3.5">
+      <div class="w-16 h-16 bg-brand-50 text-brand-600 border border-brand-100 rounded-3xl flex items-center justify-center mx-auto shadow-sm">
+        <i data-lucide="sparkles" class="w-8 h-8"></i>
       </div>
-      <h3 class="text-base font-bold text-slate-700">ยังไม่มีประวัติการฝึกซ้อม</h3>
-      <p class="text-xs text-slate-400 max-w-sm mx-auto">เลือกชุดข้อสอบจากคลัง หรือลองสุ่มชุดข้อสอบฝึกซ้อมเพื่อเริ่มบันทึกสถิติแรกของคุณเลย!</p>
-      <button onclick="switchPage('library')" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs">
-        ไปที่คลังข้อสอบ
+      <h3 class="text-base font-bold text-slate-800">ยังไม่มีประวัติการฝึกซ้อม</h3>
+      <p class="text-xs text-slate-500 max-w-sm mx-auto leading-relaxed">เลือกชุดข้อสอบจากคลัง หรือลองสุ่มชุดข้อสอบฝึกซ้อมเพื่อเริ่มบันทึกสถิติแรกของคุณเลย!</p>
+      <button onclick="switchPage('library')" class="min-h-[44px] px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer inline-flex items-center gap-1.5">
+        <i data-lucide="library" class="w-4 h-4"></i>
+        <span>ไปที่คลังข้อสอบ</span>
       </button>
     </div>
   </div>
