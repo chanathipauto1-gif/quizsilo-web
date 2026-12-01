@@ -118,7 +118,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 text-brand-700 border border-brand-200/70 rounded-full font-bold">BETA 01.12.21.12</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 text-brand-700 border border-brand-200/70 rounded-full font-bold">BETA 01.12.22.18</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -6664,6 +6664,9 @@ const ExamStatsService = {
       }
 
       if (error) throw error;
+      if (candidateBatchId) {
+        AdminAuditService.clearCloudExamDraft(userId, candidateBatchId).catch(() => {});
+      }
       return notifySuccess(this, { success: true, id: data?.id || null });
     } catch (err) {
       console.error('recordExamAttempt error:', err);
@@ -8513,12 +8516,20 @@ if (typeof window !== 'undefined') {
     } catch(e) { return null; }
   }
 
+  const _draftGeneration = {};
+
   function pushDraftToCloud(userId, batchId, draftObj) {
     if (!userId || !batchId || !draftObj) return;
     if (typeof google === 'undefined' || !google.script || !google.script.run) return;
+    const genAtStart = _draftGeneration[batchId] || 0;
     try {
       google.script.run
         .withSuccessHandler(res => {
+          if ((_draftGeneration[batchId] || 0) !== genAtStart) {
+            // Draft was cleared/submitted while this save was in-flight; clean up cloud copy
+            try { google.script.run.clearCloudExamDraft(userId, batchId); } catch(e) {}
+            return;
+          }
           if (res && res.success && currentUserProfile && currentUserProfile.uuid === userId) {
             try {
               const key = 'qs_session_' + userId + '_' + batchId;
@@ -8566,6 +8577,7 @@ if (typeof window !== 'undefined') {
   function clearProfileDraft(batchId) {
     if (!currentUserProfile || !currentUserProfile.uuid || !batchId) return;
     const userId = currentUserProfile.uuid;
+    _draftGeneration[batchId] = (_draftGeneration[batchId] || 0) + 1;
     _recentlyClearedDrafts[batchId] = Date.now();
     localStorage.removeItem('qs_session_' + userId + '_' + batchId);
     if (_draftCloudTimers[batchId]) {
@@ -8604,6 +8616,17 @@ if (typeof window !== 'undefined') {
           if (!cd || !cd.batchId) return;
           if (_recentlyClearedDrafts[cd.batchId] && (Date.now() - _recentlyClearedDrafts[cd.batchId]) < 20000) {
             return;
+          }
+          // Skip stale cloud drafts that are older than a recorded submission for the same batch
+          const cloudDraftTs = cd.lastUpdated ? new Date(cd.lastUpdated).getTime() : 0;
+          if (cloudDraftTs && typeof currentAttemptsData !== 'undefined' && Array.isArray(currentAttemptsData)) {
+            const newerAttempt = currentAttemptsData.find(a =>
+              a && a.batchId === cd.batchId && a.rawCreatedAt && (new Date(a.rawCreatedAt).getTime() >= cloudDraftTs - 2000)
+            );
+            if (newerAttempt) {
+              try { google.script.run.clearCloudExamDraft(userId, cd.batchId); } catch(e) {}
+              return;
+            }
           }
           cloudMap.set(cd.batchId, cd);
           const key = prefix + cd.batchId;
@@ -12652,6 +12675,9 @@ if (typeof window !== 'undefined') {
       }
     }).then(res => {
       stopExamTimer();
+      if (isExamSubmitted && currentExamBatch && currentExamBatch.batchId && !currentExamBatch.isVirtual) {
+        clearProfileDraft(currentExamBatch.batchId);
+      }
       if (res.isConfirmed) {
         google.script.run
           .withSuccessHandler(() => {
