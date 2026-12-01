@@ -118,7 +118,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 text-brand-700 border border-brand-200/70 rounded-full font-bold">BETA 01.12.00.16</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 text-brand-700 border border-brand-200/70 rounded-full font-bold">BETA 01.12.09.29</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -3019,85 +3019,56 @@
       </button>
     </div>
 
-    <div id="dash-stats-collapsible-body" class="space-y-3 sm:space-y-4">
-      <!-- 4 Bento Stat Cards (Mobile Optimized: 2x2 Compact Grid, Tablet/PC: 4 Columns) -->
+    <div id="dash-stats-collapsible-body">
+      <!-- 4 Bento Stat Cards (Matches Mockup: 2x2 on Mobile, 4 Columns on Desktop) -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
-        
-        <!-- Stat 1: ชุดข้อสอบที่ทำแล้ว + Streak -->
-        <div class="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs hover:border-brand-200 hover:shadow-md transition-all duration-200">
-          <div class="flex items-center justify-between gap-2 mb-2">
-            <span class="text-xs font-bold text-slate-600 truncate">ชุดที่ฝึกซ้อมแล้ว</span>
-            <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-amber-50 text-amber-600 border border-amber-200/70 flex items-center justify-center shrink-0">
-              <i data-lucide="book-check" class="w-4 h-4"></i>
-            </div>
-          </div>
-          <div class="flex items-baseline gap-1.5 tabular-nums">
-            <span id="stat-total-attempts" class="text-xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">0</span>
-            <span class="text-xs font-semibold text-slate-500">รอบ</span>
-          </div>
-          <p id="stat-streak-badge" class="text-[11px] font-bold text-orange-700 mt-1.5 truncate">🔥 ต่อเนื่อง 0 วัน</p>
-        </div>
 
-        <!-- Stat 2: จำนวนข้อที่ทำทั้งหมด -->
+        <!-- Card 1: ความแม่นยำเฉลี่ย -->
         <div class="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs hover:border-brand-200 hover:shadow-md transition-all duration-200">
-          <div class="flex items-center justify-between gap-2 mb-2">
-            <span class="text-xs font-bold text-slate-600 truncate">ข้อที่ฝึกทำทั้งหมด</span>
-            <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-blue-50 text-blue-600 border border-blue-200/70 flex items-center justify-center shrink-0">
-              <i data-lucide="check-circle-2" class="w-4 h-4"></i>
-            </div>
+          <div class="flex items-center justify-between gap-2 text-slate-500 text-xs font-semibold">
+            <span class="truncate">ความแม่นยำเฉลี่ย</span>
+            <i data-lucide="target" class="w-4 h-4 text-brand-600 shrink-0"></i>
           </div>
-          <div class="flex items-baseline gap-1.5 tabular-nums">
-            <span id="stat-total-questions" class="text-xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">0</span>
-            <span class="text-xs font-semibold text-slate-500">ข้อ</span>
-          </div>
-          <p class="text-[11px] font-medium text-slate-500 mt-1.5 truncate">สะสมจากการฝึกฝน</p>
-        </div>
-
-        <!-- Stat 3: คะแนนเฉลี่ยความถูกต้อง + แนวโน้ม & สูงสุด -->
-        <div class="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs hover:border-brand-200 hover:shadow-md transition-all duration-200">
-          <div class="flex items-center justify-between gap-2 mb-2">
-            <span class="text-xs font-bold text-slate-600 truncate">ความถูกต้องเฉลี่ย</span>
-            <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200/70 flex items-center justify-center shrink-0">
-              <i data-lucide="trending-up" class="w-4 h-4"></i>
-            </div>
-          </div>
-          <div class="flex items-baseline gap-1.5 tabular-nums">
-            <span id="stat-avg-score" class="text-xl sm:text-3xl font-extrabold text-emerald-600 tracking-tight">0%</span>
-            <span class="text-xs font-semibold text-slate-500">เฉลี่ย</span>
-          </div>
+          <p id="stat-avg-score" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2 tabular-nums tracking-tight">0%</p>
           <div class="w-full bg-slate-100 h-1.5 rounded-full mt-2 overflow-hidden">
             <div id="stat-avg-score-bar" class="bg-emerald-500 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
           </div>
-          <p id="stat-score-trend" class="text-[11px] font-semibold text-slate-600 mt-1.5 truncate">🏆 สูงสุด 0%</p>
+          <p id="stat-score-trend" class="text-[11px] font-medium text-slate-600 mt-1.5 truncate">สูงสุด 0%</p>
         </div>
 
-        <!-- Stat 4: เวลาเฉลี่ยต่อข้อ -->
+        <!-- Card 2: เวลาเฉลี่ยต่อข้อ -->
         <div class="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs hover:border-brand-200 hover:shadow-md transition-all duration-200">
-          <div class="flex items-center justify-between gap-2 mb-2">
-            <span class="text-xs font-bold text-slate-600 truncate">เวลาเฉลี่ยต่อข้อ</span>
-            <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-purple-50 text-purple-600 border border-purple-200/70 flex items-center justify-center shrink-0">
-              <i data-lucide="clock" class="w-4 h-4"></i>
-            </div>
+          <div class="flex items-center justify-between gap-2 text-slate-500 text-xs font-semibold">
+            <span class="truncate">เวลาเฉลี่ยต่อข้อ</span>
+            <i data-lucide="timer" class="w-4 h-4 text-brand-600 shrink-0"></i>
           </div>
-          <div class="flex items-baseline gap-1.5 tabular-nums">
-            <span id="stat-avg-time" class="text-xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">-</span>
-            <span class="text-xs font-semibold text-slate-500">ต่อข้อ</span>
-          </div>
-          <p class="text-[11px] font-medium text-slate-500 mt-1.5 truncate">เกณฑ์สอบ ~45-60 วิ/ข้อ</p>
+          <p id="stat-avg-time" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2 tabular-nums tracking-tight">-</p>
+          <p class="text-[11px] font-medium text-slate-500 mt-2 truncate">เกณฑ์สอบ ~45-60 วิ/ข้อ</p>
         </div>
 
-      </div>
-
-      <!-- Category Accuracy Breakdown -->
-      <div id="dash-category-insights" class="hidden bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200/90 shadow-2xs space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <span class="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
-            <i data-lucide="target" class="w-4 h-4 text-brand-600"></i>
-            <span>ความแม่นยำแยกตามหมวดวิชา</span>
-          </span>
-          <div id="dash-category-highlights" class="flex flex-wrap items-center gap-1.5 text-[11px]"></div>
+        <!-- Card 3: ทำต่อเนื่อง + สถิติชุด/ข้อสะสม -->
+        <div class="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs hover:border-brand-200 hover:shadow-md transition-all duration-200">
+          <div class="flex items-center justify-between gap-2 text-slate-500 text-xs font-semibold">
+            <span class="truncate">ทำต่อเนื่อง</span>
+            <i data-lucide="flame" class="w-4 h-4 text-orange-600 shrink-0"></i>
+          </div>
+          <p id="stat-streak-badge" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2 tabular-nums tracking-tight">0 วัน</p>
+          <p class="text-[11px] font-medium text-slate-500 mt-2 truncate tabular-nums">
+            ทำแล้ว <span id="stat-total-attempts" class="font-bold text-slate-700">0</span> ชุด • <span id="stat-total-questions" class="font-bold text-slate-700">0</span> ข้อ
+          </p>
         </div>
-        <div id="dash-category-bars" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+
+        <!-- Card 4: จุดแข็ง / ควรทบทวน (สรุปความแม่นยำแยกหมวดวิชาใน 1 การ์ด) -->
+        <div id="dash-category-insights" class="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs hover:border-brand-200 hover:shadow-md transition-all duration-200">
+          <div class="flex items-center justify-between gap-2 text-slate-500 text-xs font-semibold">
+            <span class="truncate">จุดแข็ง / ควรทบทวน</span>
+            <i data-lucide="bar-chart-3" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+          </div>
+          <div id="dash-category-summary" class="mt-2.5 space-y-1.5">
+            <p class="text-xs font-medium text-slate-400">ยังไม่มีข้อมูลแยกหมวดวิชา</p>
+          </div>
+        </div>
+
       </div>
     </div>
   </div>
@@ -9577,12 +9548,12 @@ if (typeof window !== 'undefined') {
 
   function renderDashboardCategoryInsights(attempts) {
     const card = document.getElementById('dash-category-insights');
-    const barsEl = document.getElementById('dash-category-bars');
-    const hlEl = document.getElementById('dash-category-highlights');
-    if (!card || !barsEl) return;
+    const summaryEl = document.getElementById('dash-category-summary');
+    if (!card || !summaryEl) return;
 
     if (!Array.isArray(attempts) || attempts.length === 0) {
-      card.classList.add('hidden');
+      summaryEl.innerHTML = '<p class="text-xs font-medium text-slate-400">ยังไม่มีข้อมูลแยกหมวดวิชา</p>';
+      card.removeAttribute('title');
       return;
     }
 
@@ -9615,38 +9586,29 @@ if (typeof window !== 'undefined') {
       .sort((a, b) => a.pct - b.pct);
 
     if (rows.length === 0) {
-      card.classList.add('hidden');
+      summaryEl.innerHTML = '<p class="text-xs font-medium text-slate-400">ยังไม่มีข้อมูลแยกหมวดวิชา</p>';
+      card.removeAttribute('title');
       return;
     }
 
-    card.classList.remove('hidden');
-    if (hlEl) {
-      const weakest = rows[0];
-      const strongest = rows[rows.length - 1];
-      let hlHtml = '';
-      if (rows.length >= 2 && strongest.pct > weakest.pct) {
-        hlHtml += `<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">💪 ถนัด: ${escapeHtml(strongest.cat)} (${strongest.pct}%)</span>`;
-      }
-      if (weakest.pct < 70) {
-        hlHtml += `<span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 font-bold">📌 ควรทบทวน: ${escapeHtml(weakest.cat)} (${weakest.pct}%)</span>`;
-      }
-      hlEl.innerHTML = hlHtml;
+    const weakest = rows[0];
+    const strongest = rows[rows.length - 1];
+    const lines = [];
+
+    if (strongest) {
+      lines.push(`<p class="text-xs sm:text-sm font-semibold text-emerald-700 truncate" title="ถนัด: ${escapeHtml(strongest.cat)} (${strongest.pct}%)">ถนัด: ${escapeHtml(strongest.cat)} (${strongest.pct}%)</p>`);
+    }
+    if (rows.length >= 2 && weakest && weakest.cat !== strongest.cat) {
+      const weakColor = weakest.pct < 70 ? 'text-orange-600' : 'text-slate-600';
+      lines.push(`<p class="text-xs font-medium ${weakColor} truncate" title="ทบทวน: ${escapeHtml(weakest.cat)} (${weakest.pct}%)">ทบทวน: ${escapeHtml(weakest.cat)} (${weakest.pct}%)</p>`);
+    } else if (weakest && weakest.pct < 70) {
+      lines.push(`<p class="text-xs font-medium text-orange-600 truncate">ควรทบทวนเพิ่มเติม</p>`);
+    } else {
+      lines.push(`<p class="text-xs font-medium text-slate-500 truncate">ทำได้ดีต่อเนื่อง</p>`);
     }
 
-    barsEl.innerHTML = rows.slice(0, 6).map(r => {
-      const barCls = r.pct >= 75 ? 'bg-emerald-500' : (r.pct >= 50 ? 'bg-amber-500' : 'bg-rose-500');
-      const txtCls = r.pct >= 75 ? 'text-emerald-700' : (r.pct >= 50 ? 'text-amber-700' : 'text-rose-700');
-      return `
-        <div class="p-2.5 rounded-xl bg-slate-50/80 border border-slate-200/70 space-y-1.5">
-          <div class="flex items-center justify-between gap-2 text-[11px]">
-            <span class="font-bold text-slate-700 truncate" title="${escapeHtml(r.cat)}">${escapeHtml(r.cat)}</span>
-            <span class="font-extrabold ${txtCls} shrink-0">${r.pct}% <span class="text-slate-400 font-medium">(${r.correct}/${r.total})</span></span>
-          </div>
-          <div class="w-full h-1.5 bg-slate-200/80 rounded-full overflow-hidden">
-            <div class="${barCls} h-full rounded-full transition-all duration-500" style="width: ${r.pct}%"></div>
-          </div>
-        </div>`;
-    }).join('');
+    summaryEl.innerHTML = lines.join('');
+    card.title = rows.slice().reverse().map(r => `${r.cat}: ${r.pct}% (${r.correct}/${r.total})`).join('\n');
   }
 
   function renderDashboardData(res) {
@@ -9683,18 +9645,18 @@ if (typeof window !== 'undefined') {
 
     if (elStreak) {
       const sDays = Number(stats.streakDays || 0);
-      elStreak.textContent = sDays > 0 ? `🔥 ต่อเนื่อง ${sDays} วัน` : '🔥 เริ่มฝึกวันนี้วันแรก!';
+      elStreak.textContent = `${sDays} วัน`;
       elStreak.className = sDays > 0
-        ? 'text-[10px] sm:text-[11px] font-bold text-orange-600 mt-1 truncate'
-        : 'text-[10px] sm:text-[11px] font-medium text-slate-400 mt-1 truncate';
+        ? 'text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2 tabular-nums tracking-tight'
+        : 'text-2xl sm:text-3xl font-extrabold text-slate-400 mt-2 tabular-nums tracking-tight';
     }
 
     if (elTrend) {
       const best = Number(stats.bestPercent || 0);
       const delta = Number(stats.recentDelta || 0);
       const trendPart = delta > 0 ? ` • <span class="text-emerald-600 font-bold">↑ +${delta}%</span>`
-        : (delta < 0 ? ` • <span class="text-rose-500 font-bold">↓ ${delta}%</span>` : '');
-      elTrend.innerHTML = `🏆 สูงสุด ${best.toFixed(0)}%${trendPart}`;
+        : (delta < 0 ? ` • <span class="text-rose-600 font-bold">↓ ${delta}%</span>` : '');
+      elTrend.innerHTML = `สูงสุด ${best.toFixed(0)}%${trendPart}`;
     }
 
     if (elSummary) {
