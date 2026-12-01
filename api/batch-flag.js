@@ -617,6 +617,27 @@ module.exports = async function handler(req, res) {
       return res.status(200).json({ success: true, drafts });
     }
 
+    const deleteMatchingCloudDrafts = async (uid, targetBId) => {
+      const listRes = await fetch(`${SUPABASE_URL}/rest/v1/scan_ledger?user_id=eq.${encodeURIComponent(uid)}&status=like.EXAM_DRAFT:*&select=id,batch_id,status&limit=100`, { headers });
+      if (!listRes.ok) return 0;
+      const rows = await listRes.json().catch(() => []);
+      const idsToDelete = (Array.isArray(rows) ? rows : []).filter(r => {
+        if (r.batch_id === targetBId) return true;
+        try {
+          const parsed = JSON.parse(String(r.status || '').replace('EXAM_DRAFT:', ''));
+          return parsed?.batchId === targetBId;
+        } catch (_) {
+          return false;
+        }
+      }).map(r => r.id).filter(Boolean);
+      if (idsToDelete.length === 0) return 0;
+      const delRes = await fetch(`${SUPABASE_URL}/rest/v1/scan_ledger?id=in.(${idsToDelete.map(id => encodeURIComponent(id)).join(',')})`, {
+        method: 'DELETE',
+        headers
+      });
+      return delRes.ok ? idsToDelete.length : 0;
+    };
+
     if (flag === 'save_exam_draft') {
       const { userId, draftData } = body;
       const targetBatchId = batchId || draftData?.batchId;
@@ -624,10 +645,7 @@ module.exports = async function handler(req, res) {
         return res.status(400).json({ error: 'Missing userId, batchId, or draftData' });
       }
       // Replace any previous draft row for this user + batch so scan_ledger stays 1 row per paused batch
-      await fetch(`${SUPABASE_URL}/rest/v1/scan_ledger?user_id=eq.${encodeURIComponent(userId)}&batch_id=eq.${encodeURIComponent(targetBatchId)}&status=like.EXAM_DRAFT:*`, {
-        method: 'DELETE',
-        headers
-      });
+      await deleteMatchingCloudDrafts(userId, targetBatchId);
       const payload = {
         batchId: targetBatchId,
         batchName: draftData.batchName || '',
@@ -658,13 +676,10 @@ module.exports = async function handler(req, res) {
     if (flag === 'clear_exam_draft') {
       const { userId } = body;
       if (!userId || String(userId).startsWith('guest_') || !batchId) {
-        return res.status(200).json({ success: true });
+        return res.status(200).json({ success: true, deletedCount: 0 });
       }
-      await fetch(`${SUPABASE_URL}/rest/v1/scan_ledger?user_id=eq.${encodeURIComponent(userId)}&batch_id=eq.${encodeURIComponent(batchId)}&status=like.EXAM_DRAFT:*`, {
-        method: 'DELETE',
-        headers
-      });
-      return res.status(200).json({ success: true, batchId });
+      const deletedCount = await deleteMatchingCloudDrafts(userId, batchId);
+      return res.status(200).json({ success: true, batchId, deletedCount });
     }
 
     // -------------------------------------------------------------
