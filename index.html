@@ -118,7 +118,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 text-brand-700 border border-brand-200/70 rounded-full font-bold">BETA 01.12.20.24</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 text-brand-700 border border-brand-200/70 rounded-full font-bold">BETA 01.12.20.28</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -5330,6 +5330,23 @@ const notifyFailure = (ctx, err, fallbackReturn) => {
 const resolveUserId = (profile) =>
   profile && !profile.isGuest && profile.uuid ? profile.uuid : null;
 
+function extractApiErrorText(errData, fallback) {
+  if (!errData) return fallback;
+  if (typeof errData === 'string') return errData;
+  const raw = errData.error ?? errData.message ?? errData.details ?? errData;
+  if (typeof raw === 'string') return raw;
+  if (raw && typeof raw === 'object') {
+    if (typeof raw.message === 'string') return raw.message;
+    if (typeof raw.error === 'string') return raw.error;
+    try {
+      return JSON.stringify(raw);
+    } catch (_) {
+      return fallback;
+    }
+  }
+  return fallback;
+}
+
 async function fetchJsonApi(url, { method = 'GET', body = null, headers = {} } = {}) {
   if (!isHttpEnvironment()) return null;
 
@@ -5342,7 +5359,7 @@ async function fetchJsonApi(url, { method = 'GET', body = null, headers = {} } =
   const resp = await fetch(url, init);
   if (!resp.ok) {
     const errData = await resp.json().catch(() => ({}));
-    throw new Error(errData?.error || errData?.message || `HTTP ${resp.status}`);
+    throw new Error(extractApiErrorText(errData, `HTTP ${resp.status}`));
   }
   return resp.json();
 }
@@ -5361,7 +5378,7 @@ async function callOpenRouterApi(payload, title = 'QuizSilo') {
       if (resp.ok) return await resp.json();
 
       const errData = await resp.json().catch(() => ({}));
-      lastErr = new Error(errData?.error || `Vercel API error HTTP ${resp.status}`);
+      lastErr = new Error(extractApiErrorText(errData, `Vercel API error HTTP ${resp.status}`));
     } catch (apiErr) {
       lastErr = apiErr;
     }

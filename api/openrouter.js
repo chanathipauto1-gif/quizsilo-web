@@ -32,7 +32,23 @@ module.exports = async function handler(req, res) {
       body: typeof req.body === 'string' ? req.body : JSON.stringify(req.body)
     });
 
-    const data = await upstreamRes.json();
+    const rawText = await upstreamRes.text();
+    let data = {};
+    try {
+      data = rawText ? JSON.parse(rawText) : {};
+    } catch (_) {
+      return res.status(upstreamRes.status || 502).json({
+        error: `OpenRouter HTTP ${upstreamRes.status}: ${rawText.slice(0, 200) || 'Invalid JSON response'}`
+      });
+    }
+
+    if (!upstreamRes.ok) {
+      const errMsg = typeof data?.error === 'string'
+        ? data.error
+        : (data?.error?.message || data?.message || `OpenRouter HTTP ${upstreamRes.status}`);
+      return res.status(upstreamRes.status).json({ error: errMsg, rawError: data?.error || null });
+    }
+
     return res.status(upstreamRes.status).json(data);
   } catch (err) {
     console.error('OpenRouter Proxy Error:', err);
