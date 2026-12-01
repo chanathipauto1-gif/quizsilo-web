@@ -118,7 +118,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 text-brand-700 border border-brand-200/70 rounded-full font-bold">BETA 01.12.10.01</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 text-brand-700 border border-brand-200/70 rounded-full font-bold">BETA 01.12.20.24</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -2338,7 +2338,7 @@
   <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
     
     <!-- Upload Card (Left) -->
-    <div class="lg:col-span-5 bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/90 shadow-xs space-y-5">
+    <div class="lg:col-span-5 min-w-0 bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/90 shadow-xs space-y-5">
       <div class="border-b border-slate-100 pb-4">
         <h2 class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2">
           <i data-lucide="file-up" class="w-5 h-5 text-brand-600"></i>
@@ -2438,7 +2438,7 @@
     </div>
 
     <!-- Queue Status Card (Right) -->
-    <div class="lg:col-span-7 bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/90 shadow-xs space-y-4">
+    <div class="lg:col-span-7 min-w-0 bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/90 shadow-xs space-y-4">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-4">
         <div>
           <h2 class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2">
@@ -2471,14 +2471,14 @@
         </div>
       </div>
 
-      <div class="overflow-x-auto custom-scrollbar border border-slate-200/80 rounded-xl">
+      <div class="w-full overflow-x-auto custom-scrollbar border border-slate-200/80 rounded-xl">
         <table class="w-full text-left border-collapse text-xs">
           <thead>
-            <tr class="bg-slate-50 border-b border-slate-200/80 text-slate-500 font-semibold uppercase">
+            <tr class="bg-slate-50 border-b border-slate-200/80 text-slate-500 font-semibold uppercase whitespace-nowrap">
               <th class="py-2.5 px-3">ชื่อชุด / ประเภท</th>
               <th class="py-2.5 px-3">หมวดหมู่</th>
               <th class="py-2.5 px-3 text-center">สถานะ</th>
-              <th class="py-2.5 px-3">ผู้อัปโหลด</th>
+              <th class="py-2.5 px-3 text-center">ผู้อัปโหลด</th>
               <th class="py-2.5 px-3">รายละเอียด</th>
             </tr>
           </thead>
@@ -7641,10 +7641,16 @@ const UploadQueueService = {
       );
     } catch (taskErr) {
       console.error('AI Queue Task Error:', taskErr);
+      const errText = typeof taskErr === 'string' ? taskErr
+        : (typeof taskErr?.message === 'string' ? taskErr.message
+        : (typeof taskErr?.message?.message === 'string' ? taskErr.message.message
+        : (typeof taskErr?.error === 'string' ? taskErr.error
+        : (typeof taskErr?.error?.message === 'string' ? taskErr.error.message
+        : (() => { try { return JSON.stringify(taskErr); } catch (_) { return ''; } })())))) || 'การสกัดข้อสอบล้มเหลว';
       queueJob.status = 'ERROR';
-      queueJob.errorMessage = taskErr?.message || 'การสกัดข้อสอบล้มเหลว';
+      queueJob.errorMessage = errText;
       refreshQueueUi();
-      safeCallGlobal('showToast', 'error', `สกัดข้อสอบไม่สำเร็จ: ${taskErr?.message || taskErr}`);
+      safeCallGlobal('showToast', 'error', `สกัดข้อสอบไม่สำเร็จ: ${errText}`);
     }
   },
 
@@ -12272,21 +12278,28 @@ if (typeof window !== 'undefined') {
         }
       }
 
+      const rawErr = item.errorMessage;
+      const safeErrText = !rawErr ? '-'
+        : (typeof rawErr === 'string' ? rawErr
+        : (rawErr.message && typeof rawErr.message === 'string' ? rawErr.message
+        : (rawErr.error && typeof rawErr.error === 'string' ? rawErr.error
+        : (() => { try { return JSON.stringify(rawErr); } catch(e) { return 'เกิดข้อผิดพลาด'; } })())));
+
       return `
         <tr class="hover:bg-slate-50 transition-colors">
-          <td class="py-3 px-3">
-            <div class="font-bold text-slate-800 text-xs sm:text-sm">${dispName}</div>
+          <td class="py-3 px-3 min-w-[165px] max-w-[240px]">
+            <div class="font-bold text-slate-800 text-xs sm:text-sm [overflow-wrap:anywhere] leading-snug">${dispName}</div>
             <div class="text-[10px] text-slate-500 mt-0.5">เวลา: ${item.createdAt} • ประเภท: <span class="font-bold text-brand-600">${item.fileType || 'TXT'}</span></div>
           </td>
-          <td class="py-3 px-3 text-slate-700 text-xs font-medium">${dispCat}</td>
+          <td class="py-3 px-3 text-slate-700 text-xs font-medium min-w-[90px] max-w-[130px] break-words">${dispCat}</td>
           <td class="py-3 px-3 text-center whitespace-nowrap">${badge}</td>
           <td class="py-3 px-3 text-center">
             <div class="flex items-center justify-center gap-1.5" title="${escapeHtml(uName)}">
               <div class="w-6 h-6 rounded-full overflow-hidden bg-slate-100 border border-slate-200 flex items-center justify-center text-xs shrink-0">${uAvatarHtml}</div>
-              <span class="text-xs text-slate-700 truncate max-w-[90px] font-medium hidden sm:inline">${escapeHtml(uName)}</span>
+              <span class="text-xs text-slate-700 truncate max-w-[80px] font-medium hidden sm:inline">${escapeHtml(uName)}</span>
             </div>
           </td>
-          <td class="py-3 px-3 text-slate-600 text-xs max-w-[200px] truncate" title="${escapeHtml(item.errorMessage || '-')}">${escapeHtml(item.errorMessage || '-')}</td>
+          <td class="py-3 px-3 text-slate-600 text-xs max-w-[170px] truncate" title="${escapeHtml(safeErrText)}">${escapeHtml(safeErrText)}</td>
         </tr>`;
     }).join('');
 
