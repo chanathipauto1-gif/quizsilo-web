@@ -118,7 +118,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 text-brand-700 border border-brand-200/70 rounded-full font-bold">BETA 01.12.09.29</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 text-brand-700 border border-brand-200/70 rounded-full font-bold">BETA 01.12.10.01</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -6673,10 +6673,13 @@ const ExamStatsService = {
       const safeAttempts = attempts || [];
       let totalQuestionsDone = 0;
       let totalCorrect = 0;
-      let totalTimedSeconds = 0;
-      let totalTimedQuestions = 0;
       let bestPercent = 0;
       const daySet = new Set();
+      const seenSets = new Set();
+      let latestQ = 0;
+      let latestCorrect = 0;
+      let latestTimedSeconds = 0;
+      let latestTimedQuestions = 0;
 
       const recentAttempts = safeAttempts.map((a) => {
         const totalQ = Number(a.total_questions || 0);
@@ -6695,13 +6698,19 @@ const ExamStatsService = {
         }
 
         const timeStr = a.time_spent_str || '-';
-        if (timeStr !== '-' && totalQ > 0) {
-          const [mStr, sStr] = timeStr.split(':');
-          if (sStr !== undefined) {
-            const secs = (parseInt(mStr, 10) || 0) * 60 + (parseInt(sStr, 10) || 0);
-            if (secs > 0) {
-              totalTimedSeconds += secs;
-              totalTimedQuestions += totalQ;
+        const setKey = a.batch_id ? `id:${a.batch_id}` : `name:${a.batch_name || a.id}`;
+        if (!seenSets.has(setKey)) {
+          seenSets.add(setKey);
+          latestQ += totalQ;
+          latestCorrect += score;
+          if (timeStr !== '-' && totalQ > 0) {
+            const [mStr, sStr] = timeStr.split(':');
+            if (sStr !== undefined) {
+              const secs = (parseInt(mStr, 10) || 0) * 60 + (parseInt(sStr, 10) || 0);
+              if (secs > 0) {
+                latestTimedSeconds += secs;
+                latestTimedQuestions += totalQ;
+              }
             }
           }
         }
@@ -6739,7 +6748,8 @@ const ExamStatsService = {
       }
 
       const overallPct = totalQuestionsDone > 0 ? (totalCorrect / totalQuestionsDone) * 100 : 0;
-      const avgAccuracy = `${overallPct.toFixed(1)}%`;
+      const latestPct = latestQ > 0 ? (latestCorrect / latestQ) * 100 : overallPct;
+      const avgAccuracy = `${latestPct.toFixed(1)}%`;
 
       let recentDelta = 0;
       if (safeAttempts.length >= 2) {
@@ -6750,8 +6760,8 @@ const ExamStatsService = {
       }
 
       let avgTimeStr = '-';
-      if (totalTimedQuestions > 0) {
-        const secPerQ = totalTimedSeconds / totalTimedQuestions;
+      if (latestTimedQuestions > 0) {
+        const secPerQ = latestTimedSeconds / latestTimedQuestions;
         avgTimeStr = secPerQ < 60 ? `${Math.round(secPerQ)} วิ` : `${(secPerQ / 60).toFixed(1)} นาที`;
       }
 
@@ -9546,12 +9556,37 @@ if (typeof window !== 'undefined') {
     try { localStorage.setItem('quizsilo_dash_stats_collapsed', willCollapse ? 'true' : 'false'); } catch(e) {}
   }
 
+  function getGroupedAttempts(attempts) {
+    if (!Array.isArray(attempts) || attempts.length === 0) return [];
+    const map = new Map();
+    attempts.forEach(a => {
+      if (!a) return;
+      const key = a.batchId ? `id:${a.batchId}` : `name:${a.batchName || a.id || ''}`;
+      const pctNum = Number(a.percentNum != null ? a.percentNum : parseFloat(a.percent) || 0);
+      if (!map.has(key)) {
+        map.set(key, {
+          ...a,
+          attemptCount: 1,
+          bestPercentNum: pctNum,
+          allIds: a.id ? [String(a.id)] : []
+        });
+      } else {
+        const existing = map.get(key);
+        existing.attemptCount += 1;
+        if (pctNum > existing.bestPercentNum) existing.bestPercentNum = pctNum;
+        if (a.id) existing.allIds.push(String(a.id));
+      }
+    });
+    return Array.from(map.values());
+  }
+
   function renderDashboardCategoryInsights(attempts) {
     const card = document.getElementById('dash-category-insights');
     const summaryEl = document.getElementById('dash-category-summary');
     if (!card || !summaryEl) return;
 
-    if (!Array.isArray(attempts) || attempts.length === 0) {
+    const latestPerSet = getGroupedAttempts(attempts);
+    if (latestPerSet.length === 0) {
       summaryEl.innerHTML = '<p class="text-xs font-medium text-slate-400">ยังไม่มีข้อมูลแยกหมวดวิชา</p>';
       card.removeAttribute('title');
       return;
@@ -9566,7 +9601,7 @@ if (typeof window !== 'undefined') {
     });
 
     const catStats = {};
-    attempts.forEach(a => {
+    latestPerSet.forEach(a => {
       const cat = batchCatMap.get(a.batchId) || 'ทั่วไป';
       if (!catStats[cat]) catStats[cat] = { correct: 0, total: 0 };
       const c = Number(a.correct || 0);
@@ -9664,8 +9699,9 @@ if (typeof window !== 'undefined') {
       elSummary.textContent = `🔥 ${sDays} วัน • แม่นยำ ${stats.avgAccuracy || '0.0%'} • ${stats.avgTimeStr || '-'}/ข้อ`;
     }
 
-    if (elCountBadge) elCountBadge.textContent = attempts.length + ' รายการ';
-    if (elTabBadge) elTabBadge.textContent = attempts.length;
+    const groupedCount = getGroupedAttempts(attempts).length;
+    if (elCountBadge) elCountBadge.textContent = groupedCount + ' ชุด';
+    if (elTabBadge) elTabBadge.textContent = groupedCount;
 
     renderDashboardCategoryInsights(attempts);
     filterDashboardAttempts();
@@ -9719,25 +9755,39 @@ if (typeof window !== 'undefined') {
   }
 
   function bulkDeleteDashboardAttempts() {
-    const ids = [...selectedAttemptIds];
-    if (ids.length === 0) return;
+    const selectedPrimaryIds = [...selectedAttemptIds];
+    if (selectedPrimaryIds.length === 0) return;
+    // Expand grouped rows to delete all rounds belonging to each selected set
+    const idSet = new Set();
+    selectedPrimaryIds.forEach(pid => {
+      const grp = (lastVisibleAttempts || []).find(item => String(item.id) === pid);
+      if (grp && Array.isArray(grp.allIds) && grp.allIds.length > 0) {
+        grp.allIds.forEach(id => idSet.add(String(id)));
+      } else {
+        idSet.add(pid);
+      }
+    });
+    const ids = [...idSet];
     Swal.fire({
-      title: `ลบประวัติการทำ ${ids.length} รายการที่เลือก?`,
-      text: 'สถิติและคะแนนของรายการที่เลือกจะถูกลบถาวร ไม่สามารถกู้คืนได้',
+      title: `ลบประวัติการทำ ${selectedPrimaryIds.length} ชุดที่เลือก?`,
+      text: ids.length > selectedPrimaryIds.length
+        ? `จะลบประวัติทุกรอบของชุดที่เลือก (รวม ${ids.length} รายการ) ถาวร ไม่สามารถกู้คืนได้`
+        : 'สถิติและคะแนนของรายการที่เลือกจะถูกลบถาวร ไม่สามารถกู้คืนได้',
       icon: 'warning',
       showCancelButton: true,
-      confirmButtonText: `ลบ ${ids.length} รายการ`,
+      confirmButtonText: `ลบ ${selectedPrimaryIds.length} ชุด`,
       cancelButtonText: 'ยกเลิก',
       confirmButtonColor: '#ef4444'
     }).then(res => {
       if (!res.isConfirmed) return;
-      Swal.fire({ title: `กำลังลบประวัติ ${ids.length} รายการ...`, allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+      Swal.fire({ title: `กำลังลบประวัติ ${selectedPrimaryIds.length} ชุด...`, allowOutsideClick: false, didOpen: () => Swal.showLoading() });
       google.script.run
         .withSuccessHandler(() => {
           currentAttemptsData = (currentAttemptsData || []).filter(a => !ids.includes(String(a.id)));
           clearAttemptSelection();
           Swal.close();
-          showToast('success', `ลบประวัติการทำ ${ids.length} รายการเรียบร้อยแล้ว`);
+          showToast('success', `ลบประวัติการทำ ${selectedPrimaryIds.length} ชุดเรียบร้อยแล้ว`);
+          renderDashboardCategoryInsights(currentAttemptsData);
           filterDashboardAttempts();
         })
         .withFailureHandler(err => Swal.fire('ลบไม่สำเร็จ', err.message || err, 'error'))
@@ -9756,7 +9806,7 @@ if (typeof window !== 'undefined') {
     const kw = searchInput ? searchInput.value.toLowerCase().trim() : '';
     const sortBy = sortSelect ? sortSelect.value : 'RECENT_DESC';
 
-    let filtered = (currentAttemptsData || []).filter(item => {
+    let filtered = getGroupedAttempts(currentAttemptsData || []).filter(item => {
       const nameMatch = String(item.batchName || '').toLowerCase().includes(kw);
       const userMatch = String(item.userName || '').toLowerCase().includes(kw);
       return !kw || nameMatch || userMatch;
@@ -9772,7 +9822,7 @@ if (typeof window !== 'undefined') {
       return 0;
     });
 
-    if (countBadge) countBadge.textContent = filtered.length + ' รายการ';
+    if (countBadge) countBadge.textContent = filtered.length + ' ชุด';
     lastVisibleAttempts = filtered;
 
     if (filtered.length === 0) {
@@ -9794,6 +9844,10 @@ if (typeof window !== 'undefined') {
           ? `<span class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full mr-2">${item.avatar || ''} ${escapeHtml(item.userName || '')}</span>`
           : '';
 
+        const repeatBadge = item.attemptCount > 1
+          ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/70" title="ทำซ้ำ ${item.attemptCount} รอบ • สูงสุด ${item.bestPercentNum.toFixed(1)}%">ทำ ${item.attemptCount} รอบ${item.bestPercentNum > Number(item.percentNum || 0) ? ` • สูงสุด ${item.bestPercentNum.toFixed(0)}%` : ''}</span>`
+          : '';
+
         rowsHtml += `
           <tr class="hover:bg-slate-50/80 transition-colors">
             <td class="py-3 px-3 text-center">
@@ -9804,6 +9858,7 @@ if (typeof window !== 'undefined') {
               <div class="flex items-center gap-1.5 flex-wrap">
                 ${userDisplay}
                 <span>${escapeHtml(item.batchName)}</span>
+                ${repeatBadge}
               </div>
             </td>
             <td class="py-3 px-4 text-center text-slate-500 text-xs">${item.createdAt || '-'}</td>
