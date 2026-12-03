@@ -127,7 +127,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 03.12.20.24</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 03.12.20.41</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 dark:text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -3012,76 +3012,6 @@
     </div>
   </div>
 
-  <!-- Collapsible Stats & Insights Section -->
-  <div class="bg-white/85 backdrop-blur-xs rounded-2xl sm:rounded-3xl border border-slate-200/90 p-3 sm:p-5 shadow-xs space-y-3 sm:space-y-4">
-    <div class="flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2 min-w-0">
-        <div class="w-7 h-7 rounded-lg bg-brand-50 text-brand-600 border border-brand-100 flex items-center justify-center shrink-0">
-          <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
-        </div>
-        <span class="text-xs sm:text-sm font-extrabold text-slate-800 shrink-0">สถิติการฝึกซ้อม</span>
-        <span id="dash-stats-collapsed-summary" class="hidden text-xs font-semibold text-slate-600 truncate"></span>
-      </div>
-      <button id="btn-toggle-dash-stats" type="button" onclick="toggleDashStatsPanel()" class="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 border border-slate-200/70 text-slate-700 text-xs font-bold transition-colors shrink-0 cursor-pointer">
-        <span id="dash-stats-toggle-text">ซ่อนสถิติ</span>
-        <i id="dash-stats-toggle-icon" data-lucide="chevron-up" class="w-4 h-4 transition-transform"></i>
-      </button>
-    </div>
-
-    <div id="dash-stats-collapsible-body">
-      <!-- 4 Bento Stat Cards (Matches Mockup: 2x2 on Mobile, 4 Columns on Desktop) -->
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
-
-        <!-- Card 1: ความแม่นยำเฉลี่ย -->
-        <div class="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs hover:border-brand-200 hover:shadow-md transition-all duration-200">
-          <div class="flex items-center justify-between gap-2 text-slate-500 text-xs font-semibold">
-            <span class="truncate">ความแม่นยำเฉลี่ย</span>
-            <i data-lucide="target" class="w-4 h-4 text-brand-600 shrink-0"></i>
-          </div>
-          <p id="stat-avg-score" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2 tabular-nums tracking-tight">0%</p>
-          <div class="w-full bg-slate-100 h-1.5 rounded-full mt-2 overflow-hidden">
-            <div id="stat-avg-score-bar" class="bg-emerald-500 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
-          </div>
-          <p id="stat-score-trend" class="text-[11px] font-medium text-slate-600 mt-1.5 truncate">สูงสุด 0%</p>
-        </div>
-
-        <!-- Card 2: เวลาเฉลี่ยต่อข้อ -->
-        <div class="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs hover:border-brand-200 hover:shadow-md transition-all duration-200">
-          <div class="flex items-center justify-between gap-2 text-slate-500 text-xs font-semibold">
-            <span class="truncate">เวลาเฉลี่ยต่อข้อ</span>
-            <i data-lucide="timer" class="w-4 h-4 text-brand-600 shrink-0"></i>
-          </div>
-          <p id="stat-avg-time" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2 tabular-nums tracking-tight">-</p>
-          <p class="text-[11px] font-medium text-slate-500 mt-2 truncate">เกณฑ์สอบ ~45-60 วิ/ข้อ</p>
-        </div>
-
-        <!-- Card 3: ทำต่อเนื่อง + สถิติชุด/ข้อสะสม -->
-        <div class="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs hover:border-brand-200 hover:shadow-md transition-all duration-200">
-          <div class="flex items-center justify-between gap-2 text-slate-500 text-xs font-semibold">
-            <span class="truncate">ทำต่อเนื่อง</span>
-            <i data-lucide="flame" class="w-4 h-4 text-orange-600 shrink-0"></i>
-          </div>
-          <p id="stat-streak-badge" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2 tabular-nums tracking-tight">0 วัน</p>
-          <p class="text-[11px] font-medium text-slate-500 mt-2 truncate tabular-nums">
-            ทำแล้ว <span id="stat-total-attempts" class="font-bold text-slate-700">0</span> ชุด • <span id="stat-total-questions" class="font-bold text-slate-700">0</span> ข้อ
-          </p>
-        </div>
-
-        <!-- Card 4: จุดแข็ง / ควรทบทวน (สรุปความแม่นยำแยกหมวดวิชาใน 1 การ์ด) -->
-        <div id="dash-category-insights" class="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs hover:border-brand-200 hover:shadow-md transition-all duration-200">
-          <div class="flex items-center justify-between gap-2 text-slate-500 text-xs font-semibold">
-            <span class="truncate">จุดแข็ง / ควรทบทวน</span>
-            <i data-lucide="bar-chart-3" class="w-4 h-4 text-emerald-600 shrink-0"></i>
-          </div>
-          <div id="dash-category-summary" class="mt-2.5 space-y-1.5">
-            <p class="text-xs font-medium text-slate-400">ยังไม่มีข้อมูลแยกหมวดวิชา</p>
-          </div>
-        </div>
-
-      </div>
-    </div>
-  </div>
-
   <!-- Zone: ชุดข้อสอบที่กำลังทำค้างไว้ (In-Progress) -->
   <div id="dash-in-progress-container" class="hidden"></div>
 
@@ -3359,23 +3289,41 @@
             </button>
           </div>
 
-          <!-- 4 Summary Metrics -->
-          <div class="grid grid-cols-2 gap-2.5 sm:gap-3">
-            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+          <!-- 6 Unified Summary Metrics (Mastery + Time/Q + Streak) -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
+            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
               <div class="text-[11px] font-semibold text-slate-500">ทำไปแล้ว (ไม่ซ้ำ)</div>
               <div id="mastery-stat-seen" class="text-lg sm:text-xl font-extrabold text-slate-900 mt-0.5 tabular-nums">0 <span class="text-xs font-semibold text-slate-400">/ 0 ข้อ</span></div>
             </div>
-            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
               <div class="text-[11px] font-semibold text-slate-500">ความครอบคลุมคลัง</div>
               <div id="mastery-stat-coverage" class="text-lg sm:text-xl font-extrabold text-brand-600 mt-0.5 tabular-nums">0%</div>
             </div>
-            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
               <div class="text-[11px] font-semibold text-slate-500">แม่นยำ (ผลล่าสุด)</div>
               <div id="mastery-stat-accuracy" class="text-lg sm:text-xl font-extrabold text-emerald-600 mt-0.5 tabular-nums">0%</div>
             </div>
-            <div class="p-3.5 rounded-2xl bg-rose-50/70 border border-rose-200/80">
+            <div class="p-3 rounded-2xl bg-rose-50/70 border border-rose-200/80">
               <div class="text-[11px] font-semibold text-rose-700">ข้อที่ยังตอบผิดอยู่</div>
               <div id="mastery-stat-wrong" class="text-lg sm:text-xl font-extrabold text-rose-700 mt-0.5 tabular-nums">0 <span class="text-xs font-semibold">ข้อ</span></div>
+            </div>
+            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
+              <div class="flex items-center justify-between gap-1 text-[11px] font-semibold text-slate-500">
+                <span class="truncate">เวลาเฉลี่ยต่อข้อ</span>
+                <i data-lucide="timer" class="w-3.5 h-3.5 text-brand-600 shrink-0"></i>
+              </div>
+              <div id="stat-avg-time" class="text-lg sm:text-xl font-extrabold text-slate-900 mt-0.5 tabular-nums">-</div>
+              <div class="text-[10px] text-slate-400 truncate">เกณฑ์ ~45-60 วิ/ข้อ</div>
+            </div>
+            <div class="p-3 rounded-2xl bg-orange-50/60 border border-orange-200/70">
+              <div class="flex items-center justify-between gap-1 text-[11px] font-semibold text-orange-700">
+                <span class="truncate">ทำต่อเนื่อง</span>
+                <i data-lucide="flame" class="w-3.5 h-3.5 text-orange-600 shrink-0"></i>
+              </div>
+              <div id="stat-streak-badge" class="text-lg sm:text-xl font-extrabold text-slate-900 mt-0.5 tabular-nums">0 วัน</div>
+              <div class="text-[10px] text-slate-500 truncate tabular-nums">
+                <span id="stat-total-attempts" class="font-bold text-slate-700">0</span> ชุด • <span id="stat-total-questions" class="font-bold text-slate-700">0</span> ข้อ
+              </div>
             </div>
           </div>
 
@@ -10155,25 +10103,35 @@ if (typeof window !== 'undefined') {
       .generateAdvancedRandomExam(categories || [], count || 20, false, 'public', currentUserProfile, poolMode || 'all');
   }
 
-  function renderMasteryRadarChart(cats) {
-    const container = document.getElementById('mastery-radar-container');
-    if (!container) return;
+  function shortenSubCategoryLabel(name) {
+    const map = {
+      'การคิดวิเคราะห์เชิงภาษา': 'เชิงภาษา',
+      'การคิดวิเคราะห์เชิงนามธรรม': 'เชิงนามธรรม',
+      'การคิดวิเคราะห์เชิงปริมาณ': 'เชิงปริมาณ',
+      'Grammar and Structure': 'Grammar',
+      'พ.ร.บ.ระเบียบบริหารราชการแผ่นดิน': 'บริหารแผ่นดิน',
+      'พ.ร.ฎ.ว่าด้วยหลักเกณฑ์และวิธีการการบริหารกิจการบ้านเมืองที่ดี': 'บ้านเมืองที่ดี',
+      'พ.ร.บ.วิธีปฏิบัติราชการทางปกครอง': 'ปกครอง',
+      'พ.ร.บ.มาตรฐานทางจริยธรรม': 'จริยธรรม',
+      'พ.ร.บ.ความรับผิดละเมิดของเจ้าหน้าที่': 'ละเมิด',
+      'ป.อาญา พ.ศ. 2499 ในส่วนของความผิดต่อตำแหน่งหน้าที่ราชการ': 'ป.อาญา',
+      'การเปลี่ยนแปลงบริบทของโลก สังคม และเศรษฐกิจพอเพียง': 'บริบทโลก',
+      'จิตวิทยาพัฒนาการ จิตวิทยาการศึกษา และจิตวิทยาให้คำปรึกษา': 'จิตวิทยา',
+      'หลักสูตร ศาสตร์การสอน และเทคโนโลยีดิจิทัล': 'หลักสูตร/สอน',
+      'การวัดและประเมินผล และการวิจัยในชั้นเรียน': 'วัดผล/วิจัย',
+      'งานประกันคุณภาพการศึกษา': 'ประกันคุณภาพ',
+      'กฎหมายที่เกี่ยวข้องกับการการศึกษาและบุคลากร': 'กฎหมายศึกษา',
+      'แนวทางการปฏิรูปการศึกษา': 'ปฏิรูปศึกษา',
+      'ยุทธศาสตร์ชาติ แผนการศึกษาแห่งชาติ นโยบายและจุดเน้นกระทรวงศึกษาธิการ': 'ยุทธศาสตร์/ศธ.'
+    };
+    if (map[name]) return map[name];
+    const s = String(name || '');
+    return s.length > 14 ? s.slice(0, 13) + '…' : s;
+  }
 
-    const MIN_SAMPLE = 10;
-    const AXES = [
-      { key: 'ความสามารถในการคิดวิเคราะห์', label: 'คิดวิเคราะห์' },
-      { key: 'ทักษะภาษาอังกฤษ', label: 'ภาษาอังกฤษ' },
-      { key: 'ความรู้และลักษณะการเป็นข้าราชการที่ดี', label: 'ข้าราชการที่ดี' },
-      { key: 'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน', label: 'การสอน' },
-      { key: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', label: 'วิชาเอก' },
-      { key: 'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา', label: 'กฎหมายฯ' }
-    ];
-
-    const catByName = Object.create(null);
-    (cats || []).forEach(c => { catByName[c.name] = c; });
-
-    const cx = 180, cy = 136, maxR = 88;
-    const n = AXES.length;
+  function buildGenericRadarSvg(axesList, { minSample = 10, maxR = 88, cx = 180, cy = 136, viewW = 360, viewH = 272, ariaLabel = 'Radar Chart' } = {}) {
+    const n = axesList.length;
+    if (n < 3) return '';
     const getPoint = (idx, ratio) => {
       const angle = (-Math.PI / 2) + (idx * 2 * Math.PI / n);
       return [cx + Math.cos(angle) * maxR * ratio, cy + Math.sin(angle) * maxR * ratio];
@@ -10183,23 +10141,20 @@ if (typeof window !== 'undefined') {
     const rings = [0.25, 0.5, 0.75, 1.0].map(r =>
       `<polygon points="${polyPoints(Array(n).fill(r))}" fill="none" stroke="#e2e8f0" stroke-width="1" />`
     ).join('');
-
     const passRing = `<polygon points="${polyPoints(Array(n).fill(0.7))}" fill="none" stroke="#10b981" stroke-width="1.4" stroke-dasharray="4,3" opacity="0.85" />`;
-
-    const spokes = AXES.map((_, i) => {
+    const spokes = axesList.map((_, i) => {
       const [x, y] = getPoint(i, 1);
       return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#e2e8f0" stroke-width="1" />`;
     }).join('');
 
-    const values = AXES.map(ax => {
-      const c = catByName[ax.key];
-      const hasEnough = c && c.seen >= MIN_SAMPLE && c.accuracyPct !== null;
+    const values = axesList.map(ax => {
+      const hasEnough = ax.seen >= minSample && ax.accuracyPct !== null;
       return {
         label: ax.label,
         hasEnough,
-        seen: c ? c.seen : 0,
-        pct: hasEnough ? Math.max(0, Math.min(100, Number(c.accuracyPct))) : 0,
-        ratio: hasEnough ? Math.max(0.06, Math.min(1, Number(c.accuracyPct) / 100)) : 0.05
+        seen: ax.seen || 0,
+        pct: hasEnough ? Math.max(0, Math.min(100, Number(ax.accuracyPct))) : 0,
+        ratio: hasEnough ? Math.max(0.06, Math.min(1, Number(ax.accuracyPct) / 100)) : 0.05
       };
     });
 
@@ -10217,16 +10172,16 @@ if (typeof window !== 'undefined') {
     const labels = values.map((v, i) => {
       const [lx, ly] = getPoint(i, 1.24);
       const anchor = Math.abs(lx - cx) < 12 ? 'middle' : (lx > cx ? 'start' : 'end');
-      const dy = ly < cy - 50 ? -2 : (ly > cy + 50 ? 6 : 2);
-      const subTxt = v.hasEnough ? `${Math.round(v.pct)}%` : (v.seen > 0 ? `รอข้อมูล (${v.seen}/10)` : 'ยังไม่เริ่ม');
+      const dy = ly < cy - (maxR * 0.55) ? -2 : (ly > cy + (maxR * 0.55) ? 6 : 2);
+      const subTxt = v.hasEnough ? `${Math.round(v.pct)}%` : (v.seen > 0 ? `รอ (${v.seen}/${minSample})` : 'ยังไม่เริ่ม');
       const subColor = !v.hasEnough ? '#94a3b8' : (v.pct < 70 ? '#e11d48' : (v.pct >= 80 ? '#059669' : '#4f46e5'));
       return `
         <text x="${lx.toFixed(1)}" y="${(ly + dy).toFixed(1)}" text-anchor="${anchor}" font-size="11" font-weight="700" fill="#334155">${escapeHtml(v.label)}</text>
         <text x="${lx.toFixed(1)}" y="${(ly + dy + 13).toFixed(1)}" text-anchor="${anchor}" font-size="10" font-weight="700" fill="${subColor}">${subTxt}</text>`;
     }).join('');
 
-    container.innerHTML = `
-      <svg viewBox="0 0 360 272" class="w-full h-auto overflow-visible" role="img" aria-label="กราฟใยแมงมุมความแม่นยำ 6 ด้าน">
+    return `
+      <svg viewBox="0 0 ${viewW} ${viewH}" class="w-full h-auto overflow-visible" role="img" aria-label="${escapeHtml(ariaLabel)}">
         ${rings}
         ${spokes}
         ${passRing}
@@ -10234,6 +10189,37 @@ if (typeof window !== 'undefined') {
         ${dots}
         ${labels}
       </svg>`;
+  }
+
+  function renderMasteryRadarChart(cats) {
+    const container = document.getElementById('mastery-radar-container');
+    if (!container) return;
+
+    const AXES = [
+      { key: 'ความสามารถในการคิดวิเคราะห์', label: 'คิดวิเคราะห์' },
+      { key: 'ทักษะภาษาอังกฤษ', label: 'ภาษาอังกฤษ' },
+      { key: 'ความรู้และลักษณะการเป็นข้าราชการที่ดี', label: 'ข้าราชการที่ดี' },
+      { key: 'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน', label: 'การสอน' },
+      { key: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', label: 'วิชาเอก' },
+      { key: 'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา', label: 'กฎหมายฯ' }
+    ];
+
+    const catByName = Object.create(null);
+    (cats || []).forEach(c => { catByName[c.name] = c; });
+
+    const axesData = AXES.map(ax => {
+      const c = catByName[ax.key];
+      return {
+        label: ax.label,
+        seen: c ? c.seen : 0,
+        accuracyPct: c ? c.accuracyPct : null
+      };
+    });
+
+    container.innerHTML = buildGenericRadarSvg(axesData, {
+      minSample: 10,
+      ariaLabel: 'กราฟใยแมงมุมความแม่นยำ 6 ด้าน'
+    });
   }
 
   function renderUserMasteryAnalytics(res) {
@@ -10364,7 +10350,26 @@ if (typeof window !== 'undefined') {
                 </button>` : ''}
             </div>
           </div>
-          ${cat.subCategories.length > 0 ? `<div id="mastery-sub-${idx}" class="${idx === 0 && isWeak ? '' : 'hidden'} pt-3 border-t border-slate-100 grid grid-cols-1 md:grid-cols-2 gap-2.5">${subsHtml}</div>` : ''}
+          ${cat.subCategories.length > 0 ? (() => {
+            const canShowMiniRadar = cat.subCategories.length >= 3;
+            const miniRadarHtml = canShowMiniRadar
+              ? `<div class="lg:col-span-4 flex flex-col items-center justify-center bg-slate-50/80 rounded-2xl border border-slate-200/70 p-3">
+                   <div class="w-full max-w-[260px]">
+                     ${buildGenericRadarSvg(
+                       cat.subCategories.slice(0, 7).map(sc => ({
+                         label: shortenSubCategoryLabel(sc.name),
+                         seen: sc.seen,
+                         accuracyPct: sc.accuracyPct
+                       })),
+                       { minSample: MIN_SUB_SAMPLE, maxR: 72, cx: 155, cy: 118, viewW: 310, viewH: 236, ariaLabel: 'กราฟใยแมงมุมหมวดย่อย ' + cat.name }
+                     )}
+                   </div>
+                   <span class="text-[10px] text-slate-400 mt-0.5">เกณฑ์ย่อย ≥ ${MIN_SUB_SAMPLE} ข้อ • เส้นประ 70%</span>
+                 </div>`
+              : '';
+            const gridColsCls = canShowMiniRadar ? 'lg:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-2.5 content-start' : 'lg:col-span-12 grid grid-cols-1 md:grid-cols-2 gap-2.5';
+            return `<div id="mastery-sub-${idx}" class="${idx === 0 && isWeak ? '' : 'hidden'} pt-3 border-t border-slate-100 grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">${miniRadarHtml}<div class="${gridColsCls}">${subsHtml}</div></div>`;
+          })() : ''}
         </div>`;
     }).join('');
 
@@ -10516,8 +10521,8 @@ if (typeof window !== 'undefined') {
       const sDays = Number(stats.streakDays || 0);
       elStreak.textContent = `${sDays} วัน`;
       elStreak.className = sDays > 0
-        ? 'text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2 tabular-nums tracking-tight'
-        : 'text-2xl sm:text-3xl font-extrabold text-slate-400 mt-2 tabular-nums tracking-tight';
+        ? 'text-lg sm:text-xl font-extrabold text-slate-900 mt-0.5 tabular-nums'
+        : 'text-lg sm:text-xl font-extrabold text-slate-400 mt-0.5 tabular-nums';
     }
 
     if (elTrend) {
