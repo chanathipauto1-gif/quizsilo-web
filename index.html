@@ -67,12 +67,17 @@
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
     }
-    .font-hand { font-family: 'Mali', cursive; }
+    html.dark body {
+      background-color: #020617;
+      color: #f1f5f9;
     }
+    .font-hand { font-family: 'Mali', cursive; }
     .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
     .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; }
     .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
     .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    html.dark .custom-scrollbar::-webkit-scrollbar-track { background: #0f172a; }
+    html.dark .custom-scrollbar::-webkit-scrollbar-thumb { background: #334155; }
 
     /* Playful Profile 3D & Zoom Burst Animations */
     .perspective-1000 { perspective: 1000px; }
@@ -109,7 +114,7 @@
 <body class="min-h-screen flex flex-col">
 
   <!-- NAVBAR -->
-  <header id="app-header" class="bg-white/95 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30 shadow-xs">
+  <header id="app-header" class="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 sticky top-0 z-30 shadow-xs transition-colors">
     <div class="max-w-7xl mx-auto px-3 sm:px-6">
       <div class="flex flex-wrap sm:flex-nowrap justify-between items-center py-1.5 sm:py-0 min-h-12 sm:h-16 gap-y-1.5">
         
@@ -120,23 +125,23 @@
           </div>
           <div>
             <div class="flex items-center gap-1.5">
-              <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 text-brand-700 border border-brand-200/70 rounded-full font-bold">BETA 03.12.17.04</span>
+              <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight">QuizSilo</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-200 border border-brand-200/70 dark:border-brand-800/70 rounded-full font-bold">BETA 03.12.17.12</span>
             </div>
-            <span class="hidden sm:block text-[10px] text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
+            <span class="hidden sm:block text-[10px] text-slate-400 dark:text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
         </div>
 
         <!-- Row 1 Right on Mobile / Far Right on Desktop: Mode indicator & Auth Container -->
         <div class="order-2 sm:order-3 flex items-center gap-2">
-          <button id="btn-pwa-install" type="button" onclick="triggerPwaInstall()" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0" title="ติดตั้ง QuizSilo ลงหน้าจอโฮมเหมือนแอป">
+          <button id="btn-pwa-install" type="button" onclick="triggerPwaInstall()" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-indigo-700 dark:text-indigo-200 border border-indigo-200 dark:border-slate-700 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0" title="ติดตั้ง QuizSilo ลงหน้าจอโฮมเหมือนแอป">
             <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
             <span class="hidden sm:inline">ติดตั้งแอป</span>
             <span class="sm:hidden">แอป</span>
           </button>
 
-          <div id="exam-mode-indicator" class="hidden items-center gap-1.5 sm:gap-2 px-3 py-1.5 bg-brand-50 border border-brand-200 text-brand-700 rounded-xl text-xs font-bold whitespace-nowrap">
-            <span class="w-2 h-2 rounded-full bg-brand-600 animate-ping shrink-0"></span><span>โหมดห้องสอบ</span>
+          <div id="exam-mode-indicator" class="hidden items-center gap-1.5 sm:gap-2 px-3 py-1.5 bg-brand-50 dark:bg-brand-950/70 border border-brand-200 dark:border-brand-800/70 text-brand-700 dark:text-brand-200 rounded-xl text-xs font-bold whitespace-nowrap">
+            <span class="w-2 h-2 rounded-full bg-brand-600 dark:bg-brand-400 animate-ping shrink-0"></span><span>โหมดห้องสอบ</span>
           </div>
 
           <!-- Auth & Profile Container -->
@@ -149,10 +154,10 @@
 
             <!-- 2. Logged-in State: User Profile Pill -->
             <div id="nav-user-pill-wrap" class="hidden relative">
-              <button id="btn-navbar-profile" onclick="toggleProfileDropdown(event)" class="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 bg-slate-100 hover:bg-slate-200/80 border border-slate-200 rounded-full shadow-xs transition-all cursor-pointer">
+              <button id="btn-navbar-profile" onclick="toggleProfileDropdown(event)" class="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-full shadow-xs transition-all cursor-pointer">
                 <img id="nav-user-avatar-img" src="" class="w-6 h-6 rounded-full border border-indigo-200 object-cover hidden" alt="Avatar">
                 <span id="nav-user-avatar-fallback" class="text-sm">👤</span>
-                <span id="nav-user-name" class="text-xs sm:text-sm font-bold text-slate-800 max-w-[90px] sm:max-w-[130px] truncate">ผู้ใช้งาน</span>
+                <span id="nav-user-name" class="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 max-w-[90px] sm:max-w-[130px] truncate">ผู้ใช้งาน</span>
                 <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400"></i>
               </button>
 
@@ -9317,6 +9322,10 @@ if (typeof window !== 'undefined') {
       if (appFooter && page !== 'exam') appFooter.classList.remove('hidden');
     }
 
+    if (page !== 'exam') {
+      document.documentElement.classList.remove('dark');
+    }
+
     if (page === 'library') {
       stopExamTimer();
       mainNav.classList.remove('hidden');
@@ -13225,15 +13234,15 @@ if (typeof window !== 'undefined') {
         const qId = q.row || currentQuestionIndex;
         const pStatus = getQuestionPromoStatus(bId, qId);
         if (pStatus.isPromoted) {
-          examPromoBtn.className = 'px-3 py-1.5 text-emerald-900 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs';
+          examPromoBtn.className = 'px-3 py-1.5 text-emerald-900 dark:text-emerald-200 bg-emerald-100 dark:bg-emerald-950/60 hover:bg-emerald-200 dark:hover:bg-emerald-900/70 border border-emerald-300 dark:border-emerald-700/60 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs';
           if (examPromoLabel) examPromoLabel.textContent = '✅ โปรโมทแล้ว';
           examPromoBtn.title = `โปรโมทแล้วเมื่อ ${pStatus.dateStr} (คลิกเพื่อเปิดสตูดิโอ/จัดการ)`;
         } else if (pStatus.isQueued) {
-          examPromoBtn.className = 'px-3 py-1.5 text-amber-900 bg-amber-100 hover:bg-amber-200 border border-amber-300 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs';
+          examPromoBtn.className = 'px-3 py-1.5 text-amber-900 dark:text-amber-200 bg-amber-100 dark:bg-amber-950/60 hover:bg-amber-200 dark:hover:bg-amber-900/70 border border-amber-300 dark:border-amber-700/60 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs';
           if (examPromoLabel) examPromoLabel.textContent = '⏳ ในคิวโปรโมท';
           examPromoBtn.title = 'อยู่ในคิวเตรียมโปรโมทแล้ว (คลิกเพื่อเปิดสตูดิโอ/จัดการ)';
         } else {
-          examPromoBtn.className = 'px-3 py-1.5 text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs';
+          examPromoBtn.className = 'px-3 py-1.5 text-indigo-700 dark:text-indigo-200 bg-indigo-50 dark:bg-slate-800 hover:bg-indigo-100 dark:hover:bg-slate-700 border border-indigo-200 dark:border-indigo-700/60 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs';
           if (examPromoLabel) examPromoLabel.textContent = '📌 เตรียมโปรโมท';
           examPromoBtn.title = 'เพิ่มข้อนี้เข้าคิวเตรียมโปรโมท';
         }
