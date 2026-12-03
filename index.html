@@ -127,7 +127,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 03.12.21.32</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 03.12.21.39</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 dark:text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -7570,6 +7570,7 @@ function buildExtractionPrompt() {
    - หากมีบทสนทนา บทความ ตาราง หรือข้อความอ้างอิงที่ใช้ตอบหลายข้อ (เช่น "ใช้บทสนทนาข้างล่างนี้ตอบข้อ 21-26" หรือ "Read the passage and answer questions 1-5")
    - จงคัดลอกบทสนทนา/บทความนั้นแบบเต็ม (คงเลขช่องว่าง เช่น ___21___ ไว้ครบถ้วน) ใส่ลงในฟิลด์ "t" ของ **ทุกข้อในช่วงนั้น** โดยคั่นด้วย "---" ดังนี้:
      "[บริบทอ้างอิง]\\n<เนื้อหาบทสนทนาหรือบทความฉบับเต็ม>\\n---\\n<คำถามเฉพาะข้อนั้น เช่น เติมคำในช่องว่างหมายเลข (21)>"
+   - สำคัญ: ห้ามนำตัวเลือกแรก (เช่น "7. a. Where are you going?") มาใส่เป็นโจทย์หลัง "---" เด็ดขาด หากไม่มีประโยคคำถามแยก ให้เขียนว่า "เลือกคำตอบที่เหมาะสมที่สุดเพื่อเติมลงในช่องว่าง (ข้อ <เลขข้อ>)"
 5. ข้อสอบที่ต้องดูรูปภาพประกอบ (เช่น นาฬิกา, กราฟ, แผนภูมิ, รูปเรขาคณิต, ภาพประกอบ):
    - หากข้อใดต้องดูรูปภาพจากเอกสารจึงจะตอบได้ ให้กำหนด "needs_img": true (นอกนั้นใส่ false)
    - ห้ามบรรยายลักษณะของภาพหรือเฉลยจากภาพลงในโจทย์/บริบทเด็ดขาด (เช่น ห้ามเขียน "[Image of a clock showing 3:15]" หรือ "เข็มสั้นชี้เลข 4" แทนรูปภาพ ให้คัดลอกเฉพาะคำสั่งโจทย์ที่พิมพ์จริง เช่น "ดูข้อมูลจากภาพ ตอบข้อ 16-20")
@@ -7741,14 +7742,37 @@ function reconcileExtractedQuestions(rawQuestions, aiAnswersArr, batchId, isAuto
       sourceType = 'ไม่มีเฉลยในเอกสาร (AI ช่วยตอบ)';
     }
 
+    const qNoVal = q.no ? parseInt(q.no, 10) : idx + 1;
+    const choiceAText = String(q.a || '').trim();
+    let finalQuestionText = String(q.t || '').trim();
+    if (finalQuestionText && choiceAText) {
+      const stripChoicePfx = (s) => String(s || '').trim()
+        .replace(/^(?:ข้อ\s*)?(?:\d+\s*[\.\)]\s*)?(?:[a-fA-Fก-ฉ1-6]\s*[\.\)]\s*|\([a-fA-Fก-ฉ1-6]\)\s*)/i, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toLowerCase();
+      const parts = finalQuestionText.split(/\n\s*---+\s*\n/);
+      const hasPassage = parts.length > 1;
+      const stem = (hasPassage ? parts.slice(1).join('\n') : finalQuestionText).trim();
+      const normStem = stripChoicePfx(stem);
+      const normA = stripChoicePfx(choiceAText);
+      if (normStem && normA && normStem === normA) {
+        const stemNum = (stem.match(/^(?:ข้อ\s*)?(\d+)\s*[\.\)]/) || [])[1] || qNoVal;
+        const cleanStem = hasPassage
+          ? `เลือกคำตอบที่เหมาะสมที่สุดเพื่อเติมลงในช่องว่าง (ข้อ ${stemNum})`
+          : `เลือกคำตอบที่ถูกต้องที่สุด (ข้อ ${stemNum})`;
+        finalQuestionText = hasPassage ? `${parts[0].trim()}\n---\n${cleanStem}` : cleanStem;
+      }
+    }
+
     return {
       id: `${batchId}-Q${idx + 1}`,
       batch_id: batchId,
-      question_no: q.no ? parseInt(q.no, 10) : idx + 1,
+      question_no: qNoVal,
       category: qCat,
       sub_category: qSubCat,
-      question_text: String(q.t || '').trim(),
-      choice_a: String(q.a || '').trim(),
+      question_text: finalQuestionText,
+      choice_a: choiceAText,
       choice_b: String(q.b || '').trim(),
       choice_c: String(q.c || '').trim(),
       choice_d: String(q.d || '').trim(),
@@ -13943,6 +13967,30 @@ if (typeof window !== 'undefined') {
 
   function formatQuestionTextToHtml(q, dispNo) {
     const { imageUrls, passageText, bodyText } = parseQuestionRichContent(q?.text || '');
+    let effectiveBody = bodyText || (passageText ? '' : (q?.text || ''));
+    let highlightNo = dispNo;
+
+    // Detect broken cloze stem where Choice A was accidentally copied into the question text (e.g. "7. a. Where are you going?")
+    const stripChoicePrefix = (s) => String(s || '').trim()
+      .replace(/^(?:ข้อ\s*)?(?:\d+\s*[\.\)]\s*)?(?:[a-fA-Fก-ฉ1-6]\s*[\.\)]\s*|\([a-fA-Fก-ฉ1-6]\)\s*)/i, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase();
+
+    const normBody = stripChoicePrefix(effectiveBody);
+    const normChoiceA = stripChoicePrefix(q?.a || '');
+    const stemNumMatch = String(effectiveBody || '').trim().match(/^(?:ข้อ\s*)?(\d+)\s*[\.\)]/);
+    const isDuplicateChoiceA = Boolean(normBody && normChoiceA && normBody === normChoiceA);
+    const isBlankOnlyStem = Boolean(passageText && (!effectiveBody.trim() || /^(?:ข้อ\s*)?\d+\s*[\.\)]?\s*$/.test(effectiveBody.trim())));
+
+    if (isDuplicateChoiceA || isBlankOnlyStem) {
+      const blankNo = (stemNumMatch && stemNumMatch[1]) || dispNo || '';
+      if (blankNo) highlightNo = blankNo;
+      effectiveBody = passageText
+        ? `เลือกคำตอบที่เหมาะสมที่สุดเพื่อเติมลงในช่องว่าง (${blankNo ? `ข้อ ${blankNo}` : 'ตามบทความด้านบน'})`
+        : `เลือกคำตอบที่ถูกต้องที่สุด${blankNo ? ` (ข้อ ${blankNo})` : ''}`;
+    }
+
     let html = '';
 
     if (imageUrls.length > 0) {
@@ -13957,9 +14005,9 @@ if (typeof window !== 'undefined') {
 
     if (passageText) {
       let safePassage = formatMathAndTextHtml(passageText);
-      if (dispNo) {
-        const numEsc = String(dispNo).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const blankRx = new RegExp(`(_{2,}\\s*${numEsc}\\s*_{2,}|\\(\\s*${numEsc}\\s*\\))`, 'g');
+      if (highlightNo) {
+        const numEsc = String(highlightNo).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const blankRx = new RegExp(`(_{2,}\\s*${numEsc}\\s*_{2,}|\\.{2,}\\s*${numEsc}\\s*\\.{2,}|\\(\\s*_{0,}\\s*${numEsc}\\s*_{0,}\\s*\\))`, 'g');
         safePassage = safePassage.replace(blankRx, '<mark class="px-1.5 py-0.5 rounded bg-amber-200/90 dark:bg-amber-500/30 text-amber-950 dark:text-amber-200 font-extrabold">$1</mark>');
       }
       html += `<div class="mb-3.5 rounded-2xl border border-indigo-200/80 dark:border-indigo-800/60 bg-indigo-50/50 dark:bg-indigo-950/30 overflow-hidden">` +
@@ -13971,7 +14019,7 @@ if (typeof window !== 'undefined') {
         `</div>`;
     }
 
-    html += formatQuestionBodyHtml(bodyText || q?.text || '');
+    html += formatQuestionBodyHtml(effectiveBody);
     return html;
   }
 
