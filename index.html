@@ -127,7 +127,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 04.12.00.06</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 04.12.00.44</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 dark:text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -3512,6 +3512,51 @@
       </div>
     </div>
 
+  </div>
+
+  <!-- Upload Trend Chart Card (6 Categories Daily / Cumulative / Stacked) -->
+  <div class="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200/90 shadow-xs space-y-3.5">
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <div class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+          <i data-lucide="trending-up" class="w-4 h-4"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h4 class="text-xs sm:text-sm font-extrabold text-slate-800">สถิติข้อสอบที่อัปโหลดเข้าคลัง (6 หมวดหลัก)</h4>
+            <span id="admin-upload-today-pill" class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200/80">วันนี้ +0 ข้อ</span>
+          </div>
+          <p id="admin-upload-chart-sub" class="text-[11px] text-slate-400 font-medium mt-0.5">นับรายข้อจริงตามหมวดหมู่ (เวลาประเทศไทย) • คลิกชื่อหมวดด้านล่างเพื่อเปิด/ปิดเส้น</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <!-- Range Switcher -->
+        <div class="inline-flex items-center p-0.5 rounded-full bg-slate-100 border border-slate-200/80 text-[11px] font-bold">
+          <button id="btn-admin-up-days-7" type="button" onclick="setAdminUploadChartDays(7)" class="px-2.5 py-0.5 rounded-full text-slate-500 hover:text-slate-800 transition-all cursor-pointer">7 วัน</button>
+          <button id="btn-admin-up-days-14" type="button" onclick="setAdminUploadChartDays(14)" class="px-2.5 py-0.5 rounded-full bg-white text-brand-700 shadow-2xs transition-all cursor-pointer">14 วัน</button>
+          <button id="btn-admin-up-days-30" type="button" onclick="setAdminUploadChartDays(30)" class="px-2.5 py-0.5 rounded-full text-slate-500 hover:text-slate-800 transition-all cursor-pointer">30 วัน</button>
+        </div>
+        <!-- Value Mode Switcher -->
+        <div class="inline-flex items-center p-0.5 rounded-full bg-slate-100 border border-slate-200/80 text-[11px] font-bold">
+          <button id="btn-admin-up-mode-daily" type="button" onclick="setAdminUploadChartMode('daily')" class="px-2.5 py-0.5 rounded-full bg-white text-brand-700 shadow-2xs transition-all cursor-pointer">รายวัน</button>
+          <button id="btn-admin-up-mode-cum" type="button" onclick="setAdminUploadChartMode('cumulative')" class="px-2.5 py-0.5 rounded-full text-slate-500 hover:text-slate-800 transition-all cursor-pointer">สะสม</button>
+        </div>
+        <!-- Line Style Switcher -->
+        <div class="inline-flex items-center p-0.5 rounded-full bg-slate-100 border border-slate-200/80 text-[11px] font-bold">
+          <button id="btn-admin-up-style-lines" type="button" onclick="setAdminUploadChartStack(false)" class="px-2.5 py-0.5 rounded-full bg-white text-brand-700 shadow-2xs transition-all cursor-pointer">แยก 6 เส้น</button>
+          <button id="btn-admin-up-style-stacked" type="button" onclick="setAdminUploadChartStack(true)" class="px-2.5 py-0.5 rounded-full text-slate-500 hover:text-slate-800 transition-all cursor-pointer">ซ้อนรวม</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Interactive SVG Chart Container -->
+    <div id="admin-upload-chart-wrap" class="relative w-full min-h-[220px] select-none">
+      <div class="py-12 text-center text-xs text-slate-400">กำลังโหลดกราฟสถิติการอัปโหลด...</div>
+    </div>
+
+    <!-- Clickable 6-Category Legend + Today Counters -->
+    <div id="admin-upload-chart-legend" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 pt-1"></div>
   </div>
 
   <!-- Insight Breakdown Section (2 Visual Cards) -->
@@ -16478,12 +16523,315 @@ if (typeof window !== 'undefined') {
     if (elQ) elQ.textContent = (kpis.totalQuestionsDone || 0).toLocaleString() + ' ข้อสอบที่ถูกทำ';
     if (elAcc) elAcc.textContent = kpis.avgAccuracy || '0.0%';
 
+    // 1.5 Upload Trend Chart (6 Categories)
+    renderAdminUploadTrendChart(data.uploadTrend || null);
+
     // 2. Insight Breakdowns
     renderInsightBreakdown('admin-exam-insight-list', 'admin-exam-insight-total', insights.targetExams, kpis.totalUsers);
     renderInsightBreakdown('admin-referral-insight-list', 'admin-referral-insight-total', insights.referrals, kpis.totalUsers);
 
     // 3. User Table
     filterAdminUserTable();
+  }
+
+  // ==========================================
+  // Admin Upload Trend Chart (6 Canonical Categories, Pure Inline SVG)
+  // ==========================================
+  const ADMIN_UPLOAD_CAT_META = [
+    { short: 'คิดวิเคราะห์', color: '#4f46e5' },
+    { short: 'ภาษาอังกฤษ', color: '#0284c7' },
+    { short: 'ข้าราชการที่ดี', color: '#f59e0b' },
+    { short: 'การสอน', color: '#10b981' },
+    { short: 'วิชาเอก', color: '#e11d48' },
+    { short: 'กฎหมายฯ', color: '#8b5cf6' }
+  ];
+  let _adminUploadTrendData = null;
+  let _adminUploadDays = 14;
+  let _adminUploadMode = 'daily'; // 'daily' | 'cumulative'
+  let _adminUploadStacked = false; // false = 6 separate lines (default), true = stacked area/line
+  const _adminUploadHiddenCats = new Set();
+
+  function _syncAdminUploadChartPills() {
+    const activeCls = 'px-2.5 py-0.5 rounded-full bg-white text-brand-700 shadow-2xs transition-all cursor-pointer';
+    const idleCls = 'px-2.5 py-0.5 rounded-full text-slate-500 hover:text-slate-800 transition-all cursor-pointer';
+    [7, 14, 30].forEach(d => {
+      const el = document.getElementById(`btn-admin-up-days-${d}`);
+      if (el) el.className = (_adminUploadDays === d) ? activeCls : idleCls;
+    });
+    const elDaily = document.getElementById('btn-admin-up-mode-daily');
+    const elCum = document.getElementById('btn-admin-up-mode-cum');
+    if (elDaily) elDaily.className = (_adminUploadMode === 'daily') ? activeCls : idleCls;
+    if (elCum) elCum.className = (_adminUploadMode === 'cumulative') ? activeCls : idleCls;
+
+    const elLines = document.getElementById('btn-admin-up-style-lines');
+    const elStacked = document.getElementById('btn-admin-up-style-stacked');
+    if (elLines) elLines.className = !_adminUploadStacked ? activeCls : idleCls;
+    if (elStacked) elStacked.className = _adminUploadStacked ? activeCls : idleCls;
+  }
+
+  function setAdminUploadChartDays(days) {
+    _adminUploadDays = [7, 14, 30].includes(days) ? days : 14;
+    _syncAdminUploadChartPills();
+    renderAdminUploadTrendChart(_adminUploadTrendData);
+  }
+
+  function setAdminUploadChartMode(mode) {
+    _adminUploadMode = (mode === 'cumulative') ? 'cumulative' : 'daily';
+    _syncAdminUploadChartPills();
+    renderAdminUploadTrendChart(_adminUploadTrendData);
+  }
+
+  function setAdminUploadChartStack(isStacked) {
+    _adminUploadStacked = Boolean(isStacked);
+    _syncAdminUploadChartPills();
+    renderAdminUploadTrendChart(_adminUploadTrendData);
+  }
+
+  function toggleAdminUploadCat(catIdx) {
+    if (_adminUploadHiddenCats.has(catIdx)) {
+      _adminUploadHiddenCats.delete(catIdx);
+    } else {
+      if (_adminUploadHiddenCats.size >= ADMIN_UPLOAD_CAT_META.length - 1) return; // keep at least 1 line visible
+      _adminUploadHiddenCats.add(catIdx);
+    }
+    renderAdminUploadTrendChart(_adminUploadTrendData);
+  }
+
+  function formatThaiShortDateKey(dateKey, isLast) {
+    if (isLast) return 'วันนี้';
+    const parts = String(dateKey || '').split('-');
+    if (parts.length !== 3) return dateKey;
+    const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+    const mIdx = Math.max(0, Math.min(11, parseInt(parts[1], 10) - 1));
+    return `${parseInt(parts[2], 10)} ${months[mIdx]}`;
+  }
+
+  function showAdminUploadTooltip(dayIdx) {
+    const tip = document.getElementById('admin-upload-chart-tooltip');
+    const guide = document.getElementById('admin-upload-chart-guide');
+    const state = window._adminUploadChartState;
+    if (!tip || !state || dayIdx < 0 || dayIdx >= state.days.length) return;
+
+    if (guide) {
+      guide.setAttribute('x1', state.xCoords[dayIdx].toFixed(1));
+      guide.setAttribute('x2', state.xCoords[dayIdx].toFixed(1));
+      guide.setAttribute('opacity', '1');
+    }
+
+    const dLabel = formatThaiShortDateKey(state.days[dayIdx], dayIdx === state.days.length - 1);
+    const fullDate = state.days[dayIdx];
+    let sum = 0;
+    const rowsHtml = ADMIN_UPLOAD_CAT_META.map((m, cIdx) => {
+      if (_adminUploadHiddenCats.has(cIdx)) return '';
+      const val = state.displaySeries[cIdx][dayIdx] || 0;
+      sum += val;
+      return `<div class="flex items-center justify-between gap-3 text-[11px]">
+        <span class="flex items-center gap-1.5 text-slate-600 font-medium">
+          <span class="w-2 h-2 rounded-full shrink-0" style="background:${m.color}"></span>
+          <span>${m.short}</span>
+        </span>
+        <span class="font-extrabold ${val > 0 ? 'text-slate-900' : 'text-slate-400'}">${val > 0 && _adminUploadMode === 'daily' ? '+' : ''}${val.toLocaleString()}</span>
+      </div>`;
+    }).join('');
+
+    tip.innerHTML = `
+      <div class="flex items-center justify-between gap-3 pb-1.5 mb-1.5 border-b border-slate-100">
+        <span class="text-[11px] font-extrabold text-slate-800">${dLabel} <span class="text-[10px] font-normal text-slate-400">(${fullDate})</span></span>
+        <span class="text-[11px] font-black text-brand-700">รวม ${sum.toLocaleString()} ข้อ</span>
+      </div>
+      <div class="space-y-1">${rowsHtml}</div>
+    `;
+    tip.classList.remove('hidden');
+
+    const pctX = (state.xCoords[dayIdx] / state.viewW) * 100;
+    if (pctX > 62) {
+      tip.style.left = 'auto';
+      tip.style.right = `${Math.max(2, 100 - pctX + 2)}%`;
+    } else {
+      tip.style.right = 'auto';
+      tip.style.left = `${Math.max(2, pctX + 2)}%`;
+    }
+  }
+
+  function hideAdminUploadTooltip() {
+    const tip = document.getElementById('admin-upload-chart-tooltip');
+    const guide = document.getElementById('admin-upload-chart-guide');
+    if (tip) tip.classList.add('hidden');
+    if (guide) guide.setAttribute('opacity', '0');
+  }
+
+  function renderAdminUploadTrendChart(trend) {
+    _adminUploadTrendData = trend;
+    _syncAdminUploadChartPills();
+
+    const wrap = document.getElementById('admin-upload-chart-wrap');
+    const legendEl = document.getElementById('admin-upload-chart-legend');
+    const todayPill = document.getElementById('admin-upload-today-pill');
+    if (!wrap || !legendEl) return;
+
+    if (!trend || !Array.isArray(trend.days) || trend.days.length === 0) {
+      wrap.innerHTML = '<div class="py-10 text-center text-xs text-slate-400">ยังไม่มีข้อมูลการอัปโหลดในช่วง 30 วันที่ผ่านมา</div>';
+      legendEl.innerHTML = '';
+      return;
+    }
+
+    const todayTotal = Number(trend.todayTotal || 0);
+    if (todayPill) {
+      todayPill.textContent = `วันนี้ +${todayTotal.toLocaleString()} ข้อ`;
+      todayPill.className = todayTotal > 0
+        ? 'px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200/80'
+        : 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-500 border border-slate-200';
+    }
+
+    const totalLen = trend.days.length;
+    const sliceStart = Math.max(0, totalLen - _adminUploadDays);
+    const days = trend.days.slice(sliceStart);
+    const rawSeries = (trend.series || []).map(arr => (arr || []).slice(sliceStart));
+    const nDays = days.length;
+
+    // Build daily or cumulative series
+    const displaySeries = rawSeries.map(arr => {
+      if (_adminUploadMode === 'daily') return arr;
+      let run = 0;
+      return arr.map(v => { run += (Number(v) || 0); return run; });
+    });
+
+    // Compute stacked baselines if stacked mode
+    const visibleIndices = ADMIN_UPLOAD_CAT_META.map((_, i) => i).filter(i => !_adminUploadHiddenCats.has(i));
+    const stackedTop = {};
+    const stackedBase = {};
+    let maxVal = 0;
+
+    if (_adminUploadStacked) {
+      const running = Array(nDays).fill(0);
+      visibleIndices.forEach(cIdx => {
+        stackedBase[cIdx] = [...running];
+        stackedTop[cIdx] = running.map((base, dIdx) => {
+          const next = base + (displaySeries[cIdx][dIdx] || 0);
+          running[dIdx] = next;
+          if (next > maxVal) maxVal = next;
+          return next;
+        });
+      });
+    } else {
+      visibleIndices.forEach(cIdx => {
+        (displaySeries[cIdx] || []).forEach(v => {
+          if (v > maxVal) maxVal = v;
+        });
+      });
+    }
+
+    // Nice Y-axis max
+    const niceMax = (() => {
+      if (maxVal <= 4) return 4;
+      const mag = Math.pow(10, Math.floor(Math.log10(maxVal)));
+      const norm = maxVal / mag;
+      const step = norm <= 1.5 ? 1.5 : (norm <= 2 ? 2 : (norm <= 3 ? 3 : (norm <= 5 ? 5 : (norm <= 8 ? 8 : 10))));
+      return Math.ceil(step * mag);
+    })();
+
+    const viewW = 760;
+    const viewH = 246;
+    const padL = 44;
+    const padR = 18;
+    const padT = 16;
+    const padB = 34;
+    const plotW = viewW - padL - padR;
+    const plotH = viewH - padT - padB;
+
+    const xCoords = days.map((_, i) => nDays > 1 ? padL + (i * plotW / (nDays - 1)) : padL + plotW / 2);
+    const yCoord = (v) => padT + plotH - ((Math.max(0, v) / niceMax) * plotH);
+
+    // Y Gridlines (5 levels: 0, 25%, 50%, 75%, 100%)
+    const yTicks = [0, 0.25, 0.5, 0.75, 1].map(ratio => {
+      const val = Math.round(niceMax * ratio);
+      const y = yCoord(val).toFixed(1);
+      return `
+        <line x1="${padL}" y1="${y}" x2="${viewW - padR}" y2="${y}" stroke="${ratio === 0 ? '#cbd5e1' : '#e2e8f0'}" stroke-width="1" ${ratio === 0 ? '' : 'stroke-dasharray="3,3"'} />
+        <text x="${padL - 8}" y="${(Number(y) + 3.5).toFixed(1)}" text-anchor="end" font-size="10" font-weight="600" fill="#94a3b8">${val.toLocaleString()}</text>
+      `;
+    }).join('');
+
+    // X-axis date labels (auto-skip for 30 days)
+    const labelStep = nDays <= 10 ? 1 : (nDays <= 16 ? 2 : 5);
+    const xLabels = days.map((d, i) => {
+      const isLast = (i === nDays - 1);
+      if (!isLast && (i % labelStep !== 0)) return '';
+      if (!isLast && (nDays - 1 - i) < Math.ceil(labelStep / 2)) return '';
+      const lbl = formatThaiShortDateKey(d, isLast);
+      return `<text x="${xCoords[i].toFixed(1)}" y="${viewH - 10}" text-anchor="middle" font-size="10" font-weight="${isLast ? '800' : '600'}" fill="${isLast ? '#4f46e5' : '#64748b'}">${lbl}</text>`;
+    }).join('');
+
+    // Series Paths & Dots
+    let pathsHtml = '';
+    if (_adminUploadStacked) {
+      visibleIndices.forEach(cIdx => {
+        const color = ADMIN_UPLOAD_CAT_META[cIdx].color;
+        const topPts = stackedTop[cIdx].map((v, i) => `${xCoords[i].toFixed(1)},${yCoord(v).toFixed(1)}`);
+        const basePts = stackedBase[cIdx].map((v, i) => `${xCoords[i].toFixed(1)},${yCoord(v).toFixed(1)}`).reverse();
+        const areaD = `M ${topPts.join(' L ')} L ${basePts.join(' L ')} Z`;
+        const lineD = `M ${topPts.join(' L ')}`;
+        pathsHtml += `<path d="${areaD}" fill="${color}" fill-opacity="0.18" />`;
+        pathsHtml += `<path d="${lineD}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />`;
+      });
+    } else {
+      visibleIndices.forEach(cIdx => {
+        const color = ADMIN_UPLOAD_CAT_META[cIdx].color;
+        const arr = displaySeries[cIdx] || [];
+        const pts = arr.map((v, i) => `${xCoords[i].toFixed(1)},${yCoord(v).toFixed(1)}`);
+        pathsHtml += `<path d="M ${pts.join(' L ')}" fill="none" stroke="${color}" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round" />`;
+        arr.forEach((v, i) => {
+          if (v > 0 || i === nDays - 1) {
+            pathsHtml += `<circle cx="${xCoords[i].toFixed(1)}" cy="${yCoord(v).toFixed(1)}" r="${i === nDays - 1 ? 3.5 : 2.8}" fill="${color}" stroke="#ffffff" stroke-width="1.3" />`;
+          }
+        });
+      });
+    }
+
+    // Hover hit zones
+    const colW = nDays > 1 ? (plotW / (nDays - 1)) : plotW;
+    const hitZones = days.map((_, i) => {
+      const x = Math.max(padL, xCoords[i] - colW / 2);
+      const w = Math.min(viewW - padR - x, colW);
+      return `<rect x="${x.toFixed(1)}" y="${padT}" width="${Math.max(4, w).toFixed(1)}" height="${plotH}" fill="transparent" class="cursor-crosshair" onmouseenter="showAdminUploadTooltip(${i})" onclick="showAdminUploadTooltip(${i})" />`;
+    }).join('');
+
+    window._adminUploadChartState = { days, displaySeries, xCoords, viewW };
+
+    wrap.innerHTML = `
+      <svg viewBox="0 0 ${viewW} ${viewH}" class="w-full h-auto overflow-visible" role="img" aria-label="กราฟสถิติการอัปโหลดข้อสอบ 6 หมวด" onmouseleave="hideAdminUploadTooltip()">
+        ${yTicks}
+        ${xLabels}
+        <line id="admin-upload-chart-guide" x1="0" y1="${padT}" x2="0" y2="${padT + plotH}" stroke="#6366f1" stroke-width="1.2" stroke-dasharray="3,3" opacity="0" />
+        ${pathsHtml}
+        ${hitZones}
+      </svg>
+      <div id="admin-upload-chart-tooltip" class="hidden absolute top-2 z-20 min-w-[185px] bg-white/95 backdrop-blur-xs border border-slate-200 rounded-2xl shadow-lg p-2.5 pointer-events-none"></div>
+    `;
+
+    // Clickable 6-Category Legend with Today Counts
+    const todayCounts = trend.todayCounts || [];
+    legendEl.innerHTML = ADMIN_UPLOAD_CAT_META.map((m, idx) => {
+      const isHidden = _adminUploadHiddenCats.has(idx);
+      const tCount = Number(todayCounts[idx] || 0);
+      const rangeSum = (rawSeries[idx] || []).reduce((a, b) => a + (Number(b) || 0), 0);
+      return `
+        <button type="button" onclick="toggleAdminUploadCat(${idx})"
+          class="flex flex-col items-start gap-1 px-2.5 py-2 rounded-xl border text-left transition-all cursor-pointer ${isHidden ? 'bg-slate-50 border-slate-200/70 opacity-45' : 'bg-white border-slate-200 hover:border-slate-300 shadow-2xs'}"
+          title="คลิกเพื่อ${isHidden ? 'แสดง' : 'ซ่อน'}เส้น ${m.short} (รวม ${_adminUploadDays} วัน: ${rangeSum} ข้อ)">
+          <div class="w-full flex items-center justify-between gap-1">
+            <span class="flex items-center gap-1.5 text-[11px] font-bold text-slate-700 truncate">
+              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${m.color}"></span>
+              <span class="truncate">${m.short}</span>
+            </span>
+          </div>
+          <div class="w-full flex items-center justify-between text-[10px]">
+            <span class="font-extrabold ${tCount > 0 ? 'text-emerald-600' : 'text-slate-400'}">วันนี้ +${tCount}</span>
+            <span class="text-slate-400 font-medium">${_adminUploadDays}ว. +${rangeSum}</span>
+          </div>
+        </button>
+      `;
+    }).join('');
   }
 
   function renderInsightBreakdown(listId, totalId, items, totalUsers) {
@@ -19515,6 +19863,12 @@ if (typeof window !== 'undefined') {
   window.toggleAttemptsSelectAll = toggleAttemptsSelectAll;
   window.clearAttemptSelection = clearAttemptSelection;
   window.bulkDeleteDashboardAttempts = bulkDeleteDashboardAttempts;
+  window.setAdminUploadChartDays = setAdminUploadChartDays;
+  window.setAdminUploadChartMode = setAdminUploadChartMode;
+  window.setAdminUploadChartStack = setAdminUploadChartStack;
+  window.toggleAdminUploadCat = toggleAdminUploadCat;
+  window.showAdminUploadTooltip = showAdminUploadTooltip;
+  window.hideAdminUploadTooltip = hideAdminUploadTooltip;
 
   // ==========================================
   // PWA Install (Add to Home Screen)

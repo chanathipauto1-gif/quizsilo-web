@@ -211,6 +211,62 @@ module.exports = async function handler(req, res) {
 
     const systemAvgAccuracy = totalQuestionsAllUsers > 0 ? ((totalScoreAllUsers / totalQuestionsAllUsers) * 100).toFixed(1) + '%' : '0%';
 
+    // 30-Day Question Upload Trend across 6 Canonical Categories (Bangkok UTC+7)
+    const SIX_CATS = [
+      'ความสามารถในการคิดวิเคราะห์',
+      'ทักษะภาษาอังกฤษ',
+      'ความรู้และลักษณะการเป็นข้าราชการที่ดี',
+      'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน',
+      'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)',
+      'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา'
+    ];
+    const catIdxMap = {};
+    SIX_CATS.forEach((c, idx) => { catIdxMap[c] = idx; });
+
+    const THAI_OFFSET_MS = 7 * 60 * 60 * 1000;
+    const toThaiDateKey = (ms) => new Date(ms + THAI_OFFSET_MS).toISOString().slice(0, 10);
+    const DAYS_WINDOW = 30;
+    const days30 = [];
+    const dayIdxMap = {};
+    for (let i = DAYS_WINDOW - 1; i >= 0; i--) {
+      const key = toThaiDateKey(now - i * 86400000);
+      dayIdxMap[key] = days30.length;
+      days30.push(key);
+    }
+    const series = SIX_CATS.map(() => Array(DAYS_WINDOW).fill(0));
+    const sinceIso = new Date(now - (DAYS_WINDOW + 1) * 86400000).toISOString();
+
+    try {
+      let qOffset = 0;
+      const PAGE_SIZE = 1000;
+      for (let page = 0; page < 10; page++) {
+        const qRes = await fetch(
+          `${SUPABASE_URL}/rest/v1/questions?select=category,created_at&created_at=gte.${encodeURIComponent(sinceIso)}&order=created_at.desc&limit=${PAGE_SIZE}&offset=${qOffset}`,
+          { headers }
+        );
+        const qRows = await qRes.json();
+        if (!Array.isArray(qRows) || qRows.length === 0) break;
+        for (let i = 0; i < qRows.length; i++) {
+          const qr = qRows[i];
+          const cIdx = catIdxMap[qr.category];
+          if (cIdx === undefined || !qr.created_at) continue;
+          const dKey = toThaiDateKey(new Date(qr.created_at).getTime());
+          const dIdx = dayIdxMap[dKey];
+          if (dIdx !== undefined) {
+            series[cIdx][dIdx]++;
+          }
+        }
+        if (qRows.length < PAGE_SIZE) break;
+        qOffset += PAGE_SIZE;
+      }
+    } catch (qTrendErr) {
+      console.warn('Upload trend query warning:', qTrendErr);
+    }
+
+    const todayIdx = DAYS_WINDOW - 1;
+    const todayCounts = series.map(arr => arr[todayIdx] || 0);
+    const todayTotal = todayCounts.reduce((a, b) => a + b, 0);
+
     return res.status(200).json({
       success: true,
       kpis: {
@@ -225,6 +281,13 @@ module.exports = async function handler(req, res) {
       insights: {
         targetExams: Object.keys(targetExamsMap).map(k => ({ label: k, count: targetExamsMap[k] })),
         referrals: Object.keys(referralMap).map(k => ({ label: k, count: referralMap[k] }))
+      },
+      uploadTrend: {
+        days: days30,
+        categories: SIX_CATS,
+        series,
+        todayCounts,
+        todayTotal
       },
       users: userList
     });
