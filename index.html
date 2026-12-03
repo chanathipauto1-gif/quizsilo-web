@@ -127,7 +127,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 03.12.21.39</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 03.12.21.49</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 dark:text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -2580,10 +2580,6 @@
           </div>
           <div id="exam-score-text" class="text-xl font-extrabold mt-0.5 tracking-tight">0 / 0 (0%)</div>
           <div id="exam-time-spent-text" class="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium mt-0.5">ใช้เวลา 00:00 นาที</div>
-          <button id="btn-save-virtual-batch" onclick="saveVirtualBatchFromExam()" class="hidden w-full mt-2 py-2 px-3 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-xs">
-            <i data-lucide="bookmark-plus" class="w-4 h-4"></i>
-            <span>💾 บันทึกชุดนี้เข้าคลัง</span>
-          </button>
 
           <!-- สมาชิก/Admin: ปุ่มรีวิวและออก -->
           <button id="btn-review-and-exit" onclick="openRatingModalAndExit()" class="w-full mt-2 py-2.5 px-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 shadow-sm shadow-amber-500/20 cursor-pointer">
@@ -13322,20 +13318,15 @@ if (typeof window !== 'undefined') {
     }
     if (currentExamBatch && currentExamBatch.isVirtual) {
       Swal.fire({
-        title: 'ชุดข้อสอบนี้ยังไม่ได้บันทึก',
-        text: 'ต้องการบันทึกชุดข้อสอบฝึกซ้อมนี้เข้าคลังก่อนเพื่อพักไว้ทำต่อ หรือต้องการออกโดยไม่บันทึก?',
+        title: 'ออกจากชุดฝึกทำนี้?',
+        text: 'ชุดฝึกทำแบบกำหนดเองจะไม่บันทึกสถานะพักไว้ หากออกตอนนี้สามารถจัดชุดใหม่ได้ตลอดเวลา',
         icon: 'question',
         showCancelButton: true,
-        showDenyButton: true,
-        confirmButtonText: '💾 บันทึกเข้าคลังและพักไว้',
-        denyButtonText: 'ออกโดยไม่บันทึก',
+        confirmButtonText: 'ออกจากห้องสอบ',
         cancelButtonText: 'ทำข้อสอบต่อ',
-        confirmButtonColor: '#4f46e5',
-        denyButtonColor: '#ef4444'
+        confirmButtonColor: '#ef4444'
       }).then(res => {
         if (res.isConfirmed) {
-          saveVirtualBatchFromExam();
-        } else if (res.isDenied) {
           stopExamTimer();
           switchPage('library');
         }
@@ -14410,15 +14401,6 @@ if (typeof window !== 'undefined') {
     };
 
     if (window.lucide) lucide.createIcons();
-
-    const btnSaveBatch = document.getElementById('btn-save-virtual-batch');
-    if (btnSaveBatch) {
-      if (currentExamBatch && currentExamBatch.isVirtual) {
-        btnSaveBatch.classList.remove('hidden');
-      } else {
-        btnSaveBatch.classList.add('hidden');
-      }
-    }
 
     updateExamSidebar();
     renderCurrentQuestion();
@@ -15908,15 +15890,6 @@ if (typeof window !== 'undefined') {
     document.getElementById('exam-score-banner').classList.add('hidden');
     document.getElementById('btn-submit-exam').classList.remove('hidden');
 
-    const btnSaveBatch = document.getElementById('btn-save-virtual-batch');
-    if (btnSaveBatch) {
-      if (virtualBatch.isVirtual) {
-        btnSaveBatch.classList.remove('hidden');
-      } else {
-        btnSaveBatch.classList.add('hidden');
-      }
-    }
-
     startExamTimer();
     updateExamSidebar();
     renderCurrentQuestion();
@@ -16042,67 +16015,6 @@ if (typeof window !== 'undefined') {
       didOpen: () => lucide.createIcons()
     });
   }
-
-  function saveVirtualBatchFromExam() {
-    if (!currentExamBatch || !currentExamBatch.isVirtual) return;
-
-    Swal.fire({
-      title: '💾 บันทึกชุดข้อสอบลงคลัง',
-      text: 'ตั้งชื่อชุดข้อสอบสุ่มนี้เพื่อบันทึกเก็บไว้ในคลังอย่างถาวร:',
-      input: 'text',
-      inputValue: currentExamBatch.batchName,
-      showCancelButton: true,
-      confirmButtonText: 'บันทึกเลย',
-      cancelButtonText: 'ยกเลิก',
-      confirmButtonColor: '#4f46e5',
-      inputValidator: (value) => {
-        if (!value || !value.trim()) return 'กรุณาใส่ชื่อชุดข้อสอบ';
-      }
-    }).then(res => {
-      if (res.isConfirmed) {
-        const customName = res.value.trim();
-        Swal.fire({ title: 'กำลังบันทึกลงคลัง...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
-
-        let examResult = null;
-        if (isExamSubmitted) {
-          let correct = 0;
-          currentQuestions.forEach((q, idx) => {
-            if (userAnswers[idx] === q.answer) correct++;
-          });
-          const total = currentQuestions.length;
-          const pct = ((correct / total) * 100).toFixed(1) + '%';
-          const timeStr = getFormattedElapsedTime();
-          const dateOnlyStr = formatThaiDateTime(new Date());
-          examResult = {
-            correct: correct,
-            wrong: total - correct,
-            scorePercent: pct,
-            attemptRecord: `${dateOnlyStr}|${timeStr}`
-          };
-        }
-
-        google.script.run
-          .withSuccessHandler(saveRes => {
-            Swal.close();
-            if (saveRes && saveRes.success) {
-              currentExamBatch.batchId = saveRes.batchId;
-              currentExamBatch.batchName = saveRes.batchName;
-              currentExamBatch.isVirtual = false;
-              document.getElementById('exam-batch-title').textContent = saveRes.batchName;
-              const btnSave = document.getElementById('btn-save-virtual-batch');
-              if (btnSave) btnSave.classList.add('hidden');
-              showToast('success', 'บันทึกชุดข้อสอบลงคลังเรียบร้อยแล้ว!');
-              loadBatches(true);
-            } else {
-              Swal.fire('บันทึกล้มเหลว', saveRes.message || 'เกิดข้อผิดพลาด', 'error');
-            }
-          })
-          .withFailureHandler(err => Swal.fire('เกิดข้อผิดพลาด', err.message, 'error'))
-          .saveVirtualBatchToLibrary(customName, currentExamBatch.batchCategory, currentExamBatch.sourceSummary, currentQuestions, examResult, currentUserProfile);
-      }
-    });
-  }
-
 
   // ==========================================
   // Onboarding & Profile Insight Survey Logic
