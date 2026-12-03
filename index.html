@@ -127,7 +127,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 03.12.21.24</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 03.12.21.32</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 dark:text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -6957,17 +6957,47 @@ const ExamStatsService = {
         'ให้สรุปเหตุผลสั้นๆ 2-4 บรรทัด ว่าทำไมตัวเลือกที่ถูกต้องจึงถูก และข้ออื่นผิดอย่างไร'
       ].join('\n');
 
-      const resJson = await callOpenRouterApi(
-        {
-          model: CONFIG.MODEL_SOLVER,
-          messages: [{ role: 'user', content: prompt }],
-          temperature: 0.2,
-          max_tokens: 1024
-        },
-        'QuizSilo Auto Explain'
-      );
+      const extractResponseText = (resJson) => {
+        const msg = resJson?.choices?.[0]?.message;
+        if (!msg) return '';
+        if (typeof msg.content === 'string') return msg.content.trim();
+        if (Array.isArray(msg.content)) {
+          return msg.content
+            .map((part) => (typeof part === 'string' ? part : part?.text || ''))
+            .join('\n')
+            .trim();
+        }
+        return '';
+      };
 
-      const explanationText = resJson?.choices?.[0]?.message?.content?.trim() || 'ไม่มีคำอธิบายเพิ่มเติม';
+      const requestExplain = async (model) => {
+        const resJson = await callOpenRouterApi(
+          {
+            model,
+            messages: [{ role: 'user', content: prompt }],
+            temperature: 0.2,
+            max_tokens: 2048,
+            reasoning: { enabled: false }
+          },
+          'QuizSilo Auto Explain'
+        );
+        return extractResponseText(resJson);
+      };
+
+      let explanationText = '';
+      try {
+        explanationText = await requestExplain(CONFIG.MODEL_SOLVER);
+      } catch (primaryErr) {
+        console.warn('generateExplanation primary model failed, trying fallback:', primaryErr);
+      }
+
+      if (!explanationText && CONFIG.MODEL_FALLBACK && CONFIG.MODEL_FALLBACK !== CONFIG.MODEL_SOLVER) {
+        explanationText = await requestExplain(CONFIG.MODEL_FALLBACK);
+      }
+
+      if (!explanationText || explanationText === 'ไม่มีคำอธิบายเพิ่มเติม') {
+        throw new Error('AI ไม่สามารถสร้างคำอธิบายได้ในขณะนี้ กรุณาลองกดใหม่อีกครั้ง');
+      }
 
       if (qData?.id && sbClient) {
         try {
@@ -14119,8 +14149,9 @@ if (typeof window !== 'undefined') {
           : `<span class="text-rose-600 font-bold">❌ ตอบผิด (เฉลยที่ถูกต้อง: ข้อ ${q.answer})</span>`;
       }
       const expBox = document.getElementById('current-q-explanation');
-      if (q.explanation) { 
-        expBox.textContent = q.explanation; 
+      const cleanExp = typeof q.explanation === 'string' ? q.explanation.trim() : '';
+      if (cleanExp && cleanExp !== 'ไม่มีคำอธิบายเพิ่มเติม') { 
+        expBox.textContent = cleanExp; 
         expBox.classList.remove('hidden'); 
       } else { 
         expBox.classList.add('hidden'); 
@@ -14374,8 +14405,9 @@ if (typeof window !== 'undefined') {
     const btn = document.getElementById('current-q-tutor-btn');
     if (!btn || !expBox) return;
 
-    if (q.explanation) {
-      expBox.textContent = q.explanation;
+    const cachedExp = typeof q.explanation === 'string' ? q.explanation.trim() : '';
+    if (cachedExp && cachedExp !== 'ไม่มีคำอธิบายเพิ่มเติม') {
+      expBox.textContent = cachedExp;
       expBox.classList.remove('hidden');
       return;
     }
