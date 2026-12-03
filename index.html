@@ -127,7 +127,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 03.12.21.49</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 03.12.22.27</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 dark:text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -2867,6 +2867,22 @@
 
       <!-- Alert Banner แจ้งเตือนสถานะการตรวจสอบเฉลย / ตาราง OMR / จุดที่ต้องตรวจสอบ (Section 5) -->
       <div id="review-alert-banner" class="hidden"></div>
+
+      <!-- แถบเลือกลบหลายข้อ (Bulk Delete Toolbar) -->
+      <div id="review-bulk-delete-bar" class="flex items-center justify-between gap-2 flex-wrap px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/90 text-xs">
+        <div class="flex items-center gap-2.5">
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none font-bold text-slate-700 hover:text-brand-700">
+            <input type="checkbox" id="review-select-all-del-cb" onchange="toggleSelectAllReviewQuestions(this.checked)" class="w-4 h-4 rounded accent-rose-600 cursor-pointer">
+            <span>เลือกทั้งหมดเพื่อลบ</span>
+          </label>
+          <span id="review-selected-del-count" class="hidden px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold text-[11px]">เลือกแล้ว 0 ข้อ</span>
+        </div>
+        <button id="btn-review-bulk-delete" type="button" onclick="deleteSelectedReviewQuestions()" disabled
+          class="px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold flex items-center gap-1.5 transition-all bg-slate-200 text-slate-400 cursor-not-allowed">
+          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          <span id="btn-review-bulk-delete-label">ลบที่เลือก (0)</span>
+        </button>
+      </div>
 
       <!-- Sticky Grid ตัวเลข (ลอยเว้นระยะใต้ Header ให้มองเห็นครบทุกแถว) -->
       <div id="review-grid-sticky" class="sticky top-16 md:top-20 z-20 bg-white/95 backdrop-blur-sm pt-1 pb-2 border-b border-slate-100 shadow-2xs"></div>
@@ -6489,13 +6505,50 @@ const BatchesQuestionsService = {
     }
   },
 
-  async deleteSingleQuestion(batchId, row) {
+  async deleteSingleQuestion(batchId, row, questionId = null, questionIndex = null, userProfile = null) {
+    return BatchesQuestionsService.deleteMultipleQuestions.call(
+      this,
+      batchId,
+      [{ id: questionId || null, row, index: questionIndex }],
+      userProfile
+    );
+  },
+
+  async deleteMultipleQuestions(batchId, items, userProfile = null) {
     try {
+      const activeProfile = getActiveProfile(userProfile);
+      const list = Array.isArray(items) ? items : [];
+      if (!batchId || list.length === 0) {
+        return notifySuccess(this, { success: false, message: 'ไม่พบรายการข้อสอบที่ต้องการลบ' });
+      }
+
+      // 1. Primary: Serverless API (/api/batch-flag -> delete_questions) so flags & batch metadata stay in sync
+      try {
+        const apiRes = await fetchJsonApi('/api/batch-flag', {
+          method: 'POST',
+          body: {
+            batchId,
+            flag: 'delete_questions',
+            items: list,
+            userProfile: activeProfile
+          }
+        });
+        if (apiRes && apiRes.success) {
+          return notifySuccess(this, apiRes);
+        }
+      } catch (apiErr) {
+        console.warn('/api/batch-flag delete_questions fallback to direct delete:', apiErr);
+      }
+
+      // 2. Fallback: Direct Supabase client delete
       const client = requireSupabaseClient();
-      await client
-        .from('questions')
-        .delete()
-        .match({ batch_id: batchId, question_no: parseInt(row, 10) });
+      for (const it of list) {
+        if (it.id) {
+          await client.from('questions').delete().eq('id', it.id).eq('batch_id', batchId);
+        } else if (it.row !== undefined && it.row !== null) {
+          await client.from('questions').delete().match({ batch_id: batchId, question_no: parseInt(it.row, 10) });
+        }
+      }
 
       const { data: remaining } = await client
         .from('questions')
@@ -6509,11 +6562,12 @@ const BatchesQuestionsService = {
 
       return notifySuccess(this, {
         success: true,
+        deletedCount: list.length,
         newTotal,
         newSummary: `${verifiedCount}/${newTotal}`
       });
     } catch (err) {
-      console.error('deleteSingleQuestion error:', err);
+      console.error('deleteMultipleQuestions error:', err);
       return notifyFailure(this, err);
     }
   },
@@ -8649,6 +8703,7 @@ const adapterImpl = {
   getFilePreview: BatchesQuestionsService.getFilePreview,
   saveReviewedQuestions: BatchesQuestionsService.saveReviewedQuestions,
   deleteSingleQuestion: BatchesQuestionsService.deleteSingleQuestion,
+  deleteMultipleQuestions: BatchesQuestionsService.deleteMultipleQuestions,
   bulkSetBatchFolder: BatchesQuestionsService.bulkSetBatchFolder,
   bulkVerifyBatches: BatchesQuestionsService.bulkVerifyBatches,
   bulkDeleteBatches: BatchesQuestionsService.bulkDeleteBatches,
@@ -13527,9 +13582,11 @@ if (typeof window !== 'undefined') {
       }
 
       const flagBadge = isFlagged ? `<span class="absolute -top-1 -right-1 text-[10px]" title="AI ไม่แน่ใจ/แนะนำต่าง">⚠️</span>` : '';
-      const dispNo = q.qNo || q.no || (idx + 1);
+      const seqNo = idx + 1;
+      const origNo = q.qNo || q.no;
+      const btnTitle = (origNo && Number(origNo) !== seqNo) ? `ข้อ ${seqNo} (เลขเดิมในไฟล์ #${origNo})` : `ข้อ ${seqNo}`;
 
-      return `<button onclick="jumpToQuestion(${idx})" class="${cls}">${dispNo}${flagBadge}</button>`;
+      return `<button onclick="jumpToQuestion(${idx})" title="${btnTitle}" class="${cls}">${seqNo}${flagBadge}</button>`;
     }).join('');
   }
 
@@ -14020,7 +14077,8 @@ if (typeof window !== 'undefined') {
     if (!q) return;
 
     const dispNo = q.qNo || q.no || (currentQuestionIndex + 1);
-    document.getElementById('current-q-header').textContent = `ข้อ ${dispNo} (ลำดับ ${currentQuestionIndex + 1}/${currentQuestions.length})`;
+    const seqNo = currentQuestionIndex + 1;
+    document.getElementById('current-q-header').textContent = `ข้อ ${seqNo} / ${currentQuestions.length}`;
     document.getElementById('current-q-category').textContent = q.category || 'ทั่วไป';
     
     const sourceBadge = document.getElementById('current-q-source-badge');
@@ -14718,9 +14776,16 @@ if (typeof window !== 'undefined') {
       }
 
       const pendingFlags = (flagsRes && flagsRes.pendingFlags) ? flagsRes.pendingFlags : [];
+      const flagsByQuestionId = {};
       const flagsByQuestionIndex = {};
       pendingFlags.forEach(f => {
-        if (f.questionIndex !== undefined && f.questionIndex !== null) {
+        const fQid = (f.questionId !== undefined && f.questionId !== null && String(f.questionId).trim() !== '')
+          ? String(f.questionId).trim()
+          : '';
+        if (fQid) {
+          if (!flagsByQuestionId[fQid]) flagsByQuestionId[fQid] = [];
+          flagsByQuestionId[fQid].push(f);
+        } else if (f.questionIndex !== undefined && f.questionIndex !== null) {
           const qIdx = Number(f.questionIndex);
           if (!flagsByQuestionIndex[qIdx]) flagsByQuestionIndex[qIdx] = [];
           flagsByQuestionIndex[qIdx].push(f);
@@ -14728,17 +14793,37 @@ if (typeof window !== 'undefined') {
       });
 
       questions.forEach((q, idx) => {
-        const qFlags = flagsByQuestionIndex[idx] || [];
-        q.flagReports = qFlags;
-        q.flagCount = qFlags.length; // จำนวนครั้งที่ข้อนี้โดนรายงาน
-        if (qFlags.length > 0) {
-          q.flaggedReport = qFlags[0];
+        const matched = [];
+        const seenLedger = new Set();
+        const pushUnique = (arr) => {
+          (arr || []).forEach(fl => {
+            const key = fl.ledgerId || `${fl.createdAt}-${fl.issueType}`;
+            if (!seenLedger.has(key)) {
+              seenLedger.add(key);
+              matched.push(fl);
+            }
+          });
+        };
+        if (q.id) pushUnique(flagsByQuestionId[String(q.id).trim()]);
+        if (q.row !== undefined && q.row !== null) pushUnique(flagsByQuestionId[String(q.row).trim()]);
+        pushUnique(flagsByQuestionIndex[idx]);
+
+        q.flagReports = matched;
+        q.flagCount = matched.length; // จำนวนครั้งที่ข้อนี้โดนรายงาน
+        if (matched.length > 0) {
+          q.flaggedReport = matched[0];
           // Unverify this question so admin/owner must re-verify it!
           q.isVerified = false;
         } else {
           q.flaggedReport = null;
         }
       });
+
+      // ซิงค์ยอดรายงานค้างจริงเข้ากับ Header Banner ทันที
+      batch.flagCount = pendingFlags.length;
+      if (pendingFlags.length < 10 && batch.autoHidden) {
+        batch.autoHidden = false;
+      }
 
       currentQuestions = questions;
       setupReviewHeaderMeta(batch);
@@ -15029,9 +15114,12 @@ if (typeof window !== 'undefined') {
       }
 
       return `
-        <div id="review-q-item-${idx}" class="p-4 rounded-2xl border transition-all ${borderStyle} space-y-3 review-question-item" data-row="${q.row}" data-is-free="${isFree ? 'true' : 'false'}">
+        <div id="review-q-item-${idx}" class="p-4 rounded-2xl border transition-all ${borderStyle} space-y-3 review-question-item" data-row="${q.row}" data-qid="${escapeHtml(q.id || '')}" data-is-free="${isFree ? 'true' : 'false'}">
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <div class="flex items-center gap-1.5 flex-wrap">
+              <label class="inline-flex items-center cursor-pointer select-none" title="เลือกข้อนี้เพื่อลบพร้อมกันหลายข้อ">
+                <input type="checkbox" class="review-select-del-cb w-4 h-4 rounded accent-rose-600 cursor-pointer" data-idx="${idx}" data-row="${q.row}" data-qid="${escapeHtml(q.id || '')}" data-disp="${dispNo}" onchange="updateReviewBulkDeleteBar()">
+              </label>
               <span class="text-xs font-bold px-2.5 py-1 bg-brand-600 text-white rounded-lg shadow-sm">ข้อที่ ${dispNo}</span>
               ${flagBadge}
               ${freeBadge}
@@ -15180,6 +15268,7 @@ if (typeof window !== 'undefined') {
     if (stickyGrid) stickyGrid.innerHTML = gridHtml;
     container.innerHTML = formHtml;
     updateVerifyCountDisplay();
+    updateReviewBulkDeleteBar();
     lucide.createIcons();
   }
 
@@ -15292,11 +15381,124 @@ if (typeof window !== 'undefined') {
     if (typeof lucide !== 'undefined') lucide.createIcons();
   }
 
+  function updateReviewBulkDeleteBar() {
+    const allCbs = Array.from(document.querySelectorAll('.review-select-del-cb'));
+    const checkedCbs = allCbs.filter(cb => cb.checked);
+    const count = checkedCbs.length;
+
+    const selectAllCb = document.getElementById('review-select-all-del-cb');
+    if (selectAllCb) {
+      selectAllCb.checked = allCbs.length > 0 && count === allCbs.length;
+      selectAllCb.indeterminate = count > 0 && count < allCbs.length;
+    }
+
+    const countPill = document.getElementById('review-selected-del-count');
+    if (countPill) {
+      if (count > 0) {
+        countPill.textContent = `เลือกแล้ว ${count} ข้อ`;
+        countPill.classList.remove('hidden');
+      } else {
+        countPill.classList.add('hidden');
+      }
+    }
+
+    const btn = document.getElementById('btn-review-bulk-delete');
+    const lbl = document.getElementById('btn-review-bulk-delete-label');
+    if (lbl) lbl.textContent = `ลบที่เลือก (${count})`;
+    if (btn) {
+      if (count > 0) {
+        btn.disabled = false;
+        btn.className = 'px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold flex items-center gap-1.5 transition-all bg-rose-600 hover:bg-rose-700 text-white shadow-xs cursor-pointer';
+      } else {
+        btn.disabled = true;
+        btn.className = 'px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold flex items-center gap-1.5 transition-all bg-slate-200 text-slate-400 cursor-not-allowed';
+      }
+    }
+  }
+
+  function toggleSelectAllReviewQuestions(checked) {
+    document.querySelectorAll('.review-select-del-cb').forEach(cb => {
+      cb.checked = !!checked;
+    });
+    updateReviewBulkDeleteBar();
+  }
+
+  function applyAfterReviewQuestionDelete(res, deletedCount) {
+    if (currentExamBatch) {
+      currentExamBatch.totalQuestions = res.newTotal;
+      currentExamBatch.verifiedSummary = res.newSummary;
+      if (typeof res.remainingFlagCount === 'number') {
+        currentExamBatch.flagCount = res.remainingFlagCount;
+        if (res.remainingFlagCount < 10) currentExamBatch.autoHidden = false;
+      }
+    }
+    const bIdx = allBatches.findIndex(b => b.batchId === currentExamBatch.batchId);
+    if (bIdx !== -1) {
+      allBatches[bIdx].totalQuestions = res.newTotal;
+      allBatches[bIdx].verifiedSummary = res.newSummary;
+      if (typeof res.remainingFlagCount === 'number') {
+        allBatches[bIdx].flagCount = res.remainingFlagCount;
+        if (res.remainingFlagCount < 10) allBatches[bIdx].autoHidden = false;
+      }
+    }
+    const flagNote = res.resolvedFlagsCount > 0 ? ` (ล้างรายงาน ${res.resolvedFlagsCount} รายการแล้ว)` : '';
+    showToast('success', `🗑️ ลบข้อสอบ ${deletedCount} ข้อเรียบร้อยแล้ว${flagNote}`);
+    if (res.newTotal > 0) {
+      openReviewMode(currentExamBatch.batchId);
+    } else {
+      switchPage('library');
+      loadBatches(true);
+    }
+  }
+
+  function deleteSelectedReviewQuestions() {
+    if (!currentExamBatch) return;
+    const checkedCbs = Array.from(document.querySelectorAll('.review-select-del-cb:checked'));
+    if (checkedCbs.length === 0) return;
+
+    const items = checkedCbs.map(cb => ({
+      index: Number(cb.getAttribute('data-idx')),
+      row: cb.getAttribute('data-row'),
+      id: cb.getAttribute('data-qid') || null,
+      disp: cb.getAttribute('data-disp') || cb.getAttribute('data-row')
+    }));
+
+    const previewNums = items.slice(0, 12).map(it => `#${it.disp}`).join(', ') + (items.length > 12 ? ` และอีก ${items.length - 12} ข้อ` : '');
+
+    Swal.fire({
+      title: `ยืนยันลบข้อสอบ ${items.length} ข้อ?`,
+      html: `<div class="text-sm text-slate-600 space-y-1.5">
+        <p>ข้อที่เลือก: <b class="text-rose-700">${previewNums}</b></p>
+        <p class="text-xs text-slate-500">ข้อสอบและประวัติรายงานข้อบกพร่อง (Flag) ของข้อเหล่านี้จะถูกลบออกถาวรทันที</p>
+      </div>`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#ef4444',
+      confirmButtonText: `🗑️ ลบทั้ง ${items.length} ข้อ`,
+      cancelButtonText: 'ยกเลิก'
+    }).then(result => {
+      if (result.isConfirmed) {
+        Swal.fire({ title: `กำลังลบข้อสอบ ${items.length} ข้อ...`, allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+        google.script.run
+          .withSuccessHandler(res => {
+            if (res && res.success) {
+              applyAfterReviewQuestionDelete(res, items.length);
+            } else {
+              Swal.fire('เกิดข้อผิดพลาด', (res && res.message) || 'ไม่สามารถลบข้อสอบได้', 'error');
+            }
+          })
+          .withFailureHandler(err => Swal.fire('เกิดข้อผิดพลาด', err.message, 'error'))
+          .deleteMultipleQuestions(currentExamBatch.batchId, items, currentUserProfile);
+      }
+    });
+  }
+
   function deleteQuestionItem(idx, row) {
     if (!currentExamBatch) return;
+    const qObj = Array.isArray(currentQuestions) ? currentQuestions[idx] : null;
     Swal.fire({
       title: 'ยืนยันลบข้อสอบข้อนี้?',
-      text: 'ข้อนี้จะถูกลบออกจากชุดอย่างถาวร และจำนวนข้อรวมจะปรับลดลงทันที',
+      text: 'ข้อนี้และรายงานข้อบกพร่อง (Flag) ของข้อนี้จะถูกลบออกจากชุดอย่างถาวร และจำนวนข้อรวมจะปรับลดลงทันที',
       icon: 'warning',
       showCancelButton: true,
       confirmButtonColor: '#ef4444',
@@ -15307,24 +15509,14 @@ if (typeof window !== 'undefined') {
         Swal.fire({ title: 'กำลังลบข้อสอบ...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
         google.script.run
           .withSuccessHandler(res => {
-            if (res.success) {
-              showToast('success', '🗑️ ลบข้อสอบเรียบร้อยแล้ว');
-              if (currentExamBatch) {
-                currentExamBatch.totalQuestions = res.newTotal;
-                currentExamBatch.verifiedSummary = res.newSummary;
-              }
-              const bIdx = allBatches.findIndex(b => b.batchId === currentExamBatch.batchId);
-              if (bIdx !== -1) {
-                allBatches[bIdx].totalQuestions = res.newTotal;
-                allBatches[bIdx].verifiedSummary = res.newSummary;
-              }
-              openReviewMode(currentExamBatch.batchId);
+            if (res && res.success) {
+              applyAfterReviewQuestionDelete(res, 1);
             } else {
-              Swal.fire('เกิดข้อผิดพลาด', res.message || 'ไม่สามารถลบข้อสอบได้', 'error');
+              Swal.fire('เกิดข้อผิดพลาด', (res && res.message) || 'ไม่สามารถลบข้อสอบได้', 'error');
             }
           })
           .withFailureHandler(err => Swal.fire('เกิดข้อผิดพลาด', err.message, 'error'))
-          .deleteSingleQuestion(currentExamBatch.batchId, row);
+          .deleteSingleQuestion(currentExamBatch.batchId, row, qObj ? qObj.id : null, idx, currentUserProfile);
       }
     });
   }

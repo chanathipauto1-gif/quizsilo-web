@@ -152,6 +152,160 @@ module.exports = async function handler(req, res) {
     }
 
     // -------------------------------------------------------------
+    // Branch 1.45: Delete 1 or more questions in Review & Edit AND auto-resolve their report flags
+    // -------------------------------------------------------------
+    if (flag === 'delete_questions') {
+      if (!batchId) return res.status(400).json({ error: 'Missing batchId' });
+      const items = Array.isArray(body.items) ? body.items : [];
+      if (items.length === 0) return res.status(400).json({ error: 'Missing items to delete' });
+
+      const deletedIds = new Set();
+      const deletedRows = new Set();
+      const deletedIndices = new Set();
+
+      // 1. Delete matching questions from Supabase
+      for (const it of items) {
+        const qId = it && it.id ? String(it.id).trim() : '';
+        const qRow = it && it.row !== undefined && it.row !== null && it.row !== '' ? parseInt(it.row, 10) : NaN;
+        const qIdx = it && it.index !== undefined && it.index !== null && it.index !== '' ? Number(it.index) : NaN;
+
+        if (qId) deletedIds.add(qId);
+        if (Number.isFinite(qRow)) deletedRows.add(String(qRow));
+        if (Number.isFinite(qIdx)) deletedIndices.add(qIdx);
+
+        const delUrl = qId
+          ? `${SUPABASE_URL}/rest/v1/questions?id=eq.${encodeURIComponent(qId)}&batch_id=eq.${encodeURIComponent(batchId)}`
+          : (Number.isFinite(qRow)
+              ? `${SUPABASE_URL}/rest/v1/questions?batch_id=eq.${encodeURIComponent(batchId)}&question_no=eq.${qRow}`
+              : null);
+
+        if (delUrl) {
+          await fetch(delUrl, { method: 'DELETE', headers });
+        }
+      }
+
+      // 2. Fetch remaining questions to recalculate total & verified summary
+      const remRes = await fetch(
+        `${SUPABASE_URL}/rest/v1/questions?batch_id=eq.${encodeURIComponent(batchId)}&select=id,question_no,source_type`,
+        { headers }
+      );
+      const remaining = await remRes.json();
+      const remainingList = Array.isArray(remaining) ? remaining : [];
+      const newTotal = remainingList.length;
+      const verifiedCount = remainingList.filter(q => q.source_type === 'ยืนยันแล้ว').length;
+      const isAllVerified = (newTotal > 0 && verifiedCount === newTotal);
+
+      // 3. Auto-resolve any pending FLAG_QUESTION entries belonging to deleted questions
+      let resolvedFlagsCount = 0;
+      let remainingPendingCount = 0;
+      try {
+        const ledgerRes = await fetch(
+          `${SUPABASE_URL}/rest/v1/scan_ledger?batch_id=eq.${encodeURIComponent(batchId)}&or=(status.like.FLAG_QUESTION*,status.like.RESOLVE_FLAG*)&select=id,status&order=created_at.desc&limit=200`,
+          { headers }
+        );
+        const ledgerRows = await ledgerRes.json();
+        const rowsArr = Array.isArray(ledgerRows) ? ledgerRows : [];
+
+        const alreadyResolved = new Set();
+        rowsArr.forEach(r => {
+          if (r.status && r.status.startsWith('RESOLVE_FLAG:')) {
+            try {
+              const p = JSON.parse(r.status.replace('RESOLVE_FLAG:', ''));
+              if (p.flag_ledger_id) alreadyResolved.add(p.flag_ledger_id);
+            } catch (_) {}
+          }
+        });
+
+        const uName = body.userProfile?.nickname || body.userProfile?.name || 'ผู้ตรวจทาน';
+        const isUuid = (id) => typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+        const actorUuid = isUuid(body.userProfile?.uuid) ? body.userProfile.uuid : null;
+
+        for (const r of rowsArr) {
+          if (!r.status || !r.status.startsWith('FLAG_QUESTION:')) continue;
+          if (alreadyResolved.has(r.id)) continue;
+          let p = null;
+          try {
+            p = JSON.parse(r.status.replace('FLAG_QUESTION:', ''));
+          } catch (_) {
+            continue;
+          }
+          const fQid = p.question_id !== undefined && p.question_id !== null ? String(p.question_id).trim() : '';
+          const fIdx = p.question_index !== undefined && p.question_index !== null ? Number(p.question_index) : NaN;
+          const matchesDeleted =
+            (fQid && (deletedIds.has(fQid) || deletedRows.has(fQid))) ||
+            (Number.isFinite(fIdx) && deletedIndices.has(fIdx));
+
+          if (matchesDeleted) {
+            await fetch(`${SUPABASE_URL}/rest/v1/scan_ledger`, {
+              method: 'POST',
+              headers,
+              body: JSON.stringify({
+                user_id: actorUuid,
+                batch_id: batchId,
+                questions_scanned: 0,
+                status: 'RESOLVE_FLAG:' + JSON.stringify({
+                  flag_ledger_id: r.id,
+                  resolution_note: 'ลบข้อสอบที่มีปัญหาออกจากชุดข้อสอบแล้ว',
+                  resolved_by: uName,
+                  resolved_at: new Date().toISOString()
+                })
+              })
+            });
+            resolvedFlagsCount++;
+          } else {
+            remainingPendingCount++;
+          }
+        }
+      } catch (flagErr) {
+        console.warn('delete_questions flag cleanup warning:', flagErr);
+      }
+
+      // 4. Update batch metadata (total_questions, is_verified, flag_count, auto_hidden)
+      const batchPatch = {
+        total_questions: newTotal,
+        is_verified: isAllVerified,
+        updated_at: new Date().toISOString()
+      };
+      try {
+        const curBatchRes = await fetch(
+          `${SUPABASE_URL}/rest/v1/batches?id=eq.${encodeURIComponent(batchId)}&select=id,source_files&limit=1`,
+          { headers }
+        );
+        const curBatchArr = await curBatchRes.json();
+        const curBatch = Array.isArray(curBatchArr) && curBatchArr[0] ? curBatchArr[0] : null;
+        if (curBatch) {
+          const sFiles = Array.isArray(curBatch.source_files) ? [...curBatch.source_files] : [];
+          const mIdx = sFiles.findIndex(f => f && f._meta);
+          const cMeta = mIdx >= 0 ? { ...sFiles[mIdx] } : { _meta: true };
+          cMeta.flag_count = remainingPendingCount;
+          if (remainingPendingCount < 10 && cMeta.auto_hidden) {
+            cMeta.auto_hidden = false;
+            cMeta.is_hidden = false;
+          }
+          cMeta._meta = true;
+          if (mIdx >= 0) sFiles[mIdx] = cMeta;
+          else sFiles.push(cMeta);
+          batchPatch.source_files = sFiles;
+        }
+      } catch (_) {}
+
+      await fetch(`${SUPABASE_URL}/rest/v1/batches?id=eq.${encodeURIComponent(batchId)}`, {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify(batchPatch)
+      });
+
+      return res.status(200).json({
+        success: true,
+        deletedCount: items.length,
+        newTotal,
+        newSummary: `${verifiedCount}/${newTotal}`,
+        remainingFlagCount: remainingPendingCount,
+        resolvedFlagsCount
+      });
+    }
+
+    // -------------------------------------------------------------
     // Branch 1.5: Get flagged questions for a specific batch (Review & Edit mode)
     // -------------------------------------------------------------
     if (flag === 'get_batch_flags') {
