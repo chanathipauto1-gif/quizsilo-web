@@ -127,7 +127,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 03.12.17.49</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 03.12.19.58</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 dark:text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -3085,22 +3085,28 @@
   <!-- Zone: ชุดข้อสอบที่กำลังทำค้างไว้ (In-Progress) -->
   <div id="dash-in-progress-container" class="hidden"></div>
 
-  <!-- Segmented Switcher for Sub-tabs (Touch-ready 44px+) -->
+  <!-- Segmented Switcher for Sub-tabs (Touch-ready 44px+, 3 Tabs Mobile-Safe) -->
   <div class="flex justify-center my-2 sm:my-3">
-    <div class="bg-slate-100/90 p-1.5 rounded-2xl flex items-center gap-1 border border-slate-200/80 shadow-inner w-full sm:w-auto max-w-md sm:max-w-none">
-      <!-- ฝั่งซ้าย: ชุดข้อสอบของฉัน -->
+    <div class="bg-slate-100/90 p-1.5 rounded-2xl flex items-center gap-1 border border-slate-200/80 shadow-inner w-full sm:w-auto max-w-xl sm:max-w-none">
+      <!-- แท็บ 1: ชุดของฉัน -->
       <button id="btn-tab-my-batches" type="button" onclick="switchDashboardSubTab('my-batches')" 
-        class="min-h-[44px] flex-1 sm:flex-initial flex items-center justify-center gap-2 px-3.5 sm:px-6 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all shadow-xs bg-white text-indigo-600 cursor-pointer">
-        <i data-lucide="folder-git-2" class="w-4 h-4 shrink-0"></i>
-        <span class="truncate">ชุดข้อสอบของฉัน</span>
-        <span id="tab-badge-my-batches" class="px-2 py-0.5 rounded-full text-[10px] bg-indigo-50 text-indigo-600 font-bold border border-indigo-200/60 tabular-nums">0</span>
+        class="min-h-[44px] flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-2.5 sm:px-5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all shadow-xs bg-white text-indigo-600 cursor-pointer">
+        <i data-lucide="folder-git-2" class="w-4 h-4 shrink-0 hidden sm:inline-block"></i>
+        <span class="truncate">ชุดของฉัน</span>
+        <span id="tab-badge-my-batches" class="px-1.5 sm:px-2 py-0.5 rounded-full text-[10px] bg-indigo-50 text-indigo-600 font-bold border border-indigo-200/60 tabular-nums">0</span>
       </button>
-      <!-- ฝั่งขวา: ประวัติการฝึกซ้อมล่าสุด -->
+      <!-- แท็บ 2: ประวัติ -->
       <button id="btn-tab-recent-attempts" type="button" onclick="switchDashboardSubTab('recent-attempts')" 
-        class="min-h-[44px] flex-1 sm:flex-initial flex items-center justify-center gap-2 px-3.5 sm:px-6 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all text-slate-600 hover:text-slate-900 cursor-pointer">
-        <i data-lucide="history" class="w-4 h-4 shrink-0"></i>
-        <span class="truncate">ประวัติการฝึกซ้อม</span>
-        <span id="tab-badge-recent-attempts" class="px-2 py-0.5 rounded-full text-[10px] bg-slate-200 text-slate-700 font-bold tabular-nums">0</span>
+        class="min-h-[44px] flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-2.5 sm:px-5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all text-slate-600 hover:text-slate-900 cursor-pointer">
+        <i data-lucide="history" class="w-4 h-4 shrink-0 hidden sm:inline-block"></i>
+        <span class="truncate">ประวัติ</span>
+        <span id="tab-badge-recent-attempts" class="px-1.5 sm:px-2 py-0.5 rounded-full text-[10px] bg-slate-200 text-slate-700 font-bold tabular-nums">0</span>
+      </button>
+      <!-- แท็บ 3: จุดอ่อน & คลัง -->
+      <button id="btn-tab-mastery" type="button" onclick="switchDashboardSubTab('mastery')" 
+        class="min-h-[44px] flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-2.5 sm:px-5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all text-slate-600 hover:text-slate-900 cursor-pointer">
+        <i data-lucide="target" class="w-4 h-4 shrink-0 hidden sm:inline-block"></i>
+        <span class="truncate">จุดอ่อน &amp; คลัง</span>
       </button>
     </div>
   </div>
@@ -3312,6 +3318,68 @@
         <i data-lucide="library" class="w-4 h-4"></i>
         <span>ไปที่คลังข้อสอบ</span>
       </button>
+    </div>
+  </div>
+
+  <!-- Zone 3: ความคืบหน้าคลัง & วิเคราะห์จุดอ่อน (Mastery & Weakness) -->
+  <div id="dash-subview-mastery" class="hidden space-y-4">
+    <!-- Global Library Mastery Banner -->
+    <div class="bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-6 shadow-xs space-y-4">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-brand-50 text-brand-700 border border-brand-200/80">
+            <i data-lucide="database" class="w-3.5 h-3.5"></i>
+            <span>คลังข้อสอบที่ผ่านการตรวจสอบแล้ว</span>
+          </div>
+          <h2 class="text-base sm:text-xl font-extrabold text-slate-900">ความคืบหน้าคลังข้อสอบ &amp; จุดอ่อนรายหมวด</h2>
+          <p class="text-xs text-slate-500">นับแบบไม่ซ้ำข้อ (Unique) • สถิติถูก/ผิดยึดจากคำตอบครั้งล่าสุดของแต่ละข้อ</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button id="btn-mastery-drill-all-wrong" type="button" onclick="startSmartRandomDrill('wrong', [], 20)" class="min-h-[42px] px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-600 hover:text-white text-rose-700 border border-rose-200 text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer">
+            <i data-lucide="wrench" class="w-4 h-4"></i>
+            <span id="mastery-all-wrong-label">ซ่อมข้อผิดทั้งหมด (0)</span>
+          </button>
+          <button type="button" onclick="startSmartRandomDrill('blueprint', [], 50)" class="min-h-[42px] px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition cursor-pointer">
+            <i data-lucide="award" class="w-4 h-4"></i>
+            <span>จำลองสอบจริง (Blueprint)</span>
+          </button>
+          <button type="button" onclick="loadUserMasteryAnalytics(true)" class="min-h-[42px] min-w-[42px] px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center transition cursor-pointer" title="รีเฟรชข้อมูลวิเคราะห์">
+            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- 4 Summary Metrics -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+          <div class="text-[11px] font-semibold text-slate-500">ทำไปแล้ว (ไม่ซ้ำ)</div>
+          <div id="mastery-stat-seen" class="text-lg sm:text-xl font-extrabold text-slate-900 mt-0.5 tabular-nums">0 <span class="text-xs font-semibold text-slate-400">/ 0 ข้อ</span></div>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+          <div class="text-[11px] font-semibold text-slate-500">ความครอบคลุมคลัง</div>
+          <div id="mastery-stat-coverage" class="text-lg sm:text-xl font-extrabold text-brand-600 mt-0.5 tabular-nums">0%</div>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+          <div class="text-[11px] font-semibold text-slate-500">แม่นยำ (ผลล่าสุด)</div>
+          <div id="mastery-stat-accuracy" class="text-lg sm:text-xl font-extrabold text-emerald-600 mt-0.5 tabular-nums">0%</div>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-rose-50/70 border border-rose-200/80">
+          <div class="text-[11px] font-semibold text-rose-700">ข้อที่ยังตอบผิดอยู่</div>
+          <div id="mastery-stat-wrong" class="text-lg sm:text-xl font-extrabold text-rose-700 mt-0.5 tabular-nums">0 <span class="text-xs font-semibold">ข้อ</span></div>
+        </div>
+      </div>
+
+      <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
+        <div id="mastery-overall-bar" class="bg-gradient-to-r from-brand-600 to-indigo-500 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+      </div>
+    </div>
+
+    <!-- Category Cards List -->
+    <div id="mastery-categories-list" class="space-y-3">
+      <div class="bg-white rounded-3xl border border-slate-200/90 p-10 text-center text-slate-400 text-xs">
+        <i data-lucide="loader-2" class="w-5 h-5 animate-spin text-brand-500 mx-auto mb-2"></i>
+        <span>กำลังวิเคราะห์ความคืบหน้าคลังข้อสอบของคุณ...</span>
+      </div>
     </div>
   </div>
 
@@ -4906,6 +4974,32 @@
               <input type="radio" name="custom-quiz-source" value="my_uploads" onchange="handleQuizSourceScopeChange('my_uploads')" class="w-3.5 h-3.5 text-brand-600">
               <span>👤 ชุดที่ฉันอัปโหลด</span>
             </label>
+          </div>
+        </div>
+
+        <!-- โหมดคัดข้อสอบอัจฉริยะ (Smart Pool Filter) -->
+        <div class="space-y-2">
+          <label class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+            <i data-lucide="sparkles" class="w-4 h-4 text-brand-600"></i>
+            <span>โหมดคัดข้อสอบจากคลัง (Smart Random)</span>
+          </label>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="btn-pool-mode-all" onclick="setCustomQuizPoolMode('all')" class="quiz-pool-mode-btn p-2.5 rounded-xl border-2 border-brand-600 bg-brand-50 text-left transition-all cursor-pointer">
+              <div class="text-xs font-extrabold text-brand-800">🎲 สุ่มคละทั้งหมด</div>
+              <div class="text-[10px] text-slate-600 mt-0.5">สุ่มจากข้อที่ตรวจแล้วทั้งหมด</div>
+            </button>
+            <button type="button" id="btn-pool-mode-unseen" onclick="setCustomQuizPoolMode('unseen')" class="quiz-pool-mode-btn p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-left transition-all cursor-pointer">
+              <div class="text-xs font-extrabold text-indigo-700">✨ เฉพาะข้อใหม่ (Unseen)</div>
+              <div class="text-[10px] text-slate-500 mt-0.5">หลีกเลี่ยงข้อที่เคยทำแล้ว</div>
+            </button>
+            <button type="button" id="btn-pool-mode-wrong" onclick="setCustomQuizPoolMode('wrong')" class="quiz-pool-mode-btn p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-left transition-all cursor-pointer">
+              <div class="text-xs font-extrabold text-rose-700">🔧 ซ่อมข้อที่ผิด (Wrong)</div>
+              <div class="text-[10px] text-slate-500 mt-0.5">เฉพาะข้อที่ตอบผิดล่าสุด</div>
+            </button>
+            <button type="button" id="btn-pool-mode-blueprint" onclick="setCustomQuizPoolMode('blueprint')" class="quiz-pool-mode-btn p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-left transition-all cursor-pointer">
+              <div class="text-xs font-extrabold text-emerald-700">🎯 จำลองสอบ (Blueprint)</div>
+              <div class="text-[10px] text-slate-500 mt-0.5">จัดสัดส่วนวิชาตามเกณฑ์สอบจริง</div>
+            </button>
           </div>
         </div>
 
@@ -6711,7 +6805,7 @@ const ExamStatsService = {
 
       let query = client
         .from('exam_attempts')
-        .select('*, profiles(display_name, nickname, avatar)')
+        .select('id, batch_id, batch_name, score, total_questions, percent, time_spent_str, created_at, profiles(display_name, nickname, avatar)')
         .order('created_at', { ascending: false });
 
       if (!isAllScope) query = query.eq('user_id', userId);
@@ -7009,7 +7103,178 @@ const ExamStatsService = {
     return ExamStatsService.getAvailableVerifiedCategories.call(this, userProfile, sourceScope);
   },
 
-  async generateAdvancedRandomExam(selectedCategories, requestedCount, isQuickRandom, sourceScope, userProfile) {
+  async _buildUserQuestionStatusMap(client, userId, batchQNoToId) {
+    const statusMap = new Map();
+    if (!userId) return statusMap;
+
+    const { data: attempts, error } = await client
+      .from('exam_attempts')
+      .select('batch_id, created_at, answers_json')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: true });
+
+    if (error || !Array.isArray(attempts)) return statusMap;
+
+    attempts.forEach((a) => {
+      let arr = a.answers_json;
+      if (typeof arr === 'string') {
+        try { arr = JSON.parse(arr); } catch (_) { arr = []; }
+      }
+      if (!Array.isArray(arr)) return;
+      arr.forEach((item) => {
+        if (!item) return;
+        let qId = item.questionId || null;
+        if (!qId && a.batch_id && item.row && batchQNoToId) {
+          qId = batchQNoToId.get(`${a.batch_id}#${item.row}`) || null;
+        }
+        if (!qId) return;
+        statusMap.set(qId, {
+          isCorrect: Boolean(item.isCorrect),
+          updatedAt: a.created_at || ''
+        });
+      });
+    });
+    return statusMap;
+  },
+
+  async getUserMasteryAnalytics(userProfile, sourceScope = 'public') {
+    try {
+      const client = requireSupabaseClient();
+      const userId = resolveUserId(userProfile);
+      const isMyUploads = sourceScope === 'my_uploads' && Boolean(userId);
+
+      let bQuery = client
+        .from('batches')
+        .select('id, batch_category, is_verified, user_id')
+        .eq('is_verified', true);
+      if (isMyUploads) bQuery = bQuery.eq('user_id', userId);
+
+      const { data: batches, error: bErr } = await bQuery;
+      if (bErr) throw bErr;
+
+      if (!batches || batches.length === 0) {
+        return notifySuccess(this, {
+          success: true,
+          summary: { totalPool: 0, uniqueSeen: 0, unseenCount: 0, wrongCount: 0, coveragePct: 0, latestAccuracyPct: 0 },
+          categories: []
+        });
+      }
+
+      const batchMap = Object.create(null);
+      const batchIds = batches.map((b) => {
+        batchMap[b.id] = (b.batch_category || 'ทั่วไป').split('|')[0].trim() || 'ทั่วไป';
+        return b.id;
+      });
+
+      const allQ = [];
+      let from = 0;
+      const pageSize = 1000;
+      while (true) {
+        const { data: chunk, error: qErr } = await client
+          .from('questions')
+          .select('id, batch_id, question_no, category, sub_category')
+          .in('batch_id', batchIds)
+          .range(from, from + pageSize - 1);
+        if (qErr) throw qErr;
+        if (!chunk || chunk.length === 0) break;
+        allQ.push(...chunk);
+        if (chunk.length < pageSize) break;
+        from += pageSize;
+      }
+
+      const batchQNoToId = new Map();
+      allQ.forEach((q) => {
+        if (q.batch_id && q.question_no != null) {
+          batchQNoToId.set(`${q.batch_id}#${q.question_no}`, q.id);
+        }
+      });
+
+      const statusMap = await ExamStatsService._buildUserQuestionStatusMap(client, userId, batchQNoToId);
+
+      const catTree = Object.create(null);
+      let uniqueSeen = 0;
+      let latestCorrect = 0;
+      let wrongCount = 0;
+
+      allQ.forEach((q) => {
+        const cat = (q.category || batchMap[q.batch_id] || 'ทั่วไป').trim();
+        const sub = (q.sub_category || 'ทั่วไป').trim();
+        if (!catTree[cat]) {
+          catTree[cat] = { name: cat, total: 0, seen: 0, correct: 0, wrong: 0, subMap: Object.create(null) };
+        }
+        if (!catTree[cat].subMap[sub]) {
+          catTree[cat].subMap[sub] = { name: sub, total: 0, seen: 0, correct: 0, wrong: 0 };
+        }
+        catTree[cat].total += 1;
+        catTree[cat].subMap[sub].total += 1;
+
+        const st = statusMap.get(q.id);
+        if (st) {
+          uniqueSeen += 1;
+          catTree[cat].seen += 1;
+          catTree[cat].subMap[sub].seen += 1;
+          if (st.isCorrect) {
+            latestCorrect += 1;
+            catTree[cat].correct += 1;
+            catTree[cat].subMap[sub].correct += 1;
+          } else {
+            wrongCount += 1;
+            catTree[cat].wrong += 1;
+            catTree[cat].subMap[sub].wrong += 1;
+          }
+        }
+      });
+
+      const totalPool = allQ.length;
+      const unseenCount = Math.max(0, totalPool - uniqueSeen);
+      const coveragePct = totalPool > 0 ? Number(((uniqueSeen / totalPool) * 100).toFixed(1)) : 0;
+      const latestAccuracyPct = uniqueSeen > 0 ? Number(((latestCorrect / uniqueSeen) * 100).toFixed(1)) : 0;
+
+      const categories = Object.values(catTree)
+        .map((c) => {
+          const subCategories = Object.values(c.subMap)
+            .map((s) => ({
+              name: s.name,
+              total: s.total,
+              seen: s.seen,
+              unseen: Math.max(0, s.total - s.seen),
+              correct: s.correct,
+              wrong: s.wrong,
+              coveragePct: s.total > 0 ? Math.round((s.seen / s.total) * 100) : 0,
+              accuracyPct: s.seen > 0 ? Math.round((s.correct / s.seen) * 100) : null
+            }))
+            .sort((a, b) => (b.wrong - a.wrong) || (b.total - a.total));
+          return {
+            name: c.name,
+            total: c.total,
+            seen: c.seen,
+            unseen: Math.max(0, c.total - c.seen),
+            correct: c.correct,
+            wrong: c.wrong,
+            coveragePct: c.total > 0 ? Math.round((c.seen / c.total) * 100) : 0,
+            accuracyPct: c.seen > 0 ? Number(((c.correct / c.seen) * 100).toFixed(1)) : null,
+            subCategories
+          };
+        })
+        .sort((a, b) => {
+          const aWeak = a.accuracyPct === null ? 999 : a.accuracyPct;
+          const bWeak = b.accuracyPct === null ? 999 : b.accuracyPct;
+          return aWeak - bWeak || b.total - a.total;
+        });
+
+      return notifySuccess(this, {
+        success: true,
+        summary: { totalPool, uniqueSeen, unseenCount, wrongCount, coveragePct, latestAccuracyPct },
+        categories
+      });
+    } catch (err) {
+      console.error('getUserMasteryAnalytics error:', err);
+      const fail = { success: false, message: err?.message || String(err), summary: null, categories: [] };
+      return notifyFailure(this, fail, fail);
+    }
+  },
+
+  async generateAdvancedRandomExam(selectedCategories, requestedCount, isQuickRandom, sourceScope, userProfile, poolMode = 'all') {
     try {
       const client = requireSupabaseClient();
       const userId = resolveUserId(userProfile);
@@ -7071,10 +7336,11 @@ const ExamStatsService = {
       }
 
       // Filter questions according to selectedCategories (categories and/or subcategories)
+      const activePoolMode = String(poolMode || 'all').toLowerCase();
       const selectedCatSet = new Set((selectedCategories || []).map((c) => String(c).trim().toLowerCase()));
 
-      const matchedQuestions = allQuestions.filter((q) => {
-        if (isQuickRandom || selectedCatSet.size === 0 || selectedCatSet.has('all')) {
+      let matchedQuestions = allQuestions.filter((q) => {
+        if (isQuickRandom || activePoolMode === 'blueprint' || selectedCatSet.size === 0 || selectedCatSet.has('all')) {
           return true;
         }
         const bInfo = batchMap[q.batch_id] || {};
@@ -7102,7 +7368,44 @@ const ExamStatsService = {
         return notifyFailure(this, fail, fail);
       }
 
-      const candidates = matchedQuestions.map((q, idx) => {
+      // Apply Smart Pool Filtering (unseen / wrong / blueprint) using user's latest question status
+      let statusMap = null;
+      if (userId && (activePoolMode === 'unseen' || activePoolMode === 'wrong' || activePoolMode === 'blueprint')) {
+        const batchQNoToId = new Map();
+        allQuestions.forEach((q) => {
+          if (q.batch_id && q.question_no != null) {
+            batchQNoToId.set(`${q.batch_id}#${q.question_no}`, q.id);
+          }
+        });
+        statusMap = await ExamStatsService._buildUserQuestionStatusMap(client, userId, batchQNoToId);
+
+        if (activePoolMode === 'unseen') {
+          matchedQuestions = matchedQuestions.filter((q) => !statusMap.has(q.id));
+          if (matchedQuestions.length === 0) {
+            const fail = {
+              success: false,
+              error: 'NO_UNSEEN_QUESTIONS',
+              message: 'คุณเก็บข้อสอบใหม่ในหมวดที่เลือกครบทุกข้อแล้ว! 🎉 ลองสลับเป็นโหมด "สุ่มทั้งหมด" หรือ "ซ่อมข้อที่ผิด"'
+            };
+            return notifyFailure(this, fail, fail);
+          }
+        } else if (activePoolMode === 'wrong') {
+          matchedQuestions = matchedQuestions.filter((q) => {
+            const st = statusMap.get(q.id);
+            return st && !st.isCorrect;
+          });
+          if (matchedQuestions.length === 0) {
+            const fail = {
+              success: false,
+              error: 'NO_WRONG_QUESTIONS',
+              message: 'ยอดเยี่ยม! ไม่มีข้อที่ตอบผิดค้างอยู่ในหมวดที่เลือกแล้ว 🎉'
+            };
+            return notifyFailure(this, fail, fail);
+          }
+        }
+      }
+
+      const mapToCandidate = (q, idx) => {
         const bInfo = batchMap[q.batch_id] || {};
         return {
           row: idx + 1,
@@ -7128,17 +7431,53 @@ const ExamStatsService = {
           isVerified: true,
           isFreeQuestion: Boolean(q.is_free_question)
         };
-      });
+      };
 
-      // Fisher-Yates Shuffle
-      for (let i = candidates.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+      const shuffleArr = (arr) => {
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+      };
+
+      const targetCount = Math.min(Math.max(parseInt(requestedCount, 10) || 20, 1), matchedQuestions.length);
+      let selectedRaw = [];
+
+      if (activePoolMode === 'blueprint') {
+        const blueprintWeights = [
+          { cat: 'ความสามารถในการคิดวิเคราะห์', weight: 0.25 },
+          { cat: 'ทักษะภาษาอังกฤษ', weight: 0.25 },
+          { cat: 'ความรู้และลักษณะการเป็นข้าราชการที่ดี', weight: 0.20 },
+          { cat: 'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน', weight: 0.20 },
+          { cat: 'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา', weight: 0.10 }
+        ];
+        const pickedIds = new Set();
+        blueprintWeights.forEach(({ cat, weight }) => {
+          const quota = Math.max(1, Math.round(targetCount * weight));
+          const bucket = matchedQuestions.filter((q) => (q.category || batchMap[q.batch_id]?.cleanCat || '') === cat && !pickedIds.has(q.id));
+          const unseenBucket = statusMap ? shuffleArr(bucket.filter((q) => !statusMap.has(q.id))) : shuffleArr([...bucket]);
+          const seenBucket = statusMap ? shuffleArr(bucket.filter((q) => statusMap.has(q.id))) : [];
+          const ordered = [...unseenBucket, ...seenBucket].slice(0, quota);
+          ordered.forEach((q) => {
+            if (selectedRaw.length < targetCount) {
+              pickedIds.add(q.id);
+              selectedRaw.push(q);
+            }
+          });
+        });
+        if (selectedRaw.length < targetCount) {
+          const remaining = shuffleArr(matchedQuestions.filter((q) => !pickedIds.has(q.id)));
+          selectedRaw.push(...remaining.slice(0, targetCount - selectedRaw.length));
+        }
+        shuffleArr(selectedRaw);
+      } else {
+        const poolCopy = shuffleArr([...matchedQuestions]);
+        selectedRaw = poolCopy.slice(0, targetCount);
       }
 
-      const targetCount = Math.min(Math.max(parseInt(requestedCount, 10) || 20, 1), candidates.length);
-      const chosenQuestions = candidates.slice(0, targetCount).map((q, idx) => ({
-        ...q,
+      const chosenQuestions = selectedRaw.map((q, idx) => ({
+        ...mapToCandidate(q, idx),
         qNo: String(idx + 1)
       }));
 
@@ -7161,16 +7500,28 @@ const ExamStatsService = {
       const virtualBatchId = `VIRTUAL-${now.getTime()}`;
 
       let catLabel = 'รวมทุกวิชา';
-      if (!isQuickRandom && selectedCategories?.length > 0) {
+      if (!isQuickRandom && activePoolMode !== 'blueprint' && selectedCategories?.length > 0) {
         catLabel =
           selectedCategories.length <= 2
             ? selectedCategories.join(', ')
             : `${selectedCategories[0]} และอื่นๆ (${selectedCategories.length} หัวข้อ)`;
       }
 
-      const batchName = isQuickRandom
-        ? `ชุดสุ่มด่วนรวมทุกวิชา (${chosenQuestions.length} ข้อ)`
-        : `ชุดสุ่มฝึกซ้อม: ${catLabel} (${chosenQuestions.length} ข้อ)`;
+      const modePrefix =
+        activePoolMode === 'unseen'
+          ? 'เก็บข้อใหม่'
+          : activePoolMode === 'wrong'
+            ? 'ซ่อมข้อผิด'
+            : activePoolMode === 'blueprint'
+              ? 'จำลองสอบจริง (Blueprint)'
+              : isQuickRandom
+                ? 'ชุดสุ่มด่วนรวมทุกวิชา'
+                : 'ชุดสุ่มฝึกซ้อม';
+
+      const batchName =
+        activePoolMode === 'blueprint' || isQuickRandom
+          ? `${modePrefix} (${chosenQuestions.length} ข้อ)`
+          : `${modePrefix}: ${catLabel} (${chosenQuestions.length} ข้อ)`;
 
       return notifySuccess(this, {
         success: true,
@@ -7183,7 +7534,8 @@ const ExamStatsService = {
         sourceSummary,
         questions: chosenQuestions,
         isVirtual: true,
-        availablePoolCount: candidates.length
+        poolMode: activePoolMode,
+        availablePoolCount: matchedQuestions.length
       });
     } catch (err) {
       console.error('generateAdvancedRandomExam error:', err);
@@ -8297,6 +8649,7 @@ const adapterImpl = {
   generateExplanation: ExamStatsService.generateExplanation,
   getAvailableVerifiedCategories: ExamStatsService.getAvailableVerifiedCategories,
   getCustomQuizCategories: ExamStatsService.getCustomQuizCategories,
+  getUserMasteryAnalytics: ExamStatsService.getUserMasteryAnalytics,
   generateAdvancedRandomExam: ExamStatsService.generateAdvancedRandomExam,
 
   // AI Upload Queue
@@ -9679,31 +10032,203 @@ if (typeof window !== 'undefined') {
     loadUserDashboard(true);
   }
 
+  let _masteryAnalyticsCache = null;
+
   function switchDashboardSubTab(subTab) {
     const viewBatches = document.getElementById('dash-subview-my-batches');
     const viewAttempts = document.getElementById('dash-subview-recent-attempts');
+    const viewMastery = document.getElementById('dash-subview-mastery');
     const btnBatches = document.getElementById('btn-tab-my-batches');
     const btnAttempts = document.getElementById('btn-tab-recent-attempts');
+    const btnMastery = document.getElementById('btn-tab-mastery');
 
-    if (subTab === 'my-batches') {
-      if (viewBatches) viewBatches.classList.remove('hidden');
-      if (viewAttempts) viewAttempts.classList.add('hidden');
-      if (btnBatches) {
-        btnBatches.className = 'flex items-center gap-2 px-4 sm:px-6 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all shadow-xs bg-white text-indigo-600';
-      }
-      if (btnAttempts) {
-        btnAttempts.className = 'flex items-center gap-2 px-4 sm:px-6 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all text-slate-600 hover:text-slate-900 bg-transparent shadow-none';
-      }
-    } else {
-      if (viewBatches) viewBatches.classList.add('hidden');
-      if (viewAttempts) viewAttempts.classList.remove('hidden');
-      if (btnBatches) {
-        btnBatches.className = 'flex items-center gap-2 px-4 sm:px-6 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all text-slate-600 hover:text-slate-900 bg-transparent shadow-none';
-      }
-      if (btnAttempts) {
-        btnAttempts.className = 'flex items-center gap-2 px-4 sm:px-6 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all shadow-xs bg-white text-indigo-600';
-      }
+    const activeCls = 'min-h-[44px] flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-2.5 sm:px-5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all shadow-xs bg-white text-indigo-600 cursor-pointer';
+    const inactiveCls = 'min-h-[44px] flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-2.5 sm:px-5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all text-slate-600 hover:text-slate-900 bg-transparent shadow-none cursor-pointer';
+
+    if (viewBatches) viewBatches.classList.toggle('hidden', subTab !== 'my-batches');
+    if (viewAttempts) viewAttempts.classList.toggle('hidden', subTab !== 'recent-attempts');
+    if (viewMastery) viewMastery.classList.toggle('hidden', subTab !== 'mastery');
+
+    if (btnBatches) btnBatches.className = subTab === 'my-batches' ? activeCls : inactiveCls;
+    if (btnAttempts) btnAttempts.className = subTab === 'recent-attempts' ? activeCls : inactiveCls;
+    if (btnMastery) btnMastery.className = subTab === 'mastery' ? activeCls : inactiveCls;
+
+    if (subTab === 'mastery') {
+      loadUserMasteryAnalytics(false);
     }
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+  }
+
+  function loadUserMasteryAnalytics(forceRefresh = false) {
+    const listEl = document.getElementById('mastery-categories-list');
+    if (!listEl) return;
+
+    if (!forceRefresh && _masteryAnalyticsCache && _masteryAnalyticsCache.userId === (currentUserProfile?.uuid || 'guest')) {
+      renderUserMasteryAnalytics(_masteryAnalyticsCache.data);
+      return;
+    }
+
+    listEl.innerHTML = `
+      <div class="bg-white rounded-3xl border border-slate-200/90 p-10 text-center text-slate-500 text-xs">
+        <i data-lucide="loader-2" class="w-5 h-5 animate-spin text-brand-500 mx-auto mb-2"></i>
+        <span>กำลังวิเคราะห์ความคืบหน้าคลังข้อสอบของคุณ...</span>
+      </div>`;
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+
+    google.script.run
+      .withSuccessHandler(res => {
+        if (!res || !res.success) {
+          listEl.innerHTML = `<div class="bg-white rounded-3xl border border-rose-200 p-8 text-center text-rose-600 text-xs font-bold">โหลดข้อมูลไม่สำเร็จ: ${escapeHtml(res?.message || 'ลองใหม่อีกครั้ง')}</div>`;
+          return;
+        }
+        _masteryAnalyticsCache = { userId: currentUserProfile?.uuid || 'guest', data: res };
+        renderUserMasteryAnalytics(res);
+      })
+      .withFailureHandler(err => {
+        listEl.innerHTML = `<div class="bg-white rounded-3xl border border-rose-200 p-8 text-center text-rose-600 text-xs font-bold">เกิดข้อผิดพลาด: ${escapeHtml(err?.message || err)}</div>`;
+      })
+      .getUserMasteryAnalytics(currentUserProfile, 'public');
+  }
+
+  function toggleMasterySubList(idx) {
+    const box = document.getElementById('mastery-sub-' + idx);
+    const icon = document.getElementById('mastery-chev-' + idx);
+    if (!box) return;
+    const isHidden = box.classList.toggle('hidden');
+    if (icon) icon.style.transform = isHidden ? 'rotate(0deg)' : 'rotate(180deg)';
+  }
+
+  function startSmartRandomDrill(poolMode, categories, count = 20) {
+    const modeTitle = poolMode === 'unseen'
+      ? 'กำลังคัดข้อสอบใหม่ที่ยังไม่เคยทำ...'
+      : poolMode === 'wrong'
+        ? 'กำลังรวบรวมข้อที่เคยตอบผิดมาซ่อม...'
+        : poolMode === 'blueprint'
+          ? 'กำลังจัดชุดจำลองสอบจริง (Exam Blueprint)...'
+          : 'กำลังสุ่มข้อสอบ...';
+
+    Swal.fire({
+      title: modeTitle,
+      text: 'ระบบกำลังคัดเลือกโจทย์จากคลังที่ผ่านการตรวจสอบแล้ว',
+      allowOutsideClick: false,
+      didOpen: () => Swal.showLoading()
+    });
+
+    google.script.run
+      .withSuccessHandler(res => {
+        Swal.close();
+        if (!res || !res.success) {
+          Swal.fire('ไม่พบข้อสอบตามเงื่อนไข', res ? res.message : 'เกิดข้อผิดพลาด', 'info');
+          return;
+        }
+        if (typeof showPreExamBriefingModal === 'function') {
+          showPreExamBriefingModal(res);
+        }
+      })
+      .withFailureHandler(err => Swal.fire('เกิดข้อผิดพลาด', err?.message || String(err), 'error'))
+      .generateAdvancedRandomExam(categories || [], count || 20, false, 'public', currentUserProfile, poolMode || 'all');
+  }
+
+  function renderUserMasteryAnalytics(res) {
+    const s = res.summary || { totalPool: 0, uniqueSeen: 0, unseenCount: 0, wrongCount: 0, coveragePct: 0, latestAccuracyPct: 0 };
+    const cats = res.categories || [];
+
+    const elSeen = document.getElementById('mastery-stat-seen');
+    const elCov = document.getElementById('mastery-stat-coverage');
+    const elAcc = document.getElementById('mastery-stat-accuracy');
+    const elWrong = document.getElementById('mastery-stat-wrong');
+    const elBar = document.getElementById('mastery-overall-bar');
+    const elWrongLbl = document.getElementById('mastery-all-wrong-label');
+    const elWrongBtn = document.getElementById('btn-mastery-drill-all-wrong');
+    const listEl = document.getElementById('mastery-categories-list');
+
+    if (elSeen) elSeen.innerHTML = `${s.uniqueSeen.toLocaleString()} <span class="text-xs font-semibold text-slate-400">/ ${s.totalPool.toLocaleString()} ข้อ</span>`;
+    if (elCov) elCov.textContent = `${s.coveragePct}%`;
+    if (elAcc) elAcc.textContent = s.uniqueSeen > 0 ? `${s.latestAccuracyPct}%` : '-';
+    if (elWrong) elWrong.innerHTML = `${s.wrongCount.toLocaleString()} <span class="text-xs font-semibold">ข้อ</span>`;
+    if (elBar) elBar.style.width = Math.min(100, s.coveragePct) + '%';
+    if (elWrongLbl) elWrongLbl.textContent = `ซ่อมข้อผิดทั้งหมด (${s.wrongCount})`;
+    if (elWrongBtn) elWrongBtn.disabled = s.wrongCount === 0;
+
+    if (!listEl) return;
+    if (cats.length === 0) {
+      listEl.innerHTML = `<div class="bg-white rounded-3xl border border-slate-200 p-10 text-center text-slate-500 text-xs">ยังไม่มีข้อสอบที่ผ่านการตรวจสอบในคลัง</div>`;
+      return;
+    }
+
+    listEl.innerHTML = cats.map((cat, idx) => {
+      const isWeak = cat.accuracyPct !== null && cat.accuracyPct < 70;
+      const isStrong = cat.accuracyPct !== null && cat.accuracyPct >= 80;
+      const borderCls = isWeak ? 'border-2 border-rose-200' : 'border border-slate-200/90';
+      const badgeHtml = isWeak
+        ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-700 border border-rose-200">ควรทบทวน</span>`
+        : isStrong
+          ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-700 border border-emerald-200">จุดแข็ง</span>`
+          : (cat.seen === 0 ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500">ยังไม่เริ่ม</span>` : '');
+      const barColor = isWeak ? 'bg-rose-500' : (isStrong ? 'bg-emerald-500' : 'bg-brand-600');
+      const accText = cat.accuracyPct !== null
+        ? `<b class="${isWeak ? 'text-rose-600' : (isStrong ? 'text-emerald-600' : 'text-slate-800')}">${cat.accuracyPct}%</b>`
+        : `<span class="text-slate-400">-</span>`;
+      const safeCatArg = encodeURIComponent(cat.name);
+
+      const subsHtml = (cat.subCategories || []).map(sub => {
+        const subWeak = sub.accuracyPct !== null && sub.accuracyPct < 70;
+        const subAccColor = subWeak ? 'text-rose-600' : (sub.accuracyPct >= 80 ? 'text-emerald-600' : 'text-slate-700');
+        const safeSubArg = encodeURIComponent(sub.name);
+        const actionBtn = sub.wrong > 0
+          ? `<button type="button" onclick="startSmartRandomDrill('wrong', [decodeURIComponent('${safeSubArg}')], ${Math.min(20, sub.wrong)})" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-[11px] font-bold shrink-0 cursor-pointer">ซ่อม ${sub.wrong} ข้อ</button>`
+          : (sub.unseen > 0
+            ? `<button type="button" onclick="startSmartRandomDrill('unseen', [decodeURIComponent('${safeSubArg}')], ${Math.min(20, sub.unseen)})" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-brand-50 text-brand-700 border border-brand-200 text-[11px] font-bold shrink-0 cursor-pointer">เก็บใหม่ ${sub.unseen}</button>`
+            : `<span class="text-[10px] font-bold text-emerald-600 shrink-0">ครบแล้ว ✓</span>`);
+        return `
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <p class="text-xs font-bold text-slate-800 truncate" title="${escapeHtml(sub.name)}">${escapeHtml(sub.name)}</p>
+              <p class="text-[11px] text-slate-500 tabular-nums">ทำแล้ว ${sub.seen}/${sub.total} ข้อ • แม่นยำ <b class="${subAccColor}">${sub.accuracyPct !== null ? sub.accuracyPct + '%' : '-'}</b>${sub.wrong > 0 ? ` • <span class="text-rose-600 font-semibold">ผิด ${sub.wrong}</span>` : ''}</p>
+            </div>
+            ${actionBtn}
+          </div>`;
+      }).join('');
+
+      return `
+        <div class="bg-white rounded-2xl ${borderCls} p-4 sm:p-5 shadow-2xs space-y-3">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div class="space-y-1.5 flex-1 min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                ${badgeHtml}
+                <h3 class="text-sm sm:text-base font-extrabold text-slate-900">${escapeHtml(cat.name)}</h3>
+              </div>
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 tabular-nums">
+                <span>ทำแล้ว <b class="text-slate-900">${cat.seen} / ${cat.total} ข้อ</b> (${cat.coveragePct}%)</span>
+                <span>แม่นยำล่าสุด ${accText}</span>
+                ${cat.wrong > 0 ? `<span class="text-rose-600 font-bold">ผิดค้าง ${cat.wrong} ข้อ</span>` : `<span class="text-slate-400">ไม่มีข้อผิดค้าง</span>`}
+              </div>
+              <div class="w-full max-w-md bg-slate-100 h-2 rounded-full overflow-hidden">
+                <div class="${barColor} h-full rounded-full transition-all duration-500" style="width: ${cat.coveragePct}%"></div>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              ${cat.unseen > 0 ? `
+                <button type="button" onclick="startSmartRandomDrill('unseen', [decodeURIComponent('${safeCatArg}')], ${Math.min(20, cat.unseen)})" class="min-h-[40px] px-3.5 py-2 rounded-xl bg-brand-50 hover:bg-brand-600 hover:text-white text-brand-700 border border-brand-200 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer">
+                  <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                  <span>เก็บข้อใหม่ (${cat.unseen})</span>
+                </button>` : ''}
+              ${cat.wrong > 0 ? `
+                <button type="button" onclick="startSmartRandomDrill('wrong', [decodeURIComponent('${safeCatArg}')], ${Math.min(20, cat.wrong)})" class="min-h-[40px] px-3.5 py-2 rounded-xl ${isWeak ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'bg-rose-50 hover:bg-rose-600 hover:text-white text-rose-700 border border-rose-200'} text-xs font-bold flex items-center gap-1.5 transition cursor-pointer">
+                  <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                  <span>ซ่อมข้อผิด (${cat.wrong})</span>
+                </button>` : ''}
+              ${cat.subCategories.length > 0 ? `
+                <button type="button" onclick="toggleMasterySubList(${idx})" class="min-h-[40px] px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1 cursor-pointer">
+                  <span>หมวดย่อย (${cat.subCategories.length})</span>
+                  <i id="mastery-chev-${idx}" data-lucide="chevron-down" class="w-3.5 h-3.5 transition-transform"></i>
+                </button>` : ''}
+            </div>
+          </div>
+          ${cat.subCategories.length > 0 ? `<div id="mastery-sub-${idx}" class="${idx === 0 && isWeak ? '' : 'hidden'} pt-3 border-t border-slate-100 grid grid-cols-1 md:grid-cols-2 gap-2.5">${subsHtml}</div>` : ''}
+        </div>`;
+    }).join('');
+
     if (typeof lucide !== 'undefined') lucide.createIcons();
   }
 
@@ -13628,7 +14153,15 @@ if (typeof window !== 'undefined') {
       const isFree = !!q.isFreeQuestion || q.answer === 'FREE' || q.answer === 'ฟรี';
       const isCorr = isFree || (uAns === q.answer);
       if (isCorr) correct++;
-      return { row: q.row, isCorrect: isCorr, userChoice: isFree ? 'ข้อฟรี' : uAns };
+      return {
+        row: q.row,
+        questionId: q.id || null,
+        batchId: q.batchId || q.originBatchId || (currentExamBatch && !currentExamBatch.isVirtual ? currentExamBatch.batchId : null),
+        category: q.category || '',
+        subCategory: q.subCategory || '',
+        isCorrect: isCorr,
+        userChoice: isFree ? 'ข้อฟรี' : uAns
+      };
     });
 
     const total = currentQuestions.length;
@@ -13687,6 +14220,7 @@ if (typeof window !== 'undefined') {
     if (currentExamBatch) {
       google.script.run
         .withSuccessHandler(() => {
+          if (typeof _masteryAnalyticsCache !== 'undefined') _masteryAnalyticsCache = null;
           showToast('success', 'บันทึกผลการทำข้อสอบเรียบร้อยแล้ว');
         })
         .withFailureHandler(err => {
@@ -14775,11 +15309,28 @@ if (typeof window !== 'undefined') {
     loadCustomQuizCategories();
   }
 
-  function openCustomQuizModal() {
+  let currentQuizPoolMode = 'all';
+
+  function setCustomQuizPoolMode(mode) {
+    currentQuizPoolMode = mode || 'all';
+    const modes = ['all', 'unseen', 'wrong', 'blueprint'];
+    modes.forEach(m => {
+      const btn = document.getElementById('btn-pool-mode-' + m);
+      if (!btn) return;
+      if (m === currentQuizPoolMode) {
+        btn.className = 'quiz-pool-mode-btn p-2.5 rounded-xl border-2 border-brand-600 bg-brand-50 text-left transition-all cursor-pointer shadow-2xs';
+      } else {
+        btn.className = 'quiz-pool-mode-btn p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-left transition-all cursor-pointer';
+      }
+    });
+  }
+
+  function openCustomQuizModal(defaultMode = 'all') {
     const modal = document.getElementById('modal-custom-quiz');
     if (!modal) return;
     modal.classList.remove('hidden');
     selectedQuizCategories = new Set();
+    setCustomQuizPoolMode(defaultMode || 'all');
     setCustomQuizCount(20);
     handleQuizSourceScopeChange(currentQuizSourceScope || 'public');
   }
@@ -15032,17 +15583,26 @@ if (typeof window !== 'undefined') {
     });
 
     const cats = Array.from(selectedQuizCategories);
-    if (cats.length === 0) {
+    if (currentQuizPoolMode !== 'blueprint' && cats.length === 0) {
       Swal.fire('กรุณาเลือกหมวดหมู่', 'โปรดเลือกหมวดหมู่วิชาหรือหัวข้อย่อยอย่างน้อย 1 หัวข้อ หรือกดปุ่มสุ่มด่วนจากทุกชุด', 'info');
       return;
     }
 
     const count = parseInt(document.getElementById('custom-quiz-count-input').value, 10) || 20;
+    const chosenMode = currentQuizPoolMode || 'all';
     closeCustomQuizModal();
 
     Swal.fire({
-      title: 'กำลังสุ่มข้อสอบฝึกซ้อม...',
-      text: `กำลังคัดเลือกข้อสอบที่ Review แล้วใน ${cats.length} หัวข้อย่อย/วิชา`,
+      title: chosenMode === 'unseen'
+        ? 'กำลังคัดข้อสอบใหม่ที่ยังไม่เคยทำ...'
+        : chosenMode === 'wrong'
+          ? 'กำลังรวบรวมข้อที่เคยตอบผิดมาซ่อม...'
+          : chosenMode === 'blueprint'
+            ? 'กำลังจัดชุดจำลองสอบจริง (Blueprint)...'
+            : 'กำลังสุ่มข้อสอบฝึกซ้อม...',
+      text: chosenMode === 'blueprint'
+        ? `จัดสัดส่วนวิชาตามเกณฑ์สอบจริง (${count} ข้อ)`
+        : `กำลังคัดเลือกข้อสอบที่ Review แล้วใน ${cats.length} หัวข้อย่อย/วิชา`,
       allowOutsideClick: false,
       didOpen: () => Swal.showLoading()
     });
@@ -15057,7 +15617,7 @@ if (typeof window !== 'undefined') {
         showPreExamBriefingModal(res);
       })
       .withFailureHandler(err => Swal.fire('เกิดข้อผิดพลาด', err.message, 'error'))
-      .generateAdvancedRandomExam(cats, count, false, currentQuizSourceScope, currentUserProfile);
+      .generateAdvancedRandomExam(cats, count, false, currentQuizSourceScope, currentUserProfile, chosenMode);
   }
 
   function showPreExamBriefingModal(virtualBatch) {
@@ -18992,6 +19552,10 @@ if (typeof window !== 'undefined') {
   window.handleNextOrSubmitExam = handleNextOrSubmitExam;
   window.toggleLibAnalyticsMobile = toggleLibAnalyticsMobile;
   window.triggerPwaInstall = triggerPwaInstall;
+  window.loadUserMasteryAnalytics = loadUserMasteryAnalytics;
+  window.toggleMasterySubList = toggleMasterySubList;
+  window.startSmartRandomDrill = startSmartRandomDrill;
+  window.setCustomQuizPoolMode = setCustomQuizPoolMode;
 </script>
 
 </script>
