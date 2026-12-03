@@ -28,6 +28,9 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   <!-- SweetAlert2 -->
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <!-- KaTeX (Math Formula Rendering) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 
   <script>
     tailwind.config = {
@@ -118,7 +121,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 text-brand-700 border border-brand-200/70 rounded-full font-bold">BETA 01.12.22.52</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 text-brand-700 border border-brand-200/70 rounded-full font-bold">BETA 03.12.17.04</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -2682,7 +2685,7 @@
 
       <div class="p-4 sm:p-8 flex-grow overflow-y-auto">
         <div class="max-w-3xl mx-auto space-y-4 sm:space-y-6">
-          <div id="current-q-text" class="text-slate-800 dark:text-slate-100 font-semibold text-base sm:text-lg leading-relaxed whitespace-pre-line">กำลังโหลดโจทย์...</div>
+          <div id="current-q-text" class="text-slate-800 dark:text-slate-100 font-normal text-base sm:text-lg leading-relaxed space-y-2.5">กำลังโหลดโจทย์...</div>
           <div id="current-q-choices" class="space-y-3"></div>
 
           <div id="current-q-feedback" class="hidden pt-4 border-t border-slate-200/80 dark:border-slate-800 space-y-3">
@@ -7216,6 +7219,9 @@ function buildExtractionPrompt() {
 5. ข้อสอบที่ต้องดูรูปภาพประกอบ (เช่น นาฬิกา, กราฟ, แผนภูมิ, รูปเรขาคณิต, ภาพประกอบ):
    - หากข้อใดต้องดูรูปภาพจากเอกสารจึงจะตอบได้ ให้กำหนด "needs_img": true (นอกนั้นใส่ false)
    - ห้ามบรรยายเฉลยของภาพลงในโจทย์ (เช่น ห้ามเขียนว่า "เข็มสั้นชี้เลข 4" แทนรูปนาฬิกา)
+6. สูตรคณิตศาสตร์และตาราง:
+   - หากมีเศษส่วนซ้อน รากที่สอง (\\sqrt) หรือสมการคณิตศาสตร์ซับซ้อน ให้ครอบด้วย LaTeX แบบ $...$ (เช่น $\\frac{1}{x+1}$) เพื่อให้แสดงผลอ่านง่าย
+   - หากมีตารางข้อมูล ให้จัดเรียงคอลัมน์ด้วยเครื่องหมาย | แยกแถวละบรรทัดชัดเจน
 
 ตอบกลับเป็น JSON โครงสร้างนี้เท่านั้น:
 {
@@ -13007,6 +13013,136 @@ if (typeof window !== 'undefined') {
     if (lbl) lbl.textContent = isHidden ? 'ดูบทความ' : 'ซ่อน';
   }
 
+  function formatPlainMathHtml(text) {
+    let safe = escapeHtml(text || '');
+    safe = safe
+      .replace(/&lt;=/g, '≤')
+      .replace(/&gt;=/g, '≥')
+      .replace(/!=/g, '≠')
+      .replace(/([a-zA-Z0-9\)\]])\^(\{[^}]+\}|\([^)]+\)|[a-zA-Z0-9\-]+)/g, (_, base, exp) => {
+        const cleanExp = exp.replace(/^[\{\(]|[\}\)]$/g, '');
+        return `${base}<sup class="text-[0.72em] font-semibold">${cleanExp}</sup>`;
+      });
+
+    // Convert math fractions like 1/x, 1/(x+1), (a+b)/c, 5/4 into stacked fractions (skip dates like 01/12/69)
+    safe = safe.replace(/(^|[\s(=+\-×÷,;:])(\([^()]{1,24}\)|[a-zA-Z0-9]{1,8})\/(\([^()]{1,24}\)|[a-zA-Z0-9]{1,8})(?=$|[\s)=+\-×÷,;:.?!\u0E00-\u0E7F])/g, (m, pre, num, den, offset, full) => {
+      const rest = full.slice(offset + m.length);
+      if (rest.startsWith('/') || pre.endsWith('/')) return m;
+      const cleanNum = num.startsWith('(') && num.endsWith(')') ? num.slice(1, -1) : num;
+      const cleanDen = den.startsWith('(') && den.endsWith(')') ? den.slice(1, -1) : den;
+      return `${pre}<span class="inline-flex flex-col items-center justify-center align-middle mx-1 leading-[1.05] text-[0.84em] font-semibold"><span class="px-1 border-b border-current pb-[1px]">${cleanNum}</span><span class="px-1 pt-[1px]">${cleanDen}</span></span>`;
+    });
+    return safe;
+  }
+
+  function formatMathAndTextHtml(rawText) {
+    const str = String(rawText || '');
+    if (!str) return '';
+    const tokens = str.split(/(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$)/g);
+    return tokens.map(part => {
+      if (!part) return '';
+      const isDisplay = part.startsWith('$$') && part.endsWith('$$') && part.length > 4;
+      const isInline = !isDisplay && part.startsWith('$') && part.endsWith('$') && part.length > 2;
+      if ((isDisplay || isInline) && typeof window !== 'undefined' && window.katex) {
+        const expr = isDisplay ? part.slice(2, -2).trim() : part.slice(1, -1).trim();
+        if (/[\\^_{}=+\-*/<>]|frac|sqrt|sum|int/.test(expr)) {
+          try {
+            return window.katex.renderToString(expr, { throwOnError: false, displayMode: isDisplay });
+          } catch (e) {}
+        }
+      }
+      return formatPlainMathHtml(part);
+    }).join('');
+  }
+
+  function renderPipeTableHtml(pipeLines) {
+    const rows = pipeLines
+      .map(l => l.trim().replace(/^\|+|\|+$/g, '').split('|').map(c => c.trim()))
+      .filter(cells => cells.length >= 2 && !cells.every(c => /^:?-{2,}:?$/.test(c)));
+    if (rows.length < 2) return null;
+
+    const headCells = rows[0].map((c, idx) =>
+      `<th class="px-3 py-2 font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap ${idx === 0 ? 'text-left' : 'text-center'}">${formatMathAndTextHtml(c)}</th>`
+    ).join('');
+    const bodyRows = rows.slice(1).map(cells => {
+      const tds = cells.map((c, idx) => {
+        const isNum = /^[\d,.\-+%]+$/.test(c);
+        const align = idx === 0 ? 'text-left font-medium text-slate-800 dark:text-slate-200' : (isNum ? 'text-center tabular-nums text-slate-700 dark:text-slate-300' : 'text-center text-slate-700 dark:text-slate-300');
+        return `<td class="px-3 py-2 ${align}">${formatMathAndTextHtml(c)}</td>`;
+      }).join('');
+      return `<tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">${tds}</tr>`;
+    }).join('');
+
+    return `<div class="my-3 overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xs">` +
+      `<table class="w-full text-sm border-collapse">` +
+      `<thead class="bg-slate-100/90 dark:bg-slate-800/90 border-b border-slate-200 dark:border-slate-700"><tr>${headCells}</tr></thead>` +
+      `<tbody class="divide-y divide-slate-200/70 dark:divide-slate-700/70">${bodyRows}</tbody>` +
+      `</table></div>`;
+  }
+
+  function splitLeadInAndQuestion(paragraph) {
+    const trimmed = String(paragraph || '').trim();
+    if (!trimmed) return { leadIn: '', question: '' };
+    const qTriggerRx = /\s+(?=(?:ข้อความนี้|จากข้อความ|จากข้อมูล|จากบทความ|จากสถานการณ์|จากเหตุการณ์|กรณีนี้|เหตุการณ์นี้|สถานการณ์นี้|คำกล่าวนี้|ข้อใด|จังหวัดใด|บุคคลใด|สิ่งใด|เหตุใด|ถามว่า|อยากทราบว่า))/;
+    const match = qTriggerRx.exec(trimmed);
+    if (match && match.index >= 60) {
+      return {
+        leadIn: trimmed.slice(0, match.index).trim(),
+        question: trimmed.slice(match.index).trim()
+      };
+    }
+    return { leadIn: '', question: trimmed };
+  }
+
+  function formatQuestionBodyHtml(bodyText) {
+    const raw = String(bodyText || '').trim();
+    if (!raw) return '';
+    const lines = raw.split(/\r?\n/);
+    const blocks = [];
+    let i = 0;
+
+    while (i < lines.length) {
+      const line = lines[i];
+      if ((line.match(/\|/g) || []).length >= 1) {
+        const tableLines = [];
+        while (i < lines.length && (lines[i].match(/\|/g) || []).length >= 1) {
+          tableLines.push(lines[i]);
+          i++;
+        }
+        const tblHtml = renderPipeTableHtml(tableLines);
+        if (tblHtml) {
+          blocks.push({ type: 'table', html: tblHtml });
+          continue;
+        }
+        tableLines.forEach(tl => blocks.push({ type: 'text', text: tl }));
+      } else {
+        if (line.trim()) blocks.push({ type: 'text', text: line.trim() });
+        i++;
+      }
+    }
+
+    const hasTable = blocks.some(b => b.type === 'table');
+    const textBlocksCount = blocks.filter(b => b.type === 'text').length;
+
+    return blocks.map((b, idx) => {
+      if (b.type === 'table') return b.html;
+      const isLast = idx === blocks.length - 1;
+      const { leadIn, question } = splitLeadInAndQuestion(b.text);
+
+      if (leadIn && question) {
+        return `<p class="font-normal text-slate-700 dark:text-slate-200 leading-relaxed">${formatMathAndTextHtml(leadIn)}</p>` +
+               `<p class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 font-bold text-slate-900 dark:text-white leading-relaxed">${formatMathAndTextHtml(question)}</p>`;
+      }
+      if (isLast && (hasTable || textBlocksCount > 1)) {
+        return `<p class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 font-bold text-slate-900 dark:text-white leading-relaxed">${formatMathAndTextHtml(b.text)}</p>`;
+      }
+      if (!hasTable && textBlocksCount === 1) {
+        return `<p class="font-semibold text-slate-900 dark:text-white leading-relaxed">${formatMathAndTextHtml(b.text)}</p>`;
+      }
+      return `<p class="font-normal text-slate-700 dark:text-slate-200 leading-relaxed">${formatMathAndTextHtml(b.text)}</p>`;
+    }).join('');
+  }
+
   function formatQuestionTextToHtml(q, dispNo) {
     const { imageUrls, passageText, bodyText } = parseQuestionRichContent(q?.text || '');
     let html = '';
@@ -13022,7 +13158,7 @@ if (typeof window !== 'undefined') {
     }
 
     if (passageText) {
-      let safePassage = escapeHtml(passageText);
+      let safePassage = formatMathAndTextHtml(passageText);
       if (dispNo) {
         const numEsc = String(dispNo).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         const blankRx = new RegExp(`(_{2,}\\s*${numEsc}\\s*_{2,}|\\(\\s*${numEsc}\\s*\\))`, 'g');
@@ -13037,7 +13173,7 @@ if (typeof window !== 'undefined') {
         `</div>`;
     }
 
-    html += `<div>${escapeHtml(bodyText || q?.text || '')}</div>`;
+    html += formatQuestionBodyHtml(bodyText || q?.text || '');
     return html;
   }
 
@@ -13173,7 +13309,7 @@ if (typeof window !== 'undefined') {
           }
         }
         const disabledAttr = isRevealed ? 'disabled' : '';
-        return `<button onclick="selectChoice(${currentQuestionIndex}, '${c.key}')" ${disabledAttr} class="${card}"><span class="${circle}">${c.key}</span><span>${escapeHtml(c.text)}</span></button>`;
+        return `<button onclick="selectChoice(${currentQuestionIndex}, '${c.key}')" ${disabledAttr} class="${card}"><span class="${circle}">${c.key}</span><span>${formatMathAndTextHtml(c.text)}</span></button>`;
       }).join('');
     }
 
