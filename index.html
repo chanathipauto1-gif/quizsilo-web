@@ -127,7 +127,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 03.12.20.41</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 03.12.20.51</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 dark:text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -10073,6 +10073,12 @@ if (typeof window !== 'undefined') {
   }
 
   function startSmartRandomDrill(poolMode, categories, count = 20) {
+    if (typeof openCustomQuizModal === 'function') {
+      const targets = Array.isArray(categories) && categories.length > 0 ? categories : null;
+      openCustomQuizModal(poolMode || 'all', targets, count || 20);
+      return;
+    }
+
     const modeTitle = poolMode === 'unseen'
       ? 'กำลังคัดข้อสอบใหม่ที่ยังไม่เคยทำ...'
       : poolMode === 'wrong'
@@ -15454,6 +15460,7 @@ if (typeof window !== 'undefined') {
   }
 
   let currentQuizPoolMode = 'all';
+  let pendingPreselectQuizTargets = null;
 
   function setCustomQuizPoolMode(mode) {
     currentQuizPoolMode = mode || 'all';
@@ -15469,13 +15476,16 @@ if (typeof window !== 'undefined') {
     });
   }
 
-  function openCustomQuizModal(defaultMode = 'all') {
+  function openCustomQuizModal(defaultMode = 'all', preselectTargets = null, defaultCount = 20) {
     const modal = document.getElementById('modal-custom-quiz');
     if (!modal) return;
     modal.classList.remove('hidden');
     selectedQuizCategories = new Set();
+    pendingPreselectQuizTargets = Array.isArray(preselectTargets) && preselectTargets.length > 0
+      ? new Set(preselectTargets.map(t => String(t).trim().toLowerCase()))
+      : null;
     setCustomQuizPoolMode(defaultMode || 'all');
-    setCustomQuizCount(20);
+    setCustomQuizCount(defaultCount || 20);
     handleQuizSourceScopeChange(currentQuizSourceScope || 'public');
   }
 
@@ -15511,23 +15521,38 @@ if (typeof window !== 'undefined') {
         if (availEl) availEl.textContent = `มีข้อสอบผ่านการตรวจสอบ ${res.totalVerified || 0} ข้อ`;
 
         selectedQuizCategories = new Set();
+        const preTargets = pendingPreselectQuizTargets;
+        pendingPreselectQuizTargets = null;
 
         // Render accordion tree with main categories and child subcategories
         container.innerHTML = res.categories.map((cat, cIdx) => {
           const hasSubs = Array.isArray(cat.subCategories) && cat.subCategories.length > 0;
-          
-          if (hasSubs) {
-            cat.subCategories.forEach(sub => selectedQuizCategories.add(sub.name));
-          } else {
+          const catLower = String(cat.name || '').trim().toLowerCase();
+          const isCatTargeted = !preTargets || preTargets.has(catLower);
+
+          let checkedSubCount = 0;
+          const subStates = hasSubs ? cat.subCategories.map(sub => {
+            const subLower = String(sub.name || '').trim().toLowerCase();
+            const isSubChecked = !preTargets || isCatTargeted || preTargets.has(subLower);
+            if (isSubChecked) {
+              checkedSubCount++;
+              selectedQuizCategories.add(sub.name);
+            }
+            return { sub, isSubChecked };
+          }) : [];
+
+          const isMainChecked = hasSubs ? checkedSubCount > 0 : isCatTargeted;
+          if (!hasSubs && isMainChecked) {
             selectedQuizCategories.add(cat.name);
           }
+          const isExpanded = !preTargets || isMainChecked;
 
           const subCatsHtml = hasSubs ? `
-            <div id="quiz-subcat-group-${cIdx}" class="ml-5 pl-2.5 border-l-2 border-brand-200 space-y-1 mt-1.5 pt-0.5 pb-0.5">
-              ${cat.subCategories.map((sub) => `
+            <div id="quiz-subcat-group-${cIdx}" class="${isExpanded ? '' : 'hidden'} ml-5 pl-2.5 border-l-2 border-brand-200 space-y-1 mt-1.5 pt-0.5 pb-0.5">
+              ${subStates.map(({ sub, isSubChecked }) => `
                 <label class="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-50 border border-transparent hover:border-slate-200 transition-colors cursor-pointer text-xs">
                   <div class="flex items-center gap-2 min-w-0">
-                    <input type="checkbox" data-cidx="${cIdx}" value="${escapeHtml(sub.name)}" checked 
+                    <input type="checkbox" data-cidx="${cIdx}" value="${escapeHtml(sub.name)}" ${isSubChecked ? 'checked' : ''} 
                            onchange="handleSubCatToggle(${cIdx}, this)"
                            class="quiz-sub-cat-cb quiz-sub-cat-cb-${cIdx} w-3.5 h-3.5 text-brand-600 rounded border-slate-300 focus:ring-brand-500 shrink-0">
                     <span class="text-slate-700 truncate">${escapeHtml(sub.name)}</span>
@@ -15539,10 +15564,10 @@ if (typeof window !== 'undefined') {
           ` : '';
 
           return `
-            <div class="bg-white rounded-xl border border-slate-200/90 p-2.5 transition-all shadow-2xs">
+            <div class="bg-white rounded-xl border ${preTargets && isMainChecked ? 'border-brand-400 ring-1 ring-brand-200' : 'border-slate-200/90'} p-2.5 transition-all shadow-2xs">
               <div class="flex items-center justify-between gap-1.5">
                 <label class="flex items-center gap-2 flex-1 min-w-0 cursor-pointer">
-                  <input type="checkbox" data-cidx="${cIdx}" value="${escapeHtml(cat.name)}" checked 
+                  <input type="checkbox" data-cidx="${cIdx}" value="${escapeHtml(cat.name)}" ${isMainChecked ? 'checked' : ''} 
                          onchange="handleMainCatToggle(${cIdx}, this)"
                          class="quiz-main-cat-cb w-4 h-4 text-brand-600 rounded border-slate-300 focus:ring-brand-500 shrink-0">
                   <span class="font-bold text-xs text-slate-800 truncate">${escapeHtml(cat.name)}</span>
@@ -15552,7 +15577,7 @@ if (typeof window !== 'undefined') {
                   ${hasSubs ? `
                     <button type="button" onclick="toggleQuizSubCatAccordion(${cIdx})" title="ย่อ/ขยายหัวข้อย่อย"
                             class="p-1 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors">
-                      <i data-lucide="chevron-down" id="quiz-cat-chevron-${cIdx}" class="w-4 h-4 transition-transform duration-200"></i>
+                      <i data-lucide="chevron-down" id="quiz-cat-chevron-${cIdx}" class="w-4 h-4 transition-transform duration-200" style="transform: rotate(${isExpanded ? '0deg' : '-90deg'})"></i>
                     </button>
                   ` : ''}
                 </div>
