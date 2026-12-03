@@ -127,7 +127,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 03.12.23.26</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 04.12.00.06</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 dark:text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -3263,17 +3263,26 @@
 
         <!-- Left: 6-Axis Radar Chart (Pure Inline SVG) -->
         <div class="lg:col-span-5 flex flex-col items-center justify-center bg-slate-50/70 rounded-2xl border border-slate-200/70 p-3 sm:p-4">
-          <div class="w-full flex items-center justify-between mb-1 px-1">
+          <div class="w-full flex items-center justify-between gap-2 mb-1.5 px-1 flex-wrap">
             <span class="text-xs font-extrabold text-slate-700 flex items-center gap-1.5">
               <i data-lucide="radar" class="w-4 h-4 text-brand-600"></i>
-              <span>สมดุลความแม่นยำ 6 ด้าน</span>
+              <span id="mastery-radar-title">สมดุล 6 ด้าน</span>
             </span>
-            <span class="text-[10px] font-semibold text-slate-500">เกณฑ์ผ่าน 70%</span>
+            <div class="inline-flex items-center p-0.5 rounded-full bg-slate-200/80 border border-slate-200/90 text-[11px] font-bold" role="tablist" aria-label="เลือกโหมดกราฟเรดาร์">
+              <button id="btn-radar-mode-accuracy" type="button" onclick="setMasteryRadarMode('accuracy')"
+                class="px-2.5 py-0.5 rounded-full bg-white text-brand-700 shadow-2xs transition-all cursor-pointer">
+                ความแม่นยำ
+              </button>
+              <button id="btn-radar-mode-coverage" type="button" onclick="setMasteryRadarMode('coverage')"
+                class="px-2.5 py-0.5 rounded-full text-slate-500 hover:text-slate-700 transition-all cursor-pointer">
+                ความครอบคลุม
+              </button>
+            </div>
           </div>
           <div id="mastery-radar-container" class="w-full max-w-[340px] flex items-center justify-center min-h-[230px]">
             <span class="text-xs text-slate-400">กำลังสร้างกราฟ...</span>
           </div>
-          <p class="text-[10px] text-slate-500 text-center mt-1">เส้นประสีเขียว = เกณฑ์ 70% • หมวดที่ทำ &lt; 10 ข้อแสดง "รอข้อมูล"</p>
+          <p id="mastery-radar-caption" class="text-[10px] text-slate-500 text-center mt-1">เส้นประสีเขียว = เกณฑ์ 70% • หมวดที่ทำ &lt; 10 ข้อแสดง "รอข้อมูล"</p>
         </div>
 
         <!-- Right: Summary Metrics + Actions -->
@@ -10226,9 +10235,13 @@ if (typeof window !== 'undefined') {
     return s.length > 14 ? s.slice(0, 13) + '…' : s;
   }
 
-  function buildGenericRadarSvg(axesList, { minSample = 10, maxR = 88, cx = 180, cy = 136, viewW = 360, viewH = 272, ariaLabel = 'Radar Chart' } = {}) {
+  let _masteryRadarMode = 'accuracy';
+  let _lastMasteryRadarCats = [];
+
+  function buildGenericRadarSvg(axesList, { mode = 'accuracy', minSample = 10, maxR = 88, cx = 180, cy = 136, viewW = 360, viewH = 272, ariaLabel = 'Radar Chart' } = {}) {
     const n = axesList.length;
     if (n < 3) return '';
+    const isCov = mode === 'coverage';
     const getPoint = (idx, ratio) => {
       const angle = (-Math.PI / 2) + (idx * 2 * Math.PI / n);
       return [cx + Math.cos(angle) * maxR * ratio, cy + Math.sin(angle) * maxR * ratio];
@@ -10238,31 +10251,51 @@ if (typeof window !== 'undefined') {
     const rings = [0.25, 0.5, 0.75, 1.0].map(r =>
       `<polygon points="${polyPoints(Array(n).fill(r))}" fill="none" stroke="#e2e8f0" stroke-width="1" />`
     ).join('');
-    const passRing = `<polygon points="${polyPoints(Array(n).fill(0.7))}" fill="none" stroke="#10b981" stroke-width="1.4" stroke-dasharray="4,3" opacity="0.85" />`;
+    const passRing = isCov
+      ? ''
+      : `<polygon points="${polyPoints(Array(n).fill(0.7))}" fill="none" stroke="#10b981" stroke-width="1.4" stroke-dasharray="4,3" opacity="0.85" />`;
     const spokes = axesList.map((_, i) => {
       const [x, y] = getPoint(i, 1);
       return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#e2e8f0" stroke-width="1" />`;
     }).join('');
 
     const values = axesList.map(ax => {
+      if (isCov) {
+        const total = Number(ax.total) || 0;
+        const seen = Number(ax.seen) || 0;
+        const pct = total > 0 ? Math.max(0, Math.min(100, Number(ax.coveragePct ?? ((seen / total) * 100)))) : 0;
+        return {
+          label: ax.label,
+          hasEnough: seen > 0 && total > 0,
+          seen,
+          total,
+          pct,
+          ratio: seen > 0 && total > 0 ? Math.max(0.06, Math.min(1, pct / 100)) : 0.04
+        };
+      }
       const hasEnough = ax.seen >= minSample && ax.accuracyPct !== null;
       return {
         label: ax.label,
         hasEnough,
         seen: ax.seen || 0,
+        total: ax.total || 0,
         pct: hasEnough ? Math.max(0, Math.min(100, Number(ax.accuracyPct))) : 0,
         ratio: hasEnough ? Math.max(0.06, Math.min(1, Number(ax.accuracyPct) / 100)) : 0.05
       };
     });
 
     const hasAnyEnough = values.some(v => v.hasEnough);
+    const polyFill = isCov ? 'rgba(14,165,233,0.20)' : 'rgba(79,70,229,0.20)';
+    const polyStroke = isCov ? '#0284c7' : '#4f46e5';
     const dataPoly = hasAnyEnough
-      ? `<polygon points="${polyPoints(values.map(v => v.ratio))}" fill="rgba(79,70,229,0.20)" stroke="#4f46e5" stroke-width="2.2" stroke-linejoin="round" />`
+      ? `<polygon points="${polyPoints(values.map(v => v.ratio))}" fill="${polyFill}" stroke="${polyStroke}" stroke-width="2.2" stroke-linejoin="round" />`
       : '';
 
     const dots = values.map((v, i) => {
       const [x, y] = getPoint(i, v.ratio);
-      const fill = !v.hasEnough ? '#cbd5e1' : (v.pct < 70 ? '#e11d48' : (v.pct >= 80 ? '#10b981' : '#4f46e5'));
+      const fill = isCov
+        ? (!v.hasEnough ? '#cbd5e1' : (v.pct >= 80 ? '#10b981' : (v.pct < 25 ? '#f59e0b' : '#0284c7')))
+        : (!v.hasEnough ? '#cbd5e1' : (v.pct < 70 ? '#e11d48' : (v.pct >= 80 ? '#10b981' : '#4f46e5')));
       return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${v.hasEnough ? 4 : 3}" fill="${fill}" stroke="#ffffff" stroke-width="1.5" />`;
     }).join('');
 
@@ -10270,11 +10303,15 @@ if (typeof window !== 'undefined') {
       const [lx, ly] = getPoint(i, 1.24);
       const anchor = Math.abs(lx - cx) < 12 ? 'middle' : (lx > cx ? 'start' : 'end');
       const dy = ly < cy - (maxR * 0.55) ? -2 : (ly > cy + (maxR * 0.55) ? 6 : 2);
-      const subTxt = v.hasEnough ? `${Math.round(v.pct)}%` : (v.seen > 0 ? `รอ (${v.seen}/${minSample})` : 'ยังไม่เริ่ม');
-      const subColor = !v.hasEnough ? '#94a3b8' : (v.pct < 70 ? '#e11d48' : (v.pct >= 80 ? '#059669' : '#4f46e5'));
+      const subTxt = isCov
+        ? (v.total > 0 ? `${Math.round(v.pct)}% (${v.seen}/${v.total})` : 'ไม่มีข้อสอบ')
+        : (v.hasEnough ? `${Math.round(v.pct)}%` : (v.seen > 0 ? `รอ (${v.seen}/${minSample})` : 'ยังไม่เริ่ม'));
+      const subColor = isCov
+        ? (!v.hasEnough ? '#94a3b8' : (v.pct >= 80 ? '#059669' : (v.pct < 25 ? '#d97706' : '#0284c7')))
+        : (!v.hasEnough ? '#94a3b8' : (v.pct < 70 ? '#e11d48' : (v.pct >= 80 ? '#059669' : '#4f46e5')));
       return `
         <text x="${lx.toFixed(1)}" y="${(ly + dy).toFixed(1)}" text-anchor="${anchor}" font-size="11" font-weight="700" fill="#334155">${escapeHtml(v.label)}</text>
-        <text x="${lx.toFixed(1)}" y="${(ly + dy + 13).toFixed(1)}" text-anchor="${anchor}" font-size="10" font-weight="700" fill="${subColor}">${subTxt}</text>`;
+        <text x="${lx.toFixed(1)}" y="${(ly + dy + 13).toFixed(1)}" text-anchor="${anchor}" font-size="${isCov ? '9.5' : '10'}" font-weight="700" fill="${subColor}">${subTxt}</text>`;
     }).join('');
 
     return `
@@ -10288,7 +10325,31 @@ if (typeof window !== 'undefined') {
       </svg>`;
   }
 
+  function setMasteryRadarMode(mode) {
+    _masteryRadarMode = (mode === 'coverage') ? 'coverage' : 'accuracy';
+    const btnAcc = document.getElementById('btn-radar-mode-accuracy');
+    const btnCov = document.getElementById('btn-radar-mode-coverage');
+    const captionEl = document.getElementById('mastery-radar-caption');
+
+    if (btnAcc && btnCov) {
+      if (_masteryRadarMode === 'accuracy') {
+        btnAcc.className = 'px-2.5 py-0.5 rounded-full bg-white text-brand-700 shadow-2xs transition-all cursor-pointer';
+        btnCov.className = 'px-2.5 py-0.5 rounded-full text-slate-500 hover:text-slate-700 transition-all cursor-pointer';
+      } else {
+        btnAcc.className = 'px-2.5 py-0.5 rounded-full text-slate-500 hover:text-slate-700 transition-all cursor-pointer';
+        btnCov.className = 'px-2.5 py-0.5 rounded-full bg-white text-sky-700 shadow-2xs transition-all cursor-pointer';
+      }
+    }
+    if (captionEl) {
+      captionEl.textContent = _masteryRadarMode === 'coverage'
+        ? 'สัดส่วนข้อสอบที่ทำไปแล้วเทียบกับข้อสอบทั้งหมดในแต่ละหมวด (Unique)'
+        : 'เส้นประสีเขียว = เกณฑ์ 70% • หมวดที่ทำ < 10 ข้อแสดง "รอข้อมูล"';
+    }
+    renderMasteryRadarChart(_lastMasteryRadarCats);
+  }
+
   function renderMasteryRadarChart(cats) {
+    _lastMasteryRadarCats = cats || [];
     const container = document.getElementById('mastery-radar-container');
     if (!container) return;
 
@@ -10306,16 +10367,23 @@ if (typeof window !== 'undefined') {
 
     const axesData = AXES.map(ax => {
       const c = catByName[ax.key];
+      const seen = c ? (c.seen || 0) : 0;
+      const total = c ? (c.total || 0) : 0;
       return {
         label: ax.label,
-        seen: c ? c.seen : 0,
-        accuracyPct: c ? c.accuracyPct : null
+        seen,
+        total,
+        accuracyPct: c ? c.accuracyPct : null,
+        coveragePct: total > 0 ? Math.round((seen / total) * 1000) / 10 : 0
       };
     });
 
     container.innerHTML = buildGenericRadarSvg(axesData, {
+      mode: _masteryRadarMode,
       minSample: 10,
-      ariaLabel: 'กราฟใยแมงมุมความแม่นยำ 6 ด้าน'
+      ariaLabel: _masteryRadarMode === 'coverage'
+        ? 'กราฟใยแมงมุมความครอบคลุมคลังข้อสอบ 6 ด้าน'
+        : 'กราฟใยแมงมุมความแม่นยำ 6 ด้าน'
     });
   }
 
