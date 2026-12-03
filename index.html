@@ -127,7 +127,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 03.12.17.44</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 03.12.17.49</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 dark:text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -7224,7 +7224,7 @@ function buildExtractionPrompt() {
      "[บริบทอ้างอิง]\\n<เนื้อหาบทสนทนาหรือบทความฉบับเต็ม>\\n---\\n<คำถามเฉพาะข้อนั้น เช่น เติมคำในช่องว่างหมายเลข (21)>"
 5. ข้อสอบที่ต้องดูรูปภาพประกอบ (เช่น นาฬิกา, กราฟ, แผนภูมิ, รูปเรขาคณิต, ภาพประกอบ):
    - หากข้อใดต้องดูรูปภาพจากเอกสารจึงจะตอบได้ ให้กำหนด "needs_img": true (นอกนั้นใส่ false)
-   - ห้ามบรรยายเฉลยของภาพลงในโจทย์ (เช่น ห้ามเขียนว่า "เข็มสั้นชี้เลข 4" แทนรูปนาฬิกา)
+   - ห้ามบรรยายลักษณะของภาพหรือเฉลยจากภาพลงในโจทย์/บริบทเด็ดขาด (เช่น ห้ามเขียน "[Image of a clock showing 3:15]" หรือ "เข็มสั้นชี้เลข 4" แทนรูปภาพ ให้คัดลอกเฉพาะคำสั่งโจทย์ที่พิมพ์จริง เช่น "ดูข้อมูลจากภาพ ตอบข้อ 16-20")
 6. สูตรคณิตศาสตร์และตาราง:
    - หากมีเศษส่วนซ้อน รากที่สอง (\\sqrt) หรือสมการคณิตศาสตร์ซับซ้อน ให้ครอบด้วย LaTeX แบบ $...$ (เช่น $\\frac{1}{x+1}$) เพื่อให้แสดงผลอ่านง่าย
    - หากมีตารางข้อมูล ให้จัดเรียงคอลัมน์ด้วยเครื่องหมาย | แยกแถวละบรรทัดชัดเจน
@@ -13077,6 +13077,33 @@ if (typeof window !== 'undefined') {
       bodyText = bodyText.slice(sepIdx + 5).trim();
     } else if (bodyText.startsWith('[บริบทอ้างอิง]')) {
       bodyText = bodyText.replace(/^\[บริบทอ้างอิง\]\s*/i, '').trim();
+    }
+
+    if (imageUrls.length > 0) {
+      const stripImagePlaceholders = (s) => {
+        if (!s) return '';
+        let hadBracketDesc = false;
+        let cleaned = s
+          .replace(/\[🖼️[^\]]*\]\s*/g, '')
+          .replace(/\[(?:Image|Picture|Illustration|Diagram|Chart|Graph|Photo)\s+(?:of|showing|depicting)[^\]]*\]/gi, () => {
+            hadBracketDesc = true;
+            return '';
+          })
+          .replace(/\[(?:ภาพ|รูปภาพ|รูป)\s*[^\]]*(?:แสดง|นาฬิกา|กราฟ|แผนภูมิ|ตาราง)[^\]]*\]/g, () => {
+            hadBracketDesc = true;
+            return '';
+          });
+        if (hadBracketDesc) {
+          // Remove orphan question-number labels left behind after stripping [Image of ...] blocks
+          cleaned = cleaned
+            .split(/\r?\n/)
+            .filter(line => !/^\s*\d{1,3}\s*$/.test(line))
+            .join('\n');
+        }
+        return cleaned.replace(/\n{3,}/g, '\n\n').trim();
+      };
+      passageText = stripImagePlaceholders(passageText);
+      bodyText = stripImagePlaceholders(bodyText);
     }
 
     return { imageUrls, passageText, bodyText };
