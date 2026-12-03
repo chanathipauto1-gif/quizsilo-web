@@ -127,7 +127,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 03.12.22.46</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 03.12.23.26</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 dark:text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -8189,12 +8189,6 @@ const UploadQueueService = {
 
       refreshQueueUi();
       safeCallGlobal('loadBatches', true);
-      safeCallGlobal(
-        'showToast',
-        'success',
-        `🎉 สกัดข้อสอบ "${finalBatchName}" สำเร็จ (${questionsToInsert.length} ข้อ)! กรุณาไปตรวจทานใน "ชุดข้อสอบของฉัน" ที่หน้าแดชบอร์ด`,
-        6000
-      );
     } catch (taskErr) {
       console.error('AI Queue Task Error:', taskErr);
       const errText = typeof taskErr === 'string' ? taskErr
