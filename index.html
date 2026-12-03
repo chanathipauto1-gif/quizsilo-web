@@ -127,7 +127,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 03.12.19.58</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 03.12.20.24</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 dark:text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -3323,54 +3323,80 @@
 
   <!-- Zone 3: ความคืบหน้าคลัง & วิเคราะห์จุดอ่อน (Mastery & Weakness) -->
   <div id="dash-subview-mastery" class="hidden space-y-4">
-    <!-- Global Library Mastery Banner -->
-    <div class="bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-6 shadow-xs space-y-4">
-      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div class="space-y-1">
-          <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-brand-50 text-brand-700 border border-brand-200/80">
-            <i data-lucide="database" class="w-3.5 h-3.5"></i>
-            <span>คลังข้อสอบที่ผ่านการตรวจสอบแล้ว</span>
+    <!-- Global Library Mastery Banner (2-Column Hero: Radar Chart + Summary) -->
+    <div class="bg-white rounded-3xl border border-slate-200/90 p-4 sm:p-6 shadow-xs">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+
+        <!-- Left: 6-Axis Radar Chart (Pure Inline SVG) -->
+        <div class="lg:col-span-5 flex flex-col items-center justify-center bg-slate-50/70 rounded-2xl border border-slate-200/70 p-3 sm:p-4">
+          <div class="w-full flex items-center justify-between mb-1 px-1">
+            <span class="text-xs font-extrabold text-slate-700 flex items-center gap-1.5">
+              <i data-lucide="radar" class="w-4 h-4 text-brand-600"></i>
+              <span>สมดุลความแม่นยำ 6 ด้าน</span>
+            </span>
+            <span class="text-[10px] font-semibold text-slate-500">เกณฑ์ผ่าน 70%</span>
           </div>
-          <h2 class="text-base sm:text-xl font-extrabold text-slate-900">ความคืบหน้าคลังข้อสอบ &amp; จุดอ่อนรายหมวด</h2>
-          <p class="text-xs text-slate-500">นับแบบไม่ซ้ำข้อ (Unique) • สถิติถูก/ผิดยึดจากคำตอบครั้งล่าสุดของแต่ละข้อ</p>
+          <div id="mastery-radar-container" class="w-full max-w-[340px] flex items-center justify-center min-h-[230px]">
+            <span class="text-xs text-slate-400">กำลังสร้างกราฟ...</span>
+          </div>
+          <p class="text-[10px] text-slate-500 text-center mt-1">เส้นประสีเขียว = เกณฑ์ 70% • หมวดที่ทำ &lt; 10 ข้อแสดง "รอข้อมูล"</p>
         </div>
-        <div class="flex flex-wrap items-center gap-2 shrink-0">
-          <button id="btn-mastery-drill-all-wrong" type="button" onclick="startSmartRandomDrill('wrong', [], 20)" class="min-h-[42px] px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-600 hover:text-white text-rose-700 border border-rose-200 text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer">
-            <i data-lucide="wrench" class="w-4 h-4"></i>
-            <span id="mastery-all-wrong-label">ซ่อมข้อผิดทั้งหมด (0)</span>
-          </button>
-          <button type="button" onclick="startSmartRandomDrill('blueprint', [], 50)" class="min-h-[42px] px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition cursor-pointer">
-            <i data-lucide="award" class="w-4 h-4"></i>
-            <span>จำลองสอบจริง (Blueprint)</span>
-          </button>
-          <button type="button" onclick="loadUserMasteryAnalytics(true)" class="min-h-[42px] min-w-[42px] px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center transition cursor-pointer" title="รีเฟรชข้อมูลวิเคราะห์">
-            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
-          </button>
-        </div>
-      </div>
 
-      <!-- 4 Summary Metrics -->
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
-        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
-          <div class="text-[11px] font-semibold text-slate-500">ทำไปแล้ว (ไม่ซ้ำ)</div>
-          <div id="mastery-stat-seen" class="text-lg sm:text-xl font-extrabold text-slate-900 mt-0.5 tabular-nums">0 <span class="text-xs font-semibold text-slate-400">/ 0 ข้อ</span></div>
-        </div>
-        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
-          <div class="text-[11px] font-semibold text-slate-500">ความครอบคลุมคลัง</div>
-          <div id="mastery-stat-coverage" class="text-lg sm:text-xl font-extrabold text-brand-600 mt-0.5 tabular-nums">0%</div>
-        </div>
-        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
-          <div class="text-[11px] font-semibold text-slate-500">แม่นยำ (ผลล่าสุด)</div>
-          <div id="mastery-stat-accuracy" class="text-lg sm:text-xl font-extrabold text-emerald-600 mt-0.5 tabular-nums">0%</div>
-        </div>
-        <div class="p-3.5 rounded-2xl bg-rose-50/70 border border-rose-200/80">
-          <div class="text-[11px] font-semibold text-rose-700">ข้อที่ยังตอบผิดอยู่</div>
-          <div id="mastery-stat-wrong" class="text-lg sm:text-xl font-extrabold text-rose-700 mt-0.5 tabular-nums">0 <span class="text-xs font-semibold">ข้อ</span></div>
-        </div>
-      </div>
+        <!-- Right: Summary Metrics + Actions -->
+        <div class="lg:col-span-7 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+            <div class="space-y-1">
+              <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-brand-50 text-brand-700 border border-brand-200/80">
+                <i data-lucide="database" class="w-3.5 h-3.5"></i>
+                <span>คลังข้อสอบที่ผ่านการตรวจสอบแล้ว</span>
+              </div>
+              <h2 class="text-base sm:text-xl font-extrabold text-slate-900">ความคืบหน้าคลังข้อสอบ &amp; จุดอ่อนรายหมวด</h2>
+              <p class="text-xs text-slate-500">นับแบบไม่ซ้ำข้อ (Unique) • ประเมินจุดอ่อนเมื่อทำตั้งแต่ 10 ข้อขึ้นไป</p>
+            </div>
+            <button type="button" onclick="loadUserMasteryAnalytics(true)" class="self-start min-h-[38px] min-w-[38px] px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0" title="รีเฟรชข้อมูลวิเคราะห์">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              <span class="sm:hidden">รีเฟรช</span>
+            </button>
+          </div>
 
-      <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
-        <div id="mastery-overall-bar" class="bg-gradient-to-r from-brand-600 to-indigo-500 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+          <!-- 4 Summary Metrics -->
+          <div class="grid grid-cols-2 gap-2.5 sm:gap-3">
+            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+              <div class="text-[11px] font-semibold text-slate-500">ทำไปแล้ว (ไม่ซ้ำ)</div>
+              <div id="mastery-stat-seen" class="text-lg sm:text-xl font-extrabold text-slate-900 mt-0.5 tabular-nums">0 <span class="text-xs font-semibold text-slate-400">/ 0 ข้อ</span></div>
+            </div>
+            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+              <div class="text-[11px] font-semibold text-slate-500">ความครอบคลุมคลัง</div>
+              <div id="mastery-stat-coverage" class="text-lg sm:text-xl font-extrabold text-brand-600 mt-0.5 tabular-nums">0%</div>
+            </div>
+            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+              <div class="text-[11px] font-semibold text-slate-500">แม่นยำ (ผลล่าสุด)</div>
+              <div id="mastery-stat-accuracy" class="text-lg sm:text-xl font-extrabold text-emerald-600 mt-0.5 tabular-nums">0%</div>
+            </div>
+            <div class="p-3.5 rounded-2xl bg-rose-50/70 border border-rose-200/80">
+              <div class="text-[11px] font-semibold text-rose-700">ข้อที่ยังตอบผิดอยู่</div>
+              <div id="mastery-stat-wrong" class="text-lg sm:text-xl font-extrabold text-rose-700 mt-0.5 tabular-nums">0 <span class="text-xs font-semibold">ข้อ</span></div>
+            </div>
+          </div>
+
+          <div class="space-y-1">
+            <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
+              <div id="mastery-overall-bar" class="bg-gradient-to-r from-brand-600 to-indigo-500 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            <button id="btn-mastery-drill-all-wrong" type="button" onclick="startSmartRandomDrill('wrong', [], 20)" class="min-h-[42px] flex-1 sm:flex-initial px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-600 hover:text-white text-rose-700 border border-rose-200 text-xs font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-40">
+              <i data-lucide="wrench" class="w-4 h-4"></i>
+              <span id="mastery-all-wrong-label">ซ่อมข้อผิดทั้งหมด (0)</span>
+            </button>
+            <button type="button" onclick="startSmartRandomDrill('blueprint', [], 50)" class="min-h-[42px] flex-1 sm:flex-initial px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer">
+              <i data-lucide="award" class="w-4 h-4"></i>
+              <span>จำลองสอบจริง (Blueprint)</span>
+            </button>
+          </div>
+        </div>
+
       </div>
     </div>
 
@@ -10129,9 +10155,112 @@ if (typeof window !== 'undefined') {
       .generateAdvancedRandomExam(categories || [], count || 20, false, 'public', currentUserProfile, poolMode || 'all');
   }
 
+  function renderMasteryRadarChart(cats) {
+    const container = document.getElementById('mastery-radar-container');
+    if (!container) return;
+
+    const MIN_SAMPLE = 10;
+    const AXES = [
+      { key: 'ความสามารถในการคิดวิเคราะห์', label: 'คิดวิเคราะห์' },
+      { key: 'ทักษะภาษาอังกฤษ', label: 'ภาษาอังกฤษ' },
+      { key: 'ความรู้และลักษณะการเป็นข้าราชการที่ดี', label: 'ข้าราชการที่ดี' },
+      { key: 'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน', label: 'การสอน' },
+      { key: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', label: 'วิชาเอก' },
+      { key: 'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา', label: 'กฎหมายฯ' }
+    ];
+
+    const catByName = Object.create(null);
+    (cats || []).forEach(c => { catByName[c.name] = c; });
+
+    const cx = 180, cy = 136, maxR = 88;
+    const n = AXES.length;
+    const getPoint = (idx, ratio) => {
+      const angle = (-Math.PI / 2) + (idx * 2 * Math.PI / n);
+      return [cx + Math.cos(angle) * maxR * ratio, cy + Math.sin(angle) * maxR * ratio];
+    };
+    const polyPoints = (ratios) => ratios.map((r, i) => getPoint(i, r).map(v => v.toFixed(1)).join(',')).join(' ');
+
+    const rings = [0.25, 0.5, 0.75, 1.0].map(r =>
+      `<polygon points="${polyPoints(Array(n).fill(r))}" fill="none" stroke="#e2e8f0" stroke-width="1" />`
+    ).join('');
+
+    const passRing = `<polygon points="${polyPoints(Array(n).fill(0.7))}" fill="none" stroke="#10b981" stroke-width="1.4" stroke-dasharray="4,3" opacity="0.85" />`;
+
+    const spokes = AXES.map((_, i) => {
+      const [x, y] = getPoint(i, 1);
+      return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#e2e8f0" stroke-width="1" />`;
+    }).join('');
+
+    const values = AXES.map(ax => {
+      const c = catByName[ax.key];
+      const hasEnough = c && c.seen >= MIN_SAMPLE && c.accuracyPct !== null;
+      return {
+        label: ax.label,
+        hasEnough,
+        seen: c ? c.seen : 0,
+        pct: hasEnough ? Math.max(0, Math.min(100, Number(c.accuracyPct))) : 0,
+        ratio: hasEnough ? Math.max(0.06, Math.min(1, Number(c.accuracyPct) / 100)) : 0.05
+      };
+    });
+
+    const hasAnyEnough = values.some(v => v.hasEnough);
+    const dataPoly = hasAnyEnough
+      ? `<polygon points="${polyPoints(values.map(v => v.ratio))}" fill="rgba(79,70,229,0.20)" stroke="#4f46e5" stroke-width="2.2" stroke-linejoin="round" />`
+      : '';
+
+    const dots = values.map((v, i) => {
+      const [x, y] = getPoint(i, v.ratio);
+      const fill = !v.hasEnough ? '#cbd5e1' : (v.pct < 70 ? '#e11d48' : (v.pct >= 80 ? '#10b981' : '#4f46e5'));
+      return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${v.hasEnough ? 4 : 3}" fill="${fill}" stroke="#ffffff" stroke-width="1.5" />`;
+    }).join('');
+
+    const labels = values.map((v, i) => {
+      const [lx, ly] = getPoint(i, 1.24);
+      const anchor = Math.abs(lx - cx) < 12 ? 'middle' : (lx > cx ? 'start' : 'end');
+      const dy = ly < cy - 50 ? -2 : (ly > cy + 50 ? 6 : 2);
+      const subTxt = v.hasEnough ? `${Math.round(v.pct)}%` : (v.seen > 0 ? `รอข้อมูล (${v.seen}/10)` : 'ยังไม่เริ่ม');
+      const subColor = !v.hasEnough ? '#94a3b8' : (v.pct < 70 ? '#e11d48' : (v.pct >= 80 ? '#059669' : '#4f46e5'));
+      return `
+        <text x="${lx.toFixed(1)}" y="${(ly + dy).toFixed(1)}" text-anchor="${anchor}" font-size="11" font-weight="700" fill="#334155">${escapeHtml(v.label)}</text>
+        <text x="${lx.toFixed(1)}" y="${(ly + dy + 13).toFixed(1)}" text-anchor="${anchor}" font-size="10" font-weight="700" fill="${subColor}">${subTxt}</text>`;
+    }).join('');
+
+    container.innerHTML = `
+      <svg viewBox="0 0 360 272" class="w-full h-auto overflow-visible" role="img" aria-label="กราฟใยแมงมุมความแม่นยำ 6 ด้าน">
+        ${rings}
+        ${spokes}
+        ${passRing}
+        ${dataPoly}
+        ${dots}
+        ${labels}
+      </svg>`;
+  }
+
   function renderUserMasteryAnalytics(res) {
     const s = res.summary || { totalPool: 0, uniqueSeen: 0, unseenCount: 0, wrongCount: 0, coveragePct: 0, latestAccuracyPct: 0 };
-    const cats = res.categories || [];
+    const MIN_CAT_SAMPLE = 10;
+    const MIN_SUB_SAMPLE = 5;
+
+    const getPriorityRank = (c) => {
+      if (c.seen >= MIN_CAT_SAMPLE) {
+        if (c.accuracyPct !== null && c.accuracyPct < 70) return 0; // ควรทบทวน (ขึ้นบนสุด)
+        if (c.accuracyPct !== null && c.accuracyPct < 80) return 1; // กำลังพัฒนา
+        return 2; // จุดแข็ง
+      }
+      if (c.seen > 0) return 3; // ข้อมูลยังไม่พอ (< 10 ข้อ)
+      return 4; // ยังไม่เริ่ม
+    };
+
+    const cats = [...(res.categories || [])].sort((a, b) => {
+      const ra = getPriorityRank(a);
+      const rb = getPriorityRank(b);
+      if (ra !== rb) return ra - rb;
+      if (ra <= 2) return (a.accuracyPct ?? 999) - (b.accuracyPct ?? 999);
+      if (ra === 3) return b.seen - a.seen;
+      return b.total - a.total;
+    });
+
+    renderMasteryRadarChart(cats);
 
     const elSeen = document.getElementById('mastery-stat-seen');
     const elCov = document.getElementById('mastery-stat-coverage');
@@ -10157,23 +10286,33 @@ if (typeof window !== 'undefined') {
     }
 
     listEl.innerHTML = cats.map((cat, idx) => {
-      const isWeak = cat.accuracyPct !== null && cat.accuracyPct < 70;
-      const isStrong = cat.accuracyPct !== null && cat.accuracyPct >= 80;
+      const hasEnough = cat.seen >= MIN_CAT_SAMPLE && cat.accuracyPct !== null;
+      const isWeak = hasEnough && cat.accuracyPct < 70;
+      const isDeveloping = hasEnough && cat.accuracyPct >= 70 && cat.accuracyPct < 80;
+      const isStrong = hasEnough && cat.accuracyPct >= 80;
+      const isLowSample = cat.seen > 0 && cat.seen < MIN_CAT_SAMPLE;
+
       const borderCls = isWeak ? 'border-2 border-rose-200' : 'border border-slate-200/90';
       const badgeHtml = isWeak
         ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-700 border border-rose-200">ควรทบทวน</span>`
-        : isStrong
-          ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-700 border border-emerald-200">จุดแข็ง</span>`
-          : (cat.seen === 0 ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500">ยังไม่เริ่ม</span>` : '');
-      const barColor = isWeak ? 'bg-rose-500' : (isStrong ? 'bg-emerald-500' : 'bg-brand-600');
+        : isDeveloping
+          ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-200">กำลังพัฒนา</span>`
+          : isStrong
+            ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-700 border border-emerald-200">จุดแข็ง</span>`
+            : isLowSample
+              ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">ข้อมูลยังไม่พอ (${cat.seen}/${MIN_CAT_SAMPLE} ข้อ)</span>`
+              : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500">ยังไม่เริ่ม</span>`;
+
+      const barColor = isStrong ? 'bg-emerald-500' : 'bg-brand-600';
       const accText = cat.accuracyPct !== null
         ? `<b class="${isWeak ? 'text-rose-600' : (isStrong ? 'text-emerald-600' : 'text-slate-800')}">${cat.accuracyPct}%</b>`
         : `<span class="text-slate-400">-</span>`;
       const safeCatArg = encodeURIComponent(cat.name);
 
       const subsHtml = (cat.subCategories || []).map(sub => {
-        const subWeak = sub.accuracyPct !== null && sub.accuracyPct < 70;
-        const subAccColor = subWeak ? 'text-rose-600' : (sub.accuracyPct >= 80 ? 'text-emerald-600' : 'text-slate-700');
+        const subHasEnough = sub.seen >= MIN_SUB_SAMPLE && sub.accuracyPct !== null;
+        const subWeak = subHasEnough && sub.accuracyPct < 70;
+        const subAccColor = subWeak ? 'text-rose-600' : (subHasEnough && sub.accuracyPct >= 80 ? 'text-emerald-600' : 'text-slate-700');
         const safeSubArg = encodeURIComponent(sub.name);
         const actionBtn = sub.wrong > 0
           ? `<button type="button" onclick="startSmartRandomDrill('wrong', [decodeURIComponent('${safeSubArg}')], ${Math.min(20, sub.wrong)})" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-[11px] font-bold shrink-0 cursor-pointer">ซ่อม ${sub.wrong} ข้อ</button>`
