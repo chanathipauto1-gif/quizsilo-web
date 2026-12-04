@@ -127,7 +127,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 04.12.18.14</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 04.12.18.39</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 dark:text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -5600,6 +5600,101 @@ function normalizeAnswerText(raw) {
   return ANSWER_NORMALIZE_MAP[upper] || cleaned;
 }
 
+function getQuestionFingerprint(q) {
+  if (!q) return 'id:unknown';
+  const rawQuestionText = String(q.question_text ?? q.text ?? '');
+  const hasImg = /\[IMG:[^\]]*\]/i.test(rawQuestionText);
+  const cleanedQ = rawQuestionText
+    .replace(/\[IMG:[^\]]*\]/gi, '')
+    .replace(/[\u200B-\u200D\uFEFF\u00AD\u2060]/g, '')
+    .trim()
+    .replace(/^(?:ข้อ(?:ที่)?\s*[\d๐-๙]+(?:\s*[.):](?!\d))?\s*|(?:\(\s*[\d๐-๙]+\s*\)|(?:q\.?\s*)?[\d๐-๙]+\s*[.):](?!\d))\s*)/i, '');
+  const normQ = cleanedQ.replace(/\s+/g, '').toLowerCase();
+  const normA = String(q.choice_a ?? q.a ?? '')
+    .replace(/\[IMG:[^\]]*\]/gi, '')
+    .replace(/[\u200B-\u200D\uFEFF\u00AD\u2060]/g, '')
+    .replace(/\s+/g, '')
+    .toLowerCase();
+  const normB = String(q.choice_b ?? q.b ?? '')
+    .replace(/\[IMG:[^\]]*\]/gi, '')
+    .replace(/[\u200B-\u200D\uFEFF\u00AD\u2060]/g, '')
+    .replace(/\s+/g, '')
+    .toLowerCase();
+
+  const meaningfulLen = normQ.length + normA.length + normB.length;
+  if (meaningfulLen < 8 || (hasImg && normQ.length < 8)) {
+    return `id:${q.id ?? ''}`;
+  }
+  return `${normQ}|${normA}|${normB}`;
+}
+
+function deduplicateQuestionsPool(questions, statusMap) {
+  const list = Array.isArray(questions) ? questions : [];
+  const groups = new Map();
+
+  for (let i = 0; i < list.length; i++) {
+    const q = list[i];
+    if (!q) continue;
+    const fp = getQuestionFingerprint(q);
+    let group = groups.get(fp);
+    if (!group) {
+      group = [];
+      groups.set(fp, group);
+    }
+    group.push(q);
+  }
+
+  const canonicalQuestions = [];
+  const mergedStatusMap = new Map();
+  const hasStatusMap = statusMap instanceof Map;
+
+  const toTimestamp = (iso) => {
+    if (!iso) return 0;
+    const parsed = Date.parse(iso);
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
+
+  groups.forEach((group) => {
+    let canonical = group[0];
+    let bestExplLen = String(canonical.explanation || '').trim().length;
+
+    for (let i = 1; i < group.length; i++) {
+      const candidate = group[i];
+      const explLen = String(candidate.explanation || '').trim().length;
+      if (explLen > 0 && (bestExplLen === 0 || explLen > bestExplLen)) {
+        canonical = candidate;
+        bestExplLen = explLen;
+      }
+    }
+
+    canonicalQuestions.push(canonical);
+
+    if (hasStatusMap) {
+      let latestStatus = null;
+      let latestTs = -1;
+      for (let i = 0; i < group.length; i++) {
+        const st = statusMap.get(group[i].id);
+        if (!st) continue;
+        const ts = toTimestamp(st.updatedAt);
+        if (
+          !latestStatus ||
+          ts > latestTs ||
+          (ts === latestTs && String(st.updatedAt || '') > String(latestStatus.updatedAt || ''))
+        ) {
+          latestStatus = st;
+          latestTs = ts;
+        }
+      }
+      if (latestStatus) {
+        mergedStatusMap.set(canonical.id, latestStatus);
+      }
+    }
+  });
+
+  const duplicateCount = Math.max(0, list.length - canonicalQuestions.length);
+  return { canonicalQuestions, mergedStatusMap, duplicateCount };
+}
+
 function safeParseJsonString(raw) {
   const cleaned = String(raw || '')
     .replace(/^```(?:json)?\s*/i, '')
@@ -7169,7 +7264,7 @@ const ExamStatsService = {
       while (true) {
         const { data: qChunk, error: qErr } = await client
           .from('questions')
-          .select('id, batch_id, category, sub_category')
+          .select('id, batch_id, category, sub_category, question_text, choice_a, choice_b, explanation')
           .in('batch_id', batchIds)
           .range(from, from + pageSize - 1);
 
@@ -7180,10 +7275,11 @@ const ExamStatsService = {
         from += pageSize;
       }
 
+      const { canonicalQuestions } = deduplicateQuestionsPool(allQuestions);
       const tree = Object.create(null);
       let totalVerified = 0;
 
-      allQuestions.forEach((q) => {
+      canonicalQuestions.forEach((q) => {
         const cat = (q.category || batchMap[q.batch_id] || 'ทั่วไป').trim();
         const subCat = (q.sub_category || 'ทั่วไป').trim();
 
@@ -7273,7 +7369,7 @@ const ExamStatsService = {
       if (!batches || batches.length === 0) {
         return notifySuccess(this, {
           success: true,
-          summary: { totalPool: 0, uniqueSeen: 0, unseenCount: 0, wrongCount: 0, coveragePct: 0, latestAccuracyPct: 0 },
+          summary: { totalPool: 0, uniqueSeen: 0, unseenCount: 0, wrongCount: 0, coveragePct: 0, latestAccuracyPct: 0, duplicateCount: 0 },
           categories: []
         });
       }
@@ -7290,7 +7386,7 @@ const ExamStatsService = {
       while (true) {
         const { data: chunk, error: qErr } = await client
           .from('questions')
-          .select('id, batch_id, question_no, category, sub_category')
+          .select('id, batch_id, question_no, category, sub_category, question_text, choice_a, choice_b, explanation')
           .in('batch_id', batchIds)
           .range(from, from + pageSize - 1);
         if (qErr) throw qErr;
@@ -7307,14 +7403,15 @@ const ExamStatsService = {
         }
       });
 
-      const statusMap = await ExamStatsService._buildUserQuestionStatusMap(client, userId, batchQNoToId);
+      const rawStatusMap = await ExamStatsService._buildUserQuestionStatusMap(client, userId, batchQNoToId);
+      const { canonicalQuestions, mergedStatusMap, duplicateCount } = deduplicateQuestionsPool(allQ, rawStatusMap);
 
       const catTree = Object.create(null);
       let uniqueSeen = 0;
       let latestCorrect = 0;
       let wrongCount = 0;
 
-      allQ.forEach((q) => {
+      canonicalQuestions.forEach((q) => {
         const cat = (q.category || batchMap[q.batch_id] || 'ทั่วไป').trim();
         const sub = (q.sub_category || 'ทั่วไป').trim();
         if (!catTree[cat]) {
@@ -7326,7 +7423,7 @@ const ExamStatsService = {
         catTree[cat].total += 1;
         catTree[cat].subMap[sub].total += 1;
 
-        const st = statusMap.get(q.id);
+        const st = mergedStatusMap.get(q.id);
         if (st) {
           uniqueSeen += 1;
           catTree[cat].seen += 1;
@@ -7343,7 +7440,7 @@ const ExamStatsService = {
         }
       });
 
-      const totalPool = allQ.length;
+      const totalPool = canonicalQuestions.length;
       const unseenCount = Math.max(0, totalPool - uniqueSeen);
       const coveragePct = totalPool > 0 ? Number(((uniqueSeen / totalPool) * 100).toFixed(1)) : 0;
       const latestAccuracyPct = uniqueSeen > 0 ? Number(((latestCorrect / uniqueSeen) * 100).toFixed(1)) : 0;
@@ -7382,7 +7479,7 @@ const ExamStatsService = {
 
       return notifySuccess(this, {
         success: true,
-        summary: { totalPool, uniqueSeen, unseenCount, wrongCount, coveragePct, latestAccuracyPct },
+        summary: { totalPool, uniqueSeen, unseenCount, wrongCount, coveragePct, latestAccuracyPct, duplicateCount },
         categories
       });
     } catch (err) {
@@ -7453,11 +7550,26 @@ const ExamStatsService = {
         return notifyFailure(this, fail, fail);
       }
 
-      // Filter questions according to selectedCategories (categories and/or subcategories)
+      // Build user's question status map before deduplication so attempts on any duplicate copy carry over
       const activePoolMode = String(poolMode || 'all').toLowerCase();
+      let rawStatusMap = null;
+      if (userId && (activePoolMode === 'unseen' || activePoolMode === 'wrong' || activePoolMode === 'blueprint')) {
+        const batchQNoToId = new Map();
+        allQuestions.forEach((q) => {
+          if (q.batch_id && q.question_no != null) {
+            batchQNoToId.set(`${q.batch_id}#${q.question_no}`, q.id);
+          }
+        });
+        rawStatusMap = await ExamStatsService._buildUserQuestionStatusMap(client, userId, batchQNoToId);
+      }
+
+      const { canonicalQuestions, mergedStatusMap } = deduplicateQuestionsPool(allQuestions, rawStatusMap);
+      const statusMap = rawStatusMap ? mergedStatusMap : null;
+
+      // Filter canonical questions according to selectedCategories (categories and/or subcategories)
       const selectedCatSet = new Set((selectedCategories || []).map((c) => String(c).trim().toLowerCase()));
 
-      let matchedQuestions = allQuestions.filter((q) => {
+      let matchedQuestions = canonicalQuestions.filter((q) => {
         if (isQuickRandom || activePoolMode === 'blueprint' || selectedCatSet.size === 0 || selectedCatSet.has('all')) {
           return true;
         }
@@ -7486,17 +7598,8 @@ const ExamStatsService = {
         return notifyFailure(this, fail, fail);
       }
 
-      // Apply Smart Pool Filtering (unseen / wrong / blueprint) using user's latest question status
-      let statusMap = null;
-      if (userId && (activePoolMode === 'unseen' || activePoolMode === 'wrong' || activePoolMode === 'blueprint')) {
-        const batchQNoToId = new Map();
-        allQuestions.forEach((q) => {
-          if (q.batch_id && q.question_no != null) {
-            batchQNoToId.set(`${q.batch_id}#${q.question_no}`, q.id);
-          }
-        });
-        statusMap = await ExamStatsService._buildUserQuestionStatusMap(client, userId, batchQNoToId);
-
+      // Apply Smart Pool Filtering (unseen / wrong) using merged canonical question status
+      if (statusMap) {
         if (activePoolMode === 'unseen') {
           matchedQuestions = matchedQuestions.filter((q) => !statusMap.has(q.id));
           if (matchedQuestions.length === 0) {
