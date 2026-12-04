@@ -127,7 +127,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 04.12.11.05</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 04.12.11.23</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 dark:text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -9983,9 +9983,10 @@ if (typeof window !== 'undefined') {
           const data = JSON.parse(raw);
           const batchId = key.replace(prefix, '');
           const ansKeys = Object.keys(data.answers || {});
-          if (ansKeys.length > 0) {
+          const isVirtDraft = Boolean(data.isVirtual || String(batchId).startsWith('VIRTUAL-'));
+          if (ansKeys.length > 0 || (isVirtDraft && Array.isArray(data.questions) && data.questions.length > 0)) {
             const batch = (allBatches || []).find(b => b.batchId === batchId);
-            const totalQ = (batch && batch.totalQuestions) || data.totalQuestions || 0;
+            const totalQ = (batch && batch.totalQuestions) || data.totalQuestions || (Array.isArray(data.questions) ? data.questions.length : 0);
             const bName = (batch && batch.batchName) || data.batchName || `ชุดข้อสอบ #${batchId.slice(-4)}`;
             const remaining = Math.max(0, totalQ - ansKeys.length);
 
@@ -10000,6 +10001,7 @@ if (typeof window !== 'undefined') {
             activeDrafts.push({
               batchId: batchId,
               batchName: bName,
+              isVirtual: isVirtDraft,
               answered: ansKeys.length,
               total: totalQ,
               remaining: remaining,
@@ -10023,6 +10025,7 @@ if (typeof window !== 'undefined') {
         '<div class="space-y-1.5 flex-1">' +
           '<div class="flex items-center gap-2 flex-wrap">' +
             '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500 text-white tracking-wide">ทำค้างไว้</span>' +
+            (d.isVirtual ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700">ชุดจัดฝึกทำ • เก็บในเครื่อง</span>' : '') +
             '<h4 class="text-sm sm:text-base font-bold text-slate-900">' + escapeHtml(d.batchName) + '</h4>' +
           '</div>' +
           '<div class="flex flex-wrap items-center gap-3 text-xs text-slate-500">' +
@@ -13644,6 +13647,53 @@ if (typeof window !== 'undefined') {
    * ระบบห้องสอบ & สัญลักษณ์ Flag ⚠️
    * ---------------------------------------------------------- */
   function startExam(batchId, isRetake = false) {
+    // รองรับการเปิดทำต่อสำหรับชุดจัดฝึกทำแบบสุ่ม (Virtual Draft เก็บใน localStorage)
+    const localDraftCheck = !isRetake ? getProfileDraft(batchId) : null;
+    if (localDraftCheck && (localDraftCheck.isVirtual || String(batchId).startsWith('VIRTUAL-')) && Array.isArray(localDraftCheck.questions) && localDraftCheck.questions.length > 0) {
+      currentExamBatch = {
+        batchId: batchId,
+        batchName: localDraftCheck.batchName || 'ชุดฝึกทำแบบกำหนดเอง',
+        batchCategory: localDraftCheck.batchCategory || 'รวมทุกวิชา',
+        sourceSummary: localDraftCheck.sourceSummary || '',
+        totalQuestions: localDraftCheck.questions.length,
+        isVirtual: true,
+        savedState: ''
+      };
+      originalExamQuestions = cloneExamQuestionsList(localDraftCheck.questions);
+      isShuffleQuestions = false;
+      isShuffleChoices = false;
+      examShufflePlan = null;
+      currentQuestions = cloneExamQuestionsList(originalExamQuestions);
+      userAnswers = localDraftCheck.answers || {};
+      revealedQuestions = localDraftCheck.revealed || {};
+      examSecondsElapsed = Number(localDraftCheck.seconds) || 0;
+      currentQuestionIndex = Math.min(Math.max(0, Number(localDraftCheck.currentIndex) || 0), currentQuestions.length - 1);
+      markedQuestions = new Set();
+      isExamSubmitted = false;
+      isReviewMode = false;
+
+      document.getElementById('exam-batch-title').textContent = currentExamBatch.batchName;
+      document.getElementById('exam-sub-info').textContent = `${currentExamBatch.batchCategory} • ${currentQuestions.length} ข้อ (ชุดสุ่มฝึกซ้อม)`;
+      document.getElementById('exam-score-banner').classList.add('hidden');
+      document.getElementById('btn-submit-exam').classList.remove('hidden');
+      const pauseBtn = document.getElementById('btn-pause-exam');
+      if (pauseBtn) pauseBtn.classList.remove('hidden');
+      const pauseBtnMobile = document.getElementById('btn-pause-exam-mobile');
+      if (pauseBtnMobile) pauseBtnMobile.classList.remove('hidden');
+
+      const m = String(Math.floor(examSecondsElapsed / 60)).padStart(2, '0');
+      const s = String(examSecondsElapsed % 60).padStart(2, '0');
+      const timerEl = document.getElementById('exam-timer-display');
+      if (timerEl) timerEl.textContent = `${m}:${s}`;
+
+      startExamTimer();
+      updateExamSidebar();
+      renderCurrentQuestion();
+      switchPage('exam');
+      showToast('info', `โหลดชุดฝึกทำที่ค้างไว้แล้ว (${Object.keys(userAnswers).length}/${currentQuestions.length} ข้อ)`);
+      return;
+    }
+
     const batch = allBatches.find(b => b.batchId === batchId);
     if (batch && (batch.autoHidden || Number(batch.flagCount) > 10)) {
       Swal.fire({
@@ -13781,20 +13831,23 @@ if (typeof window !== 'undefined') {
       return;
     }
     if (currentExamBatch && currentExamBatch.isVirtual) {
-      Swal.fire({
-        title: 'ออกจากชุดฝึกทำนี้?',
-        text: 'ชุดฝึกทำแบบกำหนดเองจะไม่บันทึกสถานะพักไว้ หากออกตอนนี้สามารถจัดชุดใหม่ได้ตลอดเวลา',
-        icon: 'question',
-        showCancelButton: true,
-        confirmButtonText: 'ออกจากห้องสอบ',
-        cancelButtonText: 'ทำข้อสอบต่อ',
-        confirmButtonColor: '#ef4444'
-      }).then(res => {
-        if (res.isConfirmed) {
-          stopExamTimer();
-          switchPage('library');
-        }
-      });
+      saveProfileDraft(currentExamBatch.batchId, {
+        isVirtual: true,
+        batchName: currentExamBatch.batchName || 'ชุดฝึกทำแบบกำหนดเอง',
+        batchCategory: currentExamBatch.batchCategory || 'รวมทุกวิชา',
+        sourceSummary: currentExamBatch.sourceSummary || '',
+        totalQuestions: currentQuestions.length,
+        questions: currentQuestions,
+        answers: userAnswers,
+        seconds: examSecondsElapsed,
+        currentIndex: currentQuestionIndex,
+        revealed: revealedQuestions,
+        shufflePlan: examShufflePlan
+      }, false);
+      stopExamTimer();
+      showToast('info', '⏸️ พักชุดฝึกทำไว้ในเครื่องนี้แล้ว ทำต่อได้จากหน้าแดชบอร์ดครับ');
+      switchPage('dashboard');
+      if (typeof renderInProgressExams === 'function') renderInProgressExams();
       return;
     }
     if (currentExamBatch && !currentExamBatch.isVirtual) {
@@ -13831,7 +13884,7 @@ if (typeof window !== 'undefined') {
     }).then(res => {
       if (res.isConfirmed) {
         stopExamTimer();
-        if (currentExamBatch && currentExamBatch.batchId && !currentExamBatch.isVirtual) {
+        if (currentExamBatch && currentExamBatch.batchId) {
           clearProfileDraft(currentExamBatch.batchId);
         }
         userAnswers = {};
@@ -14902,7 +14955,16 @@ if (typeof window !== 'undefined') {
       if (btnReviewExit) btnReviewExit.classList.add('hidden');
       if (guestConvBox) guestConvBox.classList.remove('hidden');
     } else {
-      if (btnReviewExit) btnReviewExit.classList.remove('hidden');
+      if (btnReviewExit) {
+        btnReviewExit.classList.remove('hidden');
+        if (currentExamBatch && currentExamBatch.isVirtual) {
+          btnReviewExit.className = 'w-full mt-2 py-2.5 px-3 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 shadow-sm cursor-pointer';
+          btnReviewExit.innerHTML = '<i data-lucide="log-out" class="w-4 h-4"></i><span>ออกจากห้องสอบ</span>';
+        } else {
+          btnReviewExit.className = 'w-full mt-2 py-2.5 px-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 shadow-sm shadow-amber-500/20 cursor-pointer';
+          btnReviewExit.innerHTML = '<i data-lucide="star" class="w-4 h-4 fill-white"></i><span>⭐ รีวิวและออก</span>';
+        }
+      }
       if (guestConvBox) guestConvBox.classList.add('hidden');
     }
 
@@ -14948,10 +15010,8 @@ if (typeof window !== 'undefined') {
           currentUserProfile,
           currentExamBatch.batchName
         );
-      if (!currentExamBatch.isVirtual) {
-        clearProfileDraft(currentExamBatch.batchId);
-        currentExamBatch.savedState = '';
-      }
+      clearProfileDraft(currentExamBatch.batchId);
+      currentExamBatch.savedState = '';
     }
   }
 
@@ -15020,7 +15080,25 @@ if (typeof window !== 'undefined') {
     const q = currentQuestions[qIndex];
     if (!q) return;
 
-    const qSnippet = (q.question || '').replace(/\s+/g, ' ').slice(0, 150) + ((q.question || '').length > 150 ? '...' : '');
+    const isVirtual = Boolean(currentExamBatch.isVirtual);
+    const targetBatchId = (isVirtual && (q.originBatchId || q.batchId))
+      ? (q.originBatchId || q.batchId)
+      : currentExamBatch.batchId;
+    const targetBatchName = (isVirtual && q.originBatchName)
+      ? q.originBatchName
+      : (currentExamBatch.batchName || '');
+    const targetQText = q.text || q.question || '';
+    const targetQId = q.id || (isVirtual ? (q.origQNo || null) : (q.row || null));
+    const targetQIdx = (isVirtual && q.origQNo)
+      ? Math.max(0, parseInt(q.origQNo, 10) - 1)
+      : qIndex;
+
+    if (!targetBatchId || String(targetBatchId).startsWith('VIRTUAL-')) {
+      Swal.fire('ไม่สามารถรายงานข้อนี้ได้', 'ไม่พบรหัสชุดข้อสอบต้นฉบับของข้อนี้', 'warning');
+      return;
+    }
+
+    const qSnippet = targetQText.replace(/\[IMG:[^\]]+\]/g, '[รูปภาพ]').replace(/\s+/g, ' ').slice(0, 150) + (targetQText.length > 150 ? '...' : '');
 
     Swal.fire({
       title: `<div class="flex items-center gap-2 text-rose-600 font-extrabold text-base text-left">
@@ -15030,9 +15108,9 @@ if (typeof window !== 'undefined') {
       html: `
         <div class="text-left text-xs space-y-3 pt-2">
           <div class="p-3 bg-slate-50 rounded-xl border border-slate-200/80">
-            <div class="font-bold text-slate-700 mb-1 flex items-center justify-between">
-              <span>ข้อที่ ${qIndex + 1} จาก ${currentQuestions.length}</span>
-              <span class="text-[10px] text-slate-400 font-mono">${escapeHtml(currentExamBatch.batchName || '')}</span>
+            <div class="font-bold text-slate-700 mb-1 flex items-center justify-between gap-2">
+              <span>ข้อที่ ${qIndex + 1} จาก ${currentQuestions.length}${isVirtual && q.origQNo ? ` (ต้นฉบับ #${escapeHtml(q.origQNo)})` : ''}</span>
+              <span class="text-[10px] text-slate-400 font-mono truncate max-w-[160px]" title="${escapeHtml(targetBatchName)}">${escapeHtml(targetBatchName)}</span>
             </div>
             <div class="text-slate-600 line-clamp-3 leading-relaxed">${escapeHtml(qSnippet)}</div>
           </div>
@@ -15105,10 +15183,10 @@ if (typeof window !== 'undefined') {
             Swal.fire('เกิดข้อผิดพลาด', err.message || err, 'error');
           })
           .reportQuestionIssue(
-            currentExamBatch.batchId,
-            qIndex,
-            q.row || q.id || null,
-            q.question || '',
+            targetBatchId,
+            targetQIdx,
+            targetQId,
+            targetQText,
             res.value.issueType,
             res.value.userNote,
             currentUserProfile
