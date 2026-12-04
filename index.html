@@ -127,7 +127,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 04.12.11.23</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 04.12.18.07</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 dark:text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -3271,14 +3271,21 @@
         <!-- Left: 6-Axis Radar Chart (Pure Inline SVG) -->
         <div class="lg:col-span-5 flex flex-col items-center justify-center bg-slate-50/70 rounded-2xl border border-slate-200/70 p-3 sm:p-4">
           <div class="w-full flex items-center justify-between gap-2 mb-1.5 px-1 flex-wrap">
-            <span class="text-xs font-extrabold text-slate-700 flex items-center gap-1.5">
-              <i data-lucide="radar" class="w-4 h-4 text-brand-600"></i>
-              <span id="mastery-radar-title">สมดุล 6 ด้าน</span>
-            </span>
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs font-extrabold text-slate-700 flex items-center gap-1.5">
+                <i data-lucide="radar" class="w-4 h-4 text-brand-600"></i>
+                <span id="mastery-radar-title">สมดุล 6 ด้าน</span>
+              </span>
+              <button type="button" onclick="openMasteryRadarFullscreen()" title="ขยายกราฟเต็มจอพร้อมตารางสรุป 6 หมวด"
+                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-white hover:bg-brand-50 text-slate-600 hover:text-brand-700 border border-slate-200 transition-colors cursor-pointer">
+                <i data-lucide="maximize-2" class="w-3 h-3"></i>
+                <span>ขยาย</span>
+              </button>
+            </div>
             <div class="inline-flex items-center p-0.5 rounded-full bg-slate-200/80 border border-slate-200/90 text-[10.5px] sm:text-[11px] font-bold" role="tablist" aria-label="เลือกโหมดกราฟเรดาร์">
-              <button id="btn-radar-mode-dual" type="button" onclick="setMasteryRadarMode('dual')"
+              <button id="btn-radar-mode-layers3" type="button" onclick="setMasteryRadarMode('layers3')"
                 class="px-2.5 py-0.5 rounded-full bg-white text-brand-700 shadow-2xs transition-all cursor-pointer">
-                เทียบคู่
+                ภาพรวม 3 ชั้น
               </button>
               <button id="btn-radar-mode-accuracy" type="button" onclick="setMasteryRadarMode('accuracy')"
                 class="px-2.5 py-0.5 rounded-full text-slate-500 hover:text-slate-700 transition-all cursor-pointer">
@@ -3290,10 +3297,10 @@
               </button>
             </div>
           </div>
-          <div id="mastery-radar-container" class="w-full max-w-[365px] flex items-center justify-center min-h-[235px]">
+          <div id="mastery-radar-container" class="w-full max-w-[375px] flex items-center justify-center min-h-[240px]">
             <span class="text-xs text-slate-400">กำลังสร้างกราฟ...</span>
           </div>
-          <p id="mastery-radar-caption" class="text-[10px] text-slate-500 text-center mt-1">เส้นม่วงทึบ = แม่นยำ • พื้นฟ้าประ = ครอบคลุม • เส้นเขียวประ = เกณฑ์ 70%</p>
+          <div id="mastery-radar-caption" class="w-full mt-1.5 text-[10px] text-slate-500"></div>
         </div>
 
         <!-- Right: Summary Metrics + Actions -->
@@ -10300,25 +10307,110 @@ if (typeof window !== 'undefined') {
     return s.length > 14 ? s.slice(0, 13) + '…' : s;
   }
 
-  let _masteryRadarMode = 'dual';
+  let _masteryRadarMode = 'layers3';
   let _lastMasteryRadarCats = [];
 
-  function buildGenericRadarSvg(axesList, { mode = 'accuracy', minSample = 10, maxR = 88, cx = 180, cy = 136, viewW = 360, viewH = 272, ariaLabel = 'Radar Chart' } = {}) {
+  function buildGenericRadarSvg(axesList, { mode = 'accuracy', minSample = 10, maxR = 88, cx = 180, cy = 136, viewW = 360, viewH = 272, expanded = false, ariaLabel = 'Radar Chart' } = {}) {
     const n = axesList.length;
     if (n < 3) return '';
     const isCov = mode === 'coverage';
-    const isDual = mode === 'dual';
-    const effViewW = isDual ? 390 : viewW;
-    const effViewH = isDual ? 284 : viewH;
-    const effCx = isDual ? 195 : cx;
-    const effCy = isDual ? 142 : cy;
-    const effMaxR = isDual ? 86 : maxR;
+    const isLayers3 = mode === 'layers3';
+
+    const effViewW = expanded ? 540 : (isLayers3 ? 395 : viewW);
+    const effViewH = expanded ? 390 : (isLayers3 ? 286 : viewH);
+    const effCx = expanded ? 270 : (isLayers3 ? 197 : cx);
+    const effCy = expanded ? 195 : (isLayers3 ? 143 : cy);
+    const effMaxR = expanded ? 132 : (isLayers3 ? 88 : maxR);
 
     const getPoint = (idx, ratio) => {
       const angle = (-Math.PI / 2) + (idx * 2 * Math.PI / n);
       return [effCx + Math.cos(angle) * effMaxR * ratio, effCy + Math.sin(angle) * effMaxR * ratio];
     };
     const polyPoints = (ratios) => ratios.map((r, i) => getPoint(i, r).map(v => v.toFixed(1)).join(',')).join(' ');
+
+    if (isLayers3) {
+      const ringStep = 500;
+      const maxTotalInData = Math.max(...axesList.map(a => Number(a.total) || 0), ringStep);
+      const maxRing = Math.ceil(maxTotalInData / ringStep) * ringStep;
+      const ringCount = Math.max(1, Math.round(maxRing / ringStep));
+
+      const ringsHtml = Array.from({ length: ringCount }, (_, idx) => {
+        const ringVal = (idx + 1) * ringStep;
+        const r = ringVal / maxRing;
+        const [tx, ty] = getPoint(0, r);
+        return `
+          <polygon points="${polyPoints(Array(n).fill(r))}" fill="none" stroke="${idx === ringCount - 1 ? '#cbd5e1' : '#e2e8f0'}" stroke-width="1" />
+          <text x="${(tx + 4).toFixed(1)}" y="${(ty + 9).toFixed(1)}" font-size="${expanded ? '10' : '8.5'}" font-weight="700" fill="#94a3b8">${ringVal.toLocaleString()}</text>
+        `;
+      }).join('');
+
+      const spokes = axesList.map((_, i) => {
+        const [x, y] = getPoint(i, 1);
+        return `<line x1="${effCx}" y1="${effCy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#e2e8f0" stroke-width="1" />`;
+      }).join('');
+
+      const values = axesList.map(ax => {
+        const total = Math.max(0, Number(ax.total) || 0);
+        const seen = Math.min(total, Math.max(0, Number(ax.seen) || 0));
+        const correct = Math.min(seen, Math.max(0, Number(ax.correct) || 0));
+        return {
+          label: ax.label,
+          total,
+          seen,
+          correct,
+          rTotal: total > 0 ? Math.max(0.03, total / maxRing) : 0.02,
+          rSeen: seen > 0 ? Math.max(0.025, seen / maxRing) : 0.015,
+          rCorrect: correct > 0 ? Math.max(0.02, correct / maxRing) : 0.01
+        };
+      });
+
+      const polyTotal = `<polygon points="${polyPoints(values.map(v => v.rTotal))}" fill="rgba(148,163,184,0.16)" stroke="#64748b" stroke-width="${expanded ? 2 : 1.6}" stroke-dasharray="4,2" stroke-linejoin="round" />`;
+      const polySeen = values.some(v => v.seen > 0)
+        ? `<polygon points="${polyPoints(values.map(v => v.rSeen))}" fill="rgba(14,165,233,0.22)" stroke="#0284c7" stroke-width="${expanded ? 2.4 : 2}" stroke-linejoin="round" />`
+        : '';
+      const polyCorrect = values.some(v => v.correct > 0)
+        ? `<polygon points="${polyPoints(values.map(v => v.rCorrect))}" fill="rgba(16,185,129,0.30)" stroke="#059669" stroke-width="${expanded ? 2.6 : 2.2}" stroke-linejoin="round" />`
+        : '';
+
+      const dots = values.map((v, i) => {
+        const [xt, yt] = getPoint(i, v.rTotal);
+        const [xs, ys] = getPoint(i, v.rSeen);
+        const [xc, yc] = getPoint(i, v.rCorrect);
+        const rT = expanded ? 3.5 : 2.6;
+        const rS = expanded ? 4 : 3;
+        const rC = expanded ? 4.4 : 3.3;
+        return `
+          <circle cx="${xt.toFixed(1)}" cy="${yt.toFixed(1)}" r="${rT}" fill="#64748b" stroke="#ffffff" stroke-width="1.2" />
+          ${v.seen > 0 ? `<circle cx="${xs.toFixed(1)}" cy="${ys.toFixed(1)}" r="${rS}" fill="#0284c7" stroke="#ffffff" stroke-width="1.3" />` : ''}
+          ${v.correct > 0 ? `<circle cx="${xc.toFixed(1)}" cy="${yc.toFixed(1)}" r="${rC}" fill="#059669" stroke="#ffffff" stroke-width="1.4" />` : ''}
+        `;
+      }).join('');
+
+      const labels = values.map((v, i) => {
+        const [lx, ly] = getPoint(i, expanded ? 1.24 : 1.27);
+        const anchor = Math.abs(lx - effCx) < 14 ? 'middle' : (lx > effCx ? 'start' : 'end');
+        const dy = ly < effCy - (effMaxR * 0.55) ? (expanded ? -6 : -3) : (ly > effCy + (effMaxR * 0.55) ? (expanded ? 10 : 7) : 2);
+        const titleFs = expanded ? '13' : '11';
+        const subFs = expanded ? '11' : '9.2';
+        const subLine = expanded
+          ? `<tspan fill="#059669">ถูก ${v.correct}</tspan><tspan fill="#94a3b8"> / </tspan><tspan fill="#0284c7">ทำ ${v.seen}</tspan><tspan fill="#94a3b8"> / </tspan><tspan fill="#64748b">คลัง ${v.total}</tspan>`
+          : `<tspan fill="#059669">${v.correct}</tspan><tspan fill="#94a3b8">/</tspan><tspan fill="#0284c7">${v.seen}</tspan><tspan fill="#94a3b8">/</tspan><tspan fill="#64748b">${v.total}</tspan>`;
+        return `
+          <text x="${lx.toFixed(1)}" y="${(ly + dy).toFixed(1)}" text-anchor="${anchor}" font-size="${titleFs}" font-weight="800" fill="#1e293b">${escapeHtml(v.label)}</text>
+          <text x="${lx.toFixed(1)}" y="${(ly + dy + (expanded ? 16 : 13)).toFixed(1)}" text-anchor="${anchor}" font-size="${subFs}" font-weight="700">${subLine}</text>`;
+      }).join('');
+
+      return `
+        <svg viewBox="0 0 ${effViewW} ${effViewH}" class="w-full h-auto overflow-visible" role="img" aria-label="${escapeHtml(ariaLabel)}">
+          ${ringsHtml}
+          ${spokes}
+          ${polyTotal}
+          ${polySeen}
+          ${polyCorrect}
+          ${dots}
+          ${labels}
+        </svg>`;
+    }
 
     const rings = [0.25, 0.5, 0.75, 1.0].map(r =>
       `<polygon points="${polyPoints(Array(n).fill(r))}" fill="none" stroke="#e2e8f0" stroke-width="1" />`
@@ -10346,60 +10438,30 @@ if (typeof window !== 'undefined') {
         label: ax.label,
         seen,
         total,
-        covPct,
-        hasCov,
-        covRatio,
-        accPct,
-        hasAcc,
-        accRatio,
         hasEnough: isCov ? hasCov : hasAcc,
         pct: isCov ? covPct : accPct,
         ratio: isCov ? covRatio : accRatio
       };
     });
 
-    let dataPolys = '';
-    if (isDual) {
-      if (values.some(v => v.hasCov)) {
-        dataPolys += `<polygon points="${polyPoints(values.map(v => v.covRatio))}" fill="rgba(14,165,233,0.20)" stroke="#0284c7" stroke-width="1.8" stroke-dasharray="4,2" stroke-linejoin="round" />`;
-      }
-      if (values.some(v => v.hasAcc)) {
-        dataPolys += `<polygon points="${polyPoints(values.map(v => v.accRatio))}" fill="rgba(79,70,229,0.18)" stroke="#4f46e5" stroke-width="2.3" stroke-linejoin="round" />`;
-      }
-    } else if (values.some(v => v.hasEnough)) {
-      const polyFill = isCov ? 'rgba(14,165,233,0.20)' : 'rgba(79,70,229,0.20)';
-      const polyStroke = isCov ? '#0284c7' : '#4f46e5';
-      dataPolys = `<polygon points="${polyPoints(values.map(v => v.ratio))}" fill="${polyFill}" stroke="${polyStroke}" stroke-width="2.2" stroke-linejoin="round" />`;
-    }
+    const polyFill = isCov ? 'rgba(14,165,233,0.20)' : 'rgba(79,70,229,0.20)';
+    const polyStroke = isCov ? '#0284c7' : '#4f46e5';
+    const dataPolys = values.some(v => v.hasEnough)
+      ? `<polygon points="${polyPoints(values.map(v => v.ratio))}" fill="${polyFill}" stroke="${polyStroke}" stroke-width="${expanded ? 2.6 : 2.2}" stroke-linejoin="round" />`
+      : '';
 
     const dots = values.map((v, i) => {
-      if (isDual) {
-        const [cx1, cy1] = getPoint(i, v.covRatio);
-        const [ax1, ay1] = getPoint(i, v.accRatio);
-        const accFill = !v.hasAcc ? '#cbd5e1' : (v.accPct < 70 ? '#e11d48' : (v.accPct >= 80 ? '#10b981' : '#4f46e5'));
-        return `
-          <circle cx="${cx1.toFixed(1)}" cy="${cy1.toFixed(1)}" r="${v.hasCov ? 3 : 2.3}" fill="${v.hasCov ? '#0284c7' : '#cbd5e1'}" stroke="#ffffff" stroke-width="1.2" />
-          <circle cx="${ax1.toFixed(1)}" cy="${ay1.toFixed(1)}" r="${v.hasAcc ? 4 : 2.8}" fill="${accFill}" stroke="#ffffff" stroke-width="1.4" />`;
-      }
       const [x, y] = getPoint(i, v.ratio);
       const fill = isCov
         ? (!v.hasEnough ? '#cbd5e1' : (v.pct >= 80 ? '#10b981' : (v.pct < 25 ? '#f59e0b' : '#0284c7')))
         : (!v.hasEnough ? '#cbd5e1' : (v.pct < 70 ? '#e11d48' : (v.pct >= 80 ? '#10b981' : '#4f46e5')));
-      return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${v.hasEnough ? 4 : 3}" fill="${fill}" stroke="#ffffff" stroke-width="1.5" />`;
+      return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${v.hasEnough ? (expanded ? 5 : 4) : 3}" fill="${fill}" stroke="#ffffff" stroke-width="1.5" />`;
     }).join('');
 
     const labels = values.map((v, i) => {
-      const [lx, ly] = getPoint(i, isDual ? 1.27 : 1.24);
+      const [lx, ly] = getPoint(i, 1.24);
       const anchor = Math.abs(lx - effCx) < 12 ? 'middle' : (lx > effCx ? 'start' : 'end');
-      const dy = ly < effCy - (effMaxR * 0.55) ? -3 : (ly > effCy + (effMaxR * 0.55) ? 7 : 2);
-      if (isDual) {
-        const accColor = !v.hasAcc ? '#94a3b8' : (v.accPct < 70 ? '#e11d48' : (v.accPct >= 80 ? '#059669' : '#4f46e5'));
-        const accTxt = v.hasAcc ? `แม่น ${Math.round(v.accPct)}%` : (v.seen > 0 ? `รอ(${v.seen}/${minSample})` : 'ยังไม่เริ่ม');
-        const covTxt = v.total > 0 ? `เก็บ ${Math.round(v.covPct)}%` : '-';
-        return `
-          <text x="${lx.toFixed(1)}" y="${(ly + dy).toFixed(1)}" text-anchor="${anchor}" font-size="11" font-weight="800" fill="#334155">${escapeHtml(v.label)}</text>
-          <text x="${lx.toFixed(1)}" y="${(ly + dy + 13).toFixed(1)}" text-anchor="${anchor}" font-size="9.5" font-weight="700" fill="${accColor}">${accTxt} <tspan fill="#0284c7">• ${covTxt}</tspan></text>`;
-      }
+      const dy = ly < effCy - (effMaxR * 0.55) ? (expanded ? -5 : -2) : (ly > effCy + (effMaxR * 0.55) ? (expanded ? 9 : 6) : 2);
       const subTxt = isCov
         ? (v.total > 0 ? `${Math.round(v.pct)}% (${v.seen}/${v.total})` : 'ไม่มีข้อสอบ')
         : (v.hasEnough ? `${Math.round(v.pct)}%` : (v.seen > 0 ? `รอ (${v.seen}/${minSample})` : 'ยังไม่เริ่ม'));
@@ -10407,8 +10469,8 @@ if (typeof window !== 'undefined') {
         ? (!v.hasEnough ? '#94a3b8' : (v.pct >= 80 ? '#059669' : (v.pct < 25 ? '#d97706' : '#0284c7')))
         : (!v.hasEnough ? '#94a3b8' : (v.pct < 70 ? '#e11d48' : (v.pct >= 80 ? '#059669' : '#4f46e5')));
       return `
-        <text x="${lx.toFixed(1)}" y="${(ly + dy).toFixed(1)}" text-anchor="${anchor}" font-size="11" font-weight="700" fill="#334155">${escapeHtml(v.label)}</text>
-        <text x="${lx.toFixed(1)}" y="${(ly + dy + 13).toFixed(1)}" text-anchor="${anchor}" font-size="${isCov ? '9.5' : '10'}" font-weight="700" fill="${subColor}">${subTxt}</text>`;
+        <text x="${lx.toFixed(1)}" y="${(ly + dy).toFixed(1)}" text-anchor="${anchor}" font-size="${expanded ? '13' : '11'}" font-weight="700" fill="#334155">${escapeHtml(v.label)}</text>
+        <text x="${lx.toFixed(1)}" y="${(ly + dy + (expanded ? 16 : 13)).toFixed(1)}" text-anchor="${anchor}" font-size="${expanded ? '11.5' : (isCov ? '9.5' : '10')}" font-weight="700" fill="${subColor}">${subTxt}</text>`;
     }).join('');
 
     return `
@@ -10422,38 +10484,7 @@ if (typeof window !== 'undefined') {
       </svg>`;
   }
 
-  function setMasteryRadarMode(mode) {
-    _masteryRadarMode = (mode === 'accuracy' || mode === 'coverage' || mode === 'dual') ? mode : 'dual';
-    const btnDual = document.getElementById('btn-radar-mode-dual');
-    const btnAcc = document.getElementById('btn-radar-mode-accuracy');
-    const btnCov = document.getElementById('btn-radar-mode-coverage');
-    const captionEl = document.getElementById('mastery-radar-caption');
-
-    const idleCls = 'px-2.5 py-0.5 rounded-full text-slate-500 hover:text-slate-700 transition-all cursor-pointer';
-    const actIndigo = 'px-2.5 py-0.5 rounded-full bg-white text-brand-700 shadow-2xs transition-all cursor-pointer';
-    const actSky = 'px-2.5 py-0.5 rounded-full bg-white text-sky-700 shadow-2xs transition-all cursor-pointer';
-
-    if (btnDual) btnDual.className = _masteryRadarMode === 'dual' ? actIndigo : idleCls;
-    if (btnAcc) btnAcc.className = _masteryRadarMode === 'accuracy' ? actIndigo : idleCls;
-    if (btnCov) btnCov.className = _masteryRadarMode === 'coverage' ? actSky : idleCls;
-
-    if (captionEl) {
-      if (_masteryRadarMode === 'dual') {
-        captionEl.textContent = 'เส้นม่วงทึบ = แม่นยำ • พื้นฟ้าประ = ครอบคลุม • เส้นเขียวประ = เกณฑ์ 70%';
-      } else if (_masteryRadarMode === 'coverage') {
-        captionEl.textContent = 'สัดส่วนข้อสอบที่ทำไปแล้วเทียบกับข้อสอบทั้งหมดในแต่ละหมวด (Unique)';
-      } else {
-        captionEl.textContent = 'เส้นประสีเขียว = เกณฑ์ 70% • หมวดที่ทำ < 10 ข้อแสดง "รอข้อมูล"';
-      }
-    }
-    renderMasteryRadarChart(_lastMasteryRadarCats);
-  }
-
-  function renderMasteryRadarChart(cats) {
-    _lastMasteryRadarCats = cats || [];
-    const container = document.getElementById('mastery-radar-container');
-    if (!container) return;
-
+  function buildMasteryRadarAxes(cats) {
     const AXES = [
       { key: 'ความสามารถในการคิดวิเคราะห์', label: 'คิดวิเคราะห์' },
       { key: 'ทักษะภาษาอังกฤษ', label: 'ภาษาอังกฤษ' },
@@ -10462,29 +10493,149 @@ if (typeof window !== 'undefined') {
       { key: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', label: 'วิชาเอก' },
       { key: 'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา', label: 'กฎหมายฯ' }
     ];
-
     const catByName = Object.create(null);
     (cats || []).forEach(c => { catByName[c.name] = c; });
 
-    const axesData = AXES.map(ax => {
+    return AXES.map(ax => {
       const c = catByName[ax.key];
       const seen = c ? (c.seen || 0) : 0;
       const total = c ? (c.total || 0) : 0;
+      const wrong = c ? (c.wrong || 0) : 0;
+      const correct = c && typeof c.correct === 'number' ? c.correct : Math.max(0, seen - wrong);
       return {
+        fullName: ax.key,
         label: ax.label,
         seen,
         total,
+        correct,
+        wrong,
         accuracyPct: c ? c.accuracyPct : null,
         coveragePct: total > 0 ? Math.round((seen / total) * 1000) / 10 : 0
       };
     });
+  }
 
+  function getMasteryRadarLegendHtml(mode) {
+    if (mode === 'layers3') {
+      return `
+        <div class="bg-white/90 rounded-xl border border-slate-200/80 px-2.5 py-2 space-y-1">
+          <div class="flex items-center justify-center gap-x-3 gap-y-1 flex-wrap text-[10px] font-bold text-slate-600">
+            <span class="inline-flex items-center gap-1"><span class="w-3 h-0.5 border-t-2 border-dashed border-slate-500 inline-block"></span>คลังทั้งหมด (วงละ 500 ข้อ)</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-500 inline-block"></span>ทำไปแล้ว</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-600 inline-block"></span>ตอบถูก</span>
+          </div>
+          <div class="text-[9.5px] text-slate-400 text-center">ตัวเลขปลายแกน = <span class="text-emerald-600 font-bold">ถูก</span> / <span class="text-sky-600 font-bold">ทำแล้ว</span> / <span class="text-slate-500 font-bold">ทั้งหมด</span> • ช่องว่างฟ้า→เขียวคือข้อที่ยังผิด</div>
+        </div>
+      `;
+    }
+    if (mode === 'coverage') {
+      return `<p class="text-center text-[10px] text-slate-500">สัดส่วนข้อสอบที่ทำไปแล้วเทียบกับข้อสอบทั้งหมดในแต่ละหมวด (Unique)</p>`;
+    }
+    return `<p class="text-center text-[10px] text-slate-500">เส้นประสีเขียว = เกณฑ์ 70% • หมวดที่ทำ &lt; 10 ข้อแสดง "รอข้อมูล"</p>`;
+  }
+
+  function setMasteryRadarMode(mode) {
+    _masteryRadarMode = (mode === 'accuracy' || mode === 'coverage' || mode === 'layers3') ? mode : 'layers3';
+    const btnL3 = document.getElementById('btn-radar-mode-layers3');
+    const btnAcc = document.getElementById('btn-radar-mode-accuracy');
+    const btnCov = document.getElementById('btn-radar-mode-coverage');
+    const captionEl = document.getElementById('mastery-radar-caption');
+
+    const idleCls = 'px-2.5 py-0.5 rounded-full text-slate-500 hover:text-slate-700 transition-all cursor-pointer';
+    const actIndigo = 'px-2.5 py-0.5 rounded-full bg-white text-brand-700 shadow-2xs transition-all cursor-pointer';
+    const actSky = 'px-2.5 py-0.5 rounded-full bg-white text-sky-700 shadow-2xs transition-all cursor-pointer';
+
+    if (btnL3) btnL3.className = _masteryRadarMode === 'layers3' ? actIndigo : idleCls;
+    if (btnAcc) btnAcc.className = _masteryRadarMode === 'accuracy' ? actIndigo : idleCls;
+    if (btnCov) btnCov.className = _masteryRadarMode === 'coverage' ? actSky : idleCls;
+    if (captionEl) captionEl.innerHTML = getMasteryRadarLegendHtml(_masteryRadarMode);
+
+    renderMasteryRadarChart(_lastMasteryRadarCats);
+  }
+
+  function renderMasteryRadarChart(cats) {
+    _lastMasteryRadarCats = cats || [];
+    const container = document.getElementById('mastery-radar-container');
+    const captionEl = document.getElementById('mastery-radar-caption');
+    if (!container) return;
+
+    const axesData = buildMasteryRadarAxes(cats);
     container.innerHTML = buildGenericRadarSvg(axesData, {
       mode: _masteryRadarMode,
       minSample: 10,
-      ariaLabel: _masteryRadarMode === 'coverage'
-        ? 'กราฟใยแมงมุมความครอบคลุมคลังข้อสอบ 6 ด้าน'
-        : 'กราฟใยแมงมุมความแม่นยำ 6 ด้าน'
+      ariaLabel: _masteryRadarMode === 'layers3'
+        ? 'กราฟใยแมงมุม 3 ชั้น ภาพรวมคลัง ทำแล้ว และตอบถูก'
+        : (_masteryRadarMode === 'coverage'
+            ? 'กราฟใยแมงมุมความครอบคลุมคลังข้อสอบ 6 ด้าน'
+            : 'กราฟใยแมงมุมความแม่นยำ 6 ด้าน')
+    });
+    if (captionEl) captionEl.innerHTML = getMasteryRadarLegendHtml(_masteryRadarMode);
+  }
+
+  function openMasteryRadarFullscreen() {
+    const axesData = buildMasteryRadarAxes(_lastMasteryRadarCats);
+    const svgHtml = buildGenericRadarSvg(axesData, {
+      mode: _masteryRadarMode,
+      minSample: 10,
+      expanded: true,
+      ariaLabel: 'กราฟใยแมงมุมแบบขยายเต็มจอ'
+    });
+
+    const modeLabel = _masteryRadarMode === 'layers3'
+      ? 'ภาพรวม 3 ชั้น (สเกลวงละ 500 ข้อ)'
+      : (_masteryRadarMode === 'coverage' ? 'ความครอบคลุมคลัง (%)' : 'ความแม่นยำรายหมวด (%)');
+
+    const tableRows = axesData.map(a => {
+      const accTxt = a.seen >= 10 && a.accuracyPct !== null
+        ? `<span class="font-extrabold ${a.accuracyPct < 70 ? 'text-rose-600' : (a.accuracyPct >= 80 ? 'text-emerald-600' : 'text-indigo-600')}">${a.accuracyPct}%</span>`
+        : `<span class="text-slate-400">รอ (${a.seen}/10)</span>`;
+      return `
+        <tr class="border-t border-slate-100 text-xs">
+          <td class="py-2 px-2.5 font-bold text-slate-800 text-left">${escapeHtml(a.label)}</td>
+          <td class="py-2 px-2 text-center font-semibold text-slate-500">${a.total.toLocaleString()}</td>
+          <td class="py-2 px-2 text-center font-bold text-sky-600">${a.seen.toLocaleString()}</td>
+          <td class="py-2 px-2 text-center font-bold text-emerald-600">${a.correct.toLocaleString()}</td>
+          <td class="py-2 px-2 text-center font-bold ${a.wrong > 0 ? 'text-rose-600' : 'text-slate-300'}">${a.wrong.toLocaleString()}</td>
+          <td class="py-2 px-2 text-center">${accTxt}</td>
+        </tr>`;
+    }).join('');
+
+    Swal.fire({
+      width: '780px',
+      showCloseButton: true,
+      showConfirmButton: false,
+      customClass: { popup: 'rounded-3xl p-4 sm:p-6' },
+      html: `
+        <div class="text-left space-y-4">
+          <div class="flex items-center justify-between gap-2 pr-6">
+            <div>
+              <h3 class="text-base sm:text-lg font-extrabold text-slate-900">📊 สมดุล 6 ด้าน — ${modeLabel}</h3>
+              <p class="text-xs text-slate-500">มุมมองขยายเต็มจอพร้อมตารางสรุปตัวเลขรายหมวด</p>
+            </div>
+          </div>
+
+          <div class="bg-slate-50/80 rounded-2xl border border-slate-200/80 p-3 sm:p-5 flex flex-col items-center">
+            <div class="w-full max-w-[540px]">${svgHtml}</div>
+            <div class="w-full max-w-[520px] mt-2">${getMasteryRadarLegendHtml(_masteryRadarMode)}</div>
+          </div>
+
+          <div class="overflow-x-auto rounded-2xl border border-slate-200/80">
+            <table class="w-full border-collapse bg-white">
+              <thead>
+                <tr class="bg-slate-50 text-[11px] font-extrabold text-slate-500">
+                  <th class="py-2 px-2.5 text-left">หมวดหมู่</th>
+                  <th class="py-2 px-2 text-center">คลังทั้งหมด</th>
+                  <th class="py-2 px-2 text-center text-sky-700">ทำไปแล้ว</th>
+                  <th class="py-2 px-2 text-center text-emerald-700">ตอบถูก</th>
+                  <th class="py-2 px-2 text-center text-rose-600">ผิดค้าง</th>
+                  <th class="py-2 px-2 text-center">แม่นยำ</th>
+                </tr>
+              </thead>
+              <tbody>${tableRows}</tbody>
+            </table>
+          </div>
+        </div>
+      `
     });
   }
 
@@ -20260,6 +20411,7 @@ if (typeof window !== 'undefined') {
   window.toggleAdminUploadCat = toggleAdminUploadCat;
   window.showAdminUploadTooltip = showAdminUploadTooltip;
   window.hideAdminUploadTooltip = hideAdminUploadTooltip;
+  window.openMasteryRadarFullscreen = openMasteryRadarFullscreen;
 
   // ==========================================
   // PWA Install (Add to Home Screen)
