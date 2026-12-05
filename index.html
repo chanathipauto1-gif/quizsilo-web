@@ -127,7 +127,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 04.12.18.39</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 05.12.09.10</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 dark:text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -3172,7 +3172,48 @@
   </div>
 
   <!-- Recent Attempts Section (Zone 2) -->
-  <div id="dash-subview-recent-attempts" class="hidden bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden">
+  <div id="dash-subview-recent-attempts" class="hidden space-y-4">
+    <!-- Personal 6-Category Practice Trend Chart (Point A: Top of History Tab) -->
+    <div id="dash-practice-trend-card" class="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200/90 shadow-xs space-y-3.5">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <div class="w-8 h-8 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0">
+            <i data-lucide="trending-up" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h3 class="text-xs sm:text-sm font-extrabold text-slate-800">สถิติการฝึกทำข้อสอบรายวัน (6 หมวดหลัก)</h3>
+              <span id="dash-practice-today-pill" class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200/80">วันนี้ +0 ข้อ</span>
+            </div>
+            <p class="text-[11px] text-slate-400 font-medium mt-0.5">จำนวนข้อสอบที่คุณฝึกทำแต่ละวันแยกตามหมวด • คลิกชื่อหมวดด้านล่างเพื่อเปิด/ปิดเส้น</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <div class="inline-flex items-center p-0.5 rounded-full bg-slate-100 border border-slate-200/80 text-[11px] font-bold">
+            <button id="btn-user-pr-days-7" type="button" onclick="setUserPracticeChartDays(7)" class="px-2.5 py-0.5 rounded-full text-slate-500 hover:text-slate-800 transition-all cursor-pointer">7 วัน</button>
+            <button id="btn-user-pr-days-14" type="button" onclick="setUserPracticeChartDays(14)" class="px-2.5 py-0.5 rounded-full bg-white text-brand-700 shadow-2xs transition-all cursor-pointer">14 วัน</button>
+            <button id="btn-user-pr-days-30" type="button" onclick="setUserPracticeChartDays(30)" class="px-2.5 py-0.5 rounded-full text-slate-500 hover:text-slate-800 transition-all cursor-pointer">30 วัน</button>
+          </div>
+          <div class="inline-flex items-center p-0.5 rounded-full bg-slate-100 border border-slate-200/80 text-[11px] font-bold">
+            <button id="btn-user-pr-mode-daily" type="button" onclick="setUserPracticeChartMode('daily')" class="px-2.5 py-0.5 rounded-full bg-white text-brand-700 shadow-2xs transition-all cursor-pointer">รายวัน</button>
+            <button id="btn-user-pr-mode-cum" type="button" onclick="setUserPracticeChartMode('cumulative')" class="px-2.5 py-0.5 rounded-full text-slate-500 hover:text-slate-800 transition-all cursor-pointer">สะสม</button>
+          </div>
+          <div class="inline-flex items-center p-0.5 rounded-full bg-slate-100 border border-slate-200/80 text-[11px] font-bold">
+            <button id="btn-user-pr-style-lines" type="button" onclick="setUserPracticeChartStack(false)" class="px-2.5 py-0.5 rounded-full bg-white text-brand-700 shadow-2xs transition-all cursor-pointer">แยก 6 เส้น</button>
+            <button id="btn-user-pr-style-stacked" type="button" onclick="setUserPracticeChartStack(true)" class="px-2.5 py-0.5 rounded-full text-slate-500 hover:text-slate-800 transition-all cursor-pointer">ซ้อนรวม</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="dash-practice-chart-wrap" class="relative w-full min-h-[210px] select-none">
+        <div class="py-10 text-center text-xs text-slate-400">กำลังโหลดกราฟสถิติการฝึกทำ...</div>
+      </div>
+      <div id="dash-practice-chart-legend" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 pt-1"></div>
+    </div>
+
+    <!-- Recent Attempts Table Card -->
+    <div class="bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden">
     <div class="p-4 sm:p-6 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3.5">
       <div>
         <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
@@ -3259,6 +3300,7 @@
         <i data-lucide="library" class="w-4 h-4"></i>
         <span>ไปที่คลังข้อสอบ</span>
       </button>
+    </div>
     </div>
   </div>
 
@@ -7317,8 +7359,45 @@ const ExamStatsService = {
     return ExamStatsService.getAvailableVerifiedCategories.call(this, userProfile, sourceScope);
   },
 
-  async _buildUserQuestionStatusMap(client, userId, batchQNoToId) {
+  async _buildUserQuestionStatusMap(client, userId, batchQNoToId, options = null) {
     const statusMap = new Map();
+    const collectTrend = Boolean(options && options.collectTrend);
+    const SIX_CATS = [
+      'ความสามารถในการคิดวิเคราะห์',
+      'ทักษะภาษาอังกฤษ',
+      'ความรู้และลักษณะการเป็นข้าราชการที่ดี',
+      'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน',
+      'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)',
+      'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา'
+    ];
+    let days30 = null;
+    let dayIdxMap = null;
+    let catIdxMap = null;
+    let series = null;
+    const THAI_OFFSET_MS = 7 * 60 * 60 * 1000;
+    const toThaiDateKey = (ms) => new Date(ms + THAI_OFFSET_MS).toISOString().slice(0, 10);
+
+    if (collectTrend) {
+      const nowMs = Date.now();
+      days30 = [];
+      dayIdxMap = Object.create(null);
+      catIdxMap = Object.create(null);
+      SIX_CATS.forEach((c, i) => { catIdxMap[c] = i; });
+      for (let i = 29; i >= 0; i--) {
+        const key = toThaiDateKey(nowMs - i * 86400000);
+        dayIdxMap[key] = days30.length;
+        days30.push(key);
+      }
+      series = SIX_CATS.map(() => Array(30).fill(0));
+      options.practiceTrend = {
+        days: days30,
+        categories: SIX_CATS,
+        series,
+        todayCounts: Array(6).fill(0),
+        todayTotal: 0
+      };
+    }
+
     if (!userId) return statusMap;
 
     const { data: attempts, error } = await client
@@ -7329,25 +7408,55 @@ const ExamStatsService = {
 
     if (error || !Array.isArray(attempts)) return statusMap;
 
+    const qIdToCat = options?.qIdToCat || null;
+    const batchIdToCat = options?.batchIdToCat || null;
+
     attempts.forEach((a) => {
       let arr = a.answers_json;
       if (typeof arr === 'string') {
         try { arr = JSON.parse(arr); } catch (_) { arr = []; }
       }
       if (!Array.isArray(arr)) return;
+
+      let dIdx = -1;
+      if (collectTrend && a.created_at) {
+        const ms = new Date(a.created_at).getTime();
+        if (!Number.isNaN(ms)) {
+          const dKey = toThaiDateKey(ms);
+          if (dayIdxMap[dKey] !== undefined) dIdx = dayIdxMap[dKey];
+        }
+      }
+
       arr.forEach((item) => {
         if (!item) return;
         let qId = item.questionId || null;
         if (!qId && a.batch_id && item.row && batchQNoToId) {
           qId = batchQNoToId.get(`${a.batch_id}#${item.row}`) || null;
         }
-        if (!qId) return;
-        statusMap.set(qId, {
-          isCorrect: Boolean(item.isCorrect),
-          updatedAt: a.created_at || ''
-        });
+        if (qId) {
+          statusMap.set(qId, {
+            isCorrect: Boolean(item.isCorrect),
+            updatedAt: a.created_at || ''
+          });
+        }
+        if (collectTrend && dIdx >= 0) {
+          const rawCat = (item.category && catIdxMap[String(item.category).trim()] !== undefined)
+            ? String(item.category).trim()
+            : ((qId && qIdToCat && qIdToCat.get(qId)) || (a.batch_id && batchIdToCat && batchIdToCat[a.batch_id]) || '');
+          const cIdx = catIdxMap[rawCat];
+          if (cIdx !== undefined) {
+            series[cIdx][dIdx] += 1;
+          }
+        }
       });
     });
+
+    if (collectTrend && options.practiceTrend) {
+      const todayCounts = series.map((arr) => arr[29] || 0);
+      options.practiceTrend.todayCounts = todayCounts;
+      options.practiceTrend.todayTotal = todayCounts.reduce((acc, v) => acc + v, 0);
+    }
+
     return statusMap;
   },
 
@@ -7397,13 +7506,18 @@ const ExamStatsService = {
       }
 
       const batchQNoToId = new Map();
+      const qIdToCat = new Map();
       allQ.forEach((q) => {
         if (q.batch_id && q.question_no != null) {
           batchQNoToId.set(`${q.batch_id}#${q.question_no}`, q.id);
         }
+        if (q.id) {
+          qIdToCat.set(q.id, (q.category || batchMap[q.batch_id] || '').trim());
+        }
       });
 
-      const rawStatusMap = await ExamStatsService._buildUserQuestionStatusMap(client, userId, batchQNoToId);
+      const trendOpts = { collectTrend: true, qIdToCat, batchIdToCat: batchMap };
+      const rawStatusMap = await ExamStatsService._buildUserQuestionStatusMap(client, userId, batchQNoToId, trendOpts);
       const { canonicalQuestions, mergedStatusMap, duplicateCount } = deduplicateQuestionsPool(allQ, rawStatusMap);
 
       const catTree = Object.create(null);
@@ -7480,7 +7594,8 @@ const ExamStatsService = {
       return notifySuccess(this, {
         success: true,
         summary: { totalPool, uniqueSeen, unseenCount, wrongCount, coveragePct, latestAccuracyPct, duplicateCount },
-        categories
+        categories,
+        practiceTrend: trendOpts.practiceTrend || null
       });
     } catch (err) {
       console.error('getUserMasteryAnalytics error:', err);
@@ -10304,6 +10419,12 @@ if (typeof window !== 'undefined') {
 
     if (subTab === 'mastery') {
       loadUserMasteryAnalytics(false);
+    } else if (subTab === 'recent-attempts') {
+      if (_masteryAnalyticsCache && _masteryAnalyticsCache.data && _masteryAnalyticsCache.data.practiceTrend) {
+        renderUserPracticeTrendChart(_masteryAnalyticsCache.data.practiceTrend);
+      } else {
+        loadUserMasteryAnalytics(false);
+      }
     }
     if (typeof lucide !== 'undefined') lucide.createIcons();
   }
@@ -10412,8 +10533,12 @@ if (typeof window !== 'undefined') {
 
   let _masteryRadarMode = 'layers3';
   let _lastMasteryRadarCats = [];
+  let _prevMasteryAxesMap = null;
+  let _prevMasterySummary = null;
+  let _radarAnimRafId = null;
+  let _radarDeltaClearTimer = null;
 
-  function buildGenericRadarSvg(axesList, { mode = 'accuracy', minSample = 10, maxR = 88, cx = 180, cy = 136, viewW = 360, viewH = 272, expanded = false, ariaLabel = 'Radar Chart' } = {}) {
+  function buildGenericRadarSvg(axesList, { mode = 'accuracy', minSample = 10, maxR = 88, cx = 180, cy = 136, viewW = 360, viewH = 272, expanded = false, deltas = null, ariaLabel = 'Radar Chart' } = {}) {
     const n = axesList.length;
     if (n < 3) return '';
     const isCov = mode === 'coverage';
@@ -10492,8 +10617,12 @@ if (typeof window !== 'undefined') {
         const subLine = expanded
           ? `<tspan fill="#059669">ถูก ${v.correct}</tspan><tspan fill="#94a3b8"> / </tspan><tspan fill="#0284c7">ทำ ${v.seen}</tspan><tspan fill="#94a3b8"> / </tspan><tspan fill="#64748b">คลัง ${v.total}</tspan>`
           : `<tspan fill="#059669">${v.correct}</tspan><tspan fill="#94a3b8">/</tspan><tspan fill="#0284c7">${v.seen}</tspan><tspan fill="#94a3b8">/</tspan><tspan fill="#64748b">${v.total}</tspan>`;
+        const dInfo = deltas && deltas[v.label];
+        const deltaTag = dInfo && dInfo.dSeen > 0
+          ? ` <tspan fill="#059669" font-weight="900" font-size="${expanded ? '11.5' : '9.8'}">(+${dInfo.dSeen})</tspan>`
+          : '';
         return `
-          <text x="${lx.toFixed(1)}" y="${(ly + dy).toFixed(1)}" text-anchor="${anchor}" font-size="${titleFs}" font-weight="800" fill="#1e293b">${escapeHtml(v.label)}</text>
+          <text x="${lx.toFixed(1)}" y="${(ly + dy).toFixed(1)}" text-anchor="${anchor}" font-size="${titleFs}" font-weight="800" fill="#1e293b">${escapeHtml(v.label)}${deltaTag}</text>
           <text x="${lx.toFixed(1)}" y="${(ly + dy + (expanded ? 16 : 13)).toFixed(1)}" text-anchor="${anchor}" font-size="${subFs}" font-weight="700">${subLine}</text>`;
       }).join('');
 
@@ -10649,22 +10778,117 @@ if (typeof window !== 'undefined') {
     renderMasteryRadarChart(_lastMasteryRadarCats);
   }
 
-  function renderMasteryRadarChart(cats) {
+  function renderMasteryRadarChart(cats, animateFromPrev = false) {
     _lastMasteryRadarCats = cats || [];
     const container = document.getElementById('mastery-radar-container');
     const captionEl = document.getElementById('mastery-radar-caption');
     if (!container) return;
 
-    const axesData = buildMasteryRadarAxes(cats);
-    container.innerHTML = buildGenericRadarSvg(axesData, {
-      mode: _masteryRadarMode,
-      minSample: 10,
-      ariaLabel: _masteryRadarMode === 'layers3'
-        ? 'กราฟใยแมงมุม 3 ชั้น ภาพรวมคลัง ทำแล้ว และตอบถูก'
-        : (_masteryRadarMode === 'coverage'
-            ? 'กราฟใยแมงมุมความครอบคลุมคลังข้อสอบ 6 ด้าน'
-            : 'กราฟใยแมงมุมความแม่นยำ 6 ด้าน')
-    });
+    if (_radarAnimRafId) {
+      cancelAnimationFrame(_radarAnimRafId);
+      _radarAnimRafId = null;
+    }
+    if (_radarDeltaClearTimer) {
+      clearTimeout(_radarDeltaClearTimer);
+      _radarDeltaClearTimer = null;
+    }
+
+    const targetAxes = buildMasteryRadarAxes(cats);
+    const ariaLabel = _masteryRadarMode === 'layers3'
+      ? 'กราฟใยแมงมุม 3 ชั้น ภาพรวมคลัง ทำแล้ว และตอบถูก'
+      : (_masteryRadarMode === 'coverage'
+          ? 'กราฟใยแมงมุมความครอบคลุมคลังข้อสอบ 6 ด้าน'
+          : 'กราฟใยแมงมุมความแม่นยำ 6 ด้าน');
+
+    let hasChange = false;
+    const deltas = {};
+    if (animateFromPrev && _prevMasteryAxesMap) {
+      targetAxes.forEach(ax => {
+        const prev = _prevMasteryAxesMap[ax.label];
+        if (prev && (prev.seen !== ax.seen || prev.correct !== ax.correct)) {
+          hasChange = true;
+          deltas[ax.label] = {
+            dSeen: ax.seen - prev.seen,
+            dCorrect: ax.correct - prev.correct
+          };
+        }
+      });
+    }
+
+    const saveSnapshot = () => {
+      const snap = Object.create(null);
+      targetAxes.forEach(ax => {
+        snap[ax.label] = {
+          seen: ax.seen,
+          correct: ax.correct,
+          total: ax.total,
+          accuracyPct: ax.accuracyPct,
+          coveragePct: ax.coveragePct
+        };
+      });
+      _prevMasteryAxesMap = snap;
+    };
+
+    if (hasChange && typeof requestAnimationFrame === 'function') {
+      const startMap = _prevMasteryAxesMap;
+      const durationMs = 750;
+      const startTime = performance.now();
+
+      const tick = (now) => {
+        const rawT = Math.min(1, (now - startTime) / durationMs);
+        const ease = 1 - Math.pow(1 - rawT, 3); // easeOutCubic
+
+        const interpAxes = targetAxes.map(ax => {
+          const prev = startMap[ax.label] || ax;
+          const seen = Math.round(prev.seen + (ax.seen - prev.seen) * ease);
+          const correct = Math.round(prev.correct + (ax.correct - prev.correct) * ease);
+          const cov = ax.total > 0 ? Math.round((seen / ax.total) * 1000) / 10 : 0;
+          const acc = (prev.accuracyPct !== null && ax.accuracyPct !== null)
+            ? Number((prev.accuracyPct + (ax.accuracyPct - prev.accuracyPct) * ease).toFixed(1))
+            : ax.accuracyPct;
+          return {
+            ...ax,
+            seen,
+            correct,
+            coveragePct: cov,
+            accuracyPct: acc
+          };
+        });
+
+        container.innerHTML = buildGenericRadarSvg(interpAxes, {
+          mode: _masteryRadarMode,
+          minSample: 10,
+          deltas,
+          ariaLabel
+        });
+
+        if (rawT < 1) {
+          _radarAnimRafId = requestAnimationFrame(tick);
+        } else {
+          _radarAnimRafId = null;
+          saveSnapshot();
+          _radarDeltaClearTimer = setTimeout(() => {
+            if (document.getElementById('mastery-radar-container')) {
+              container.innerHTML = buildGenericRadarSvg(targetAxes, {
+                mode: _masteryRadarMode,
+                minSample: 10,
+                ariaLabel
+              });
+            }
+          }, 4500);
+        }
+      };
+
+      _radarAnimRafId = requestAnimationFrame(tick);
+    } else {
+      container.innerHTML = buildGenericRadarSvg(targetAxes, {
+        mode: _masteryRadarMode,
+        minSample: 10,
+        ariaLabel
+      });
+      saveSnapshot();
+    }
+
     if (captionEl) captionEl.innerHTML = getMasteryRadarLegendHtml(_masteryRadarMode);
   }
 
@@ -10735,6 +10959,298 @@ if (typeof window !== 'undefined') {
     });
   }
 
+  // ==========================================
+  // Personal 6-Category Practice Trend Chart (Point A: Top of History Tab)
+  // ==========================================
+  const USER_PRACTICE_CAT_META = [
+    { short: 'คิดวิเคราะห์', color: '#4f46e5' },
+    { short: 'ภาษาอังกฤษ', color: '#0284c7' },
+    { short: 'ข้าราชการที่ดี', color: '#f59e0b' },
+    { short: 'การสอน', color: '#10b981' },
+    { short: 'วิชาเอก', color: '#e11d48' },
+    { short: 'กฎหมายฯ', color: '#8b5cf6' }
+  ];
+  let _userPracticeTrendData = null;
+  let _userPracticeDays = 14;
+  let _userPracticeMode = 'daily';
+  let _userPracticeStacked = false;
+  const _userPracticeHiddenCats = new Set();
+
+  function _syncUserPracticeChartPills() {
+    const activeCls = 'px-2.5 py-0.5 rounded-full bg-white text-brand-700 shadow-2xs transition-all cursor-pointer';
+    const idleCls = 'px-2.5 py-0.5 rounded-full text-slate-500 hover:text-slate-800 transition-all cursor-pointer';
+    [7, 14, 30].forEach(d => {
+      const el = document.getElementById(`btn-user-pr-days-${d}`);
+      if (el) el.className = (_userPracticeDays === d) ? activeCls : idleCls;
+    });
+    const elDaily = document.getElementById('btn-user-pr-mode-daily');
+    const elCum = document.getElementById('btn-user-pr-mode-cum');
+    if (elDaily) elDaily.className = (_userPracticeMode === 'daily') ? activeCls : idleCls;
+    if (elCum) elCum.className = (_userPracticeMode === 'cumulative') ? activeCls : idleCls;
+
+    const elLines = document.getElementById('btn-user-pr-style-lines');
+    const elStacked = document.getElementById('btn-user-pr-style-stacked');
+    if (elLines) elLines.className = !_userPracticeStacked ? activeCls : idleCls;
+    if (elStacked) elStacked.className = _userPracticeStacked ? activeCls : idleCls;
+  }
+
+  function setUserPracticeChartDays(days) {
+    _userPracticeDays = [7, 14, 30].includes(days) ? days : 14;
+    _syncUserPracticeChartPills();
+    renderUserPracticeTrendChart(_userPracticeTrendData);
+  }
+
+  function setUserPracticeChartMode(mode) {
+    _userPracticeMode = (mode === 'cumulative') ? 'cumulative' : 'daily';
+    _syncUserPracticeChartPills();
+    renderUserPracticeTrendChart(_userPracticeTrendData);
+  }
+
+  function setUserPracticeChartStack(isStacked) {
+    _userPracticeStacked = Boolean(isStacked);
+    _syncUserPracticeChartPills();
+    renderUserPracticeTrendChart(_userPracticeTrendData);
+  }
+
+  function toggleUserPracticeCat(catIdx) {
+    if (_userPracticeHiddenCats.has(catIdx)) {
+      _userPracticeHiddenCats.delete(catIdx);
+    } else {
+      if (_userPracticeHiddenCats.size >= USER_PRACTICE_CAT_META.length - 1) return;
+      _userPracticeHiddenCats.add(catIdx);
+    }
+    renderUserPracticeTrendChart(_userPracticeTrendData);
+  }
+
+  function _formatUserThaiShortDate(dateKey, isLast) {
+    if (isLast) return 'วันนี้';
+    const parts = String(dateKey || '').split('-');
+    if (parts.length !== 3) return dateKey;
+    const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+    const mIdx = Math.max(0, Math.min(11, parseInt(parts[1], 10) - 1));
+    return `${parseInt(parts[2], 10)} ${months[mIdx]}`;
+  }
+
+  function showUserPracticeTooltip(dayIdx) {
+    const tip = document.getElementById('dash-practice-chart-tooltip');
+    const guide = document.getElementById('dash-practice-chart-guide');
+    const state = window._userPracticeChartState;
+    if (!tip || !state || dayIdx < 0 || dayIdx >= state.days.length) return;
+
+    if (guide) {
+      guide.setAttribute('x1', state.xCoords[dayIdx].toFixed(1));
+      guide.setAttribute('x2', state.xCoords[dayIdx].toFixed(1));
+      guide.setAttribute('opacity', '1');
+    }
+
+    const dLabel = _formatUserThaiShortDate(state.days[dayIdx], dayIdx === state.days.length - 1);
+    const fullDate = state.days[dayIdx];
+    let sum = 0;
+    const rowsHtml = USER_PRACTICE_CAT_META.map((m, cIdx) => {
+      if (_userPracticeHiddenCats.has(cIdx)) return '';
+      const val = state.displaySeries[cIdx][dayIdx] || 0;
+      sum += val;
+      return `<div class="flex items-center justify-between gap-3 text-[11px]">
+        <span class="flex items-center gap-1.5 text-slate-600 font-medium">
+          <span class="w-2 h-2 rounded-full shrink-0" style="background:${m.color}"></span>
+          <span>${m.short}</span>
+        </span>
+        <span class="font-extrabold ${val > 0 ? 'text-slate-900' : 'text-slate-400'}">${val > 0 && _userPracticeMode === 'daily' ? '+' : ''}${val.toLocaleString()}</span>
+      </div>`;
+    }).join('');
+
+    tip.innerHTML = `
+      <div class="flex items-center justify-between gap-3 pb-1.5 mb-1.5 border-b border-slate-100">
+        <span class="text-[11px] font-extrabold text-slate-800">${dLabel} <span class="text-[10px] font-normal text-slate-400">(${fullDate})</span></span>
+        <span class="text-[11px] font-black text-brand-700">รวม ${sum.toLocaleString()} ข้อ</span>
+      </div>
+      <div class="space-y-1">${rowsHtml}</div>
+    `;
+    tip.classList.remove('hidden');
+
+    const pctX = (state.xCoords[dayIdx] / state.viewW) * 100;
+    if (pctX > 62) {
+      tip.style.left = 'auto';
+      tip.style.right = `${Math.max(2, 100 - pctX + 2)}%`;
+    } else {
+      tip.style.right = 'auto';
+      tip.style.left = `${Math.max(2, pctX + 2)}%`;
+    }
+  }
+
+  function hideUserPracticeTooltip() {
+    const tip = document.getElementById('dash-practice-chart-tooltip');
+    const guide = document.getElementById('dash-practice-chart-guide');
+    if (tip) tip.classList.add('hidden');
+    if (guide) guide.setAttribute('opacity', '0');
+  }
+
+  function renderUserPracticeTrendChart(trend) {
+    _userPracticeTrendData = trend;
+    _syncUserPracticeChartPills();
+
+    const wrap = document.getElementById('dash-practice-chart-wrap');
+    const legendEl = document.getElementById('dash-practice-chart-legend');
+    const todayPill = document.getElementById('dash-practice-today-pill');
+    if (!wrap || !legendEl) return;
+
+    if (!trend || !Array.isArray(trend.days) || trend.days.length === 0) {
+      wrap.innerHTML = '<div class="py-10 text-center text-xs text-slate-400">ยังไม่มีสถิติการฝึกทำในช่วง 30 วันที่ผ่านมา</div>';
+      legendEl.innerHTML = '';
+      return;
+    }
+
+    const todayTotal = Number(trend.todayTotal || 0);
+    if (todayPill) {
+      todayPill.textContent = `วันนี้ +${todayTotal.toLocaleString()} ข้อ`;
+      todayPill.className = todayTotal > 0
+        ? 'px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200/80'
+        : 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-500 border border-slate-200';
+    }
+
+    const totalLen = trend.days.length;
+    const sliceStart = Math.max(0, totalLen - _userPracticeDays);
+    const days = trend.days.slice(sliceStart);
+    const rawSeries = (trend.series || []).map(arr => (arr || []).slice(sliceStart));
+    const nDays = days.length;
+
+    const displaySeries = rawSeries.map(arr => {
+      if (_userPracticeMode === 'daily') return arr;
+      let run = 0;
+      return arr.map(v => { run += (Number(v) || 0); return run; });
+    });
+
+    const visibleIndices = USER_PRACTICE_CAT_META.map((_, i) => i).filter(i => !_userPracticeHiddenCats.has(i));
+    const stackedTop = {};
+    const stackedBase = {};
+    let maxVal = 0;
+
+    if (_userPracticeStacked) {
+      const running = Array(nDays).fill(0);
+      visibleIndices.forEach(cIdx => {
+        stackedBase[cIdx] = [...running];
+        stackedTop[cIdx] = running.map((base, dIdx) => {
+          const next = base + (displaySeries[cIdx][dIdx] || 0);
+          running[dIdx] = next;
+          if (next > maxVal) maxVal = next;
+          return next;
+        });
+      });
+    } else {
+      visibleIndices.forEach(cIdx => {
+        (displaySeries[cIdx] || []).forEach(v => {
+          if (v > maxVal) maxVal = v;
+        });
+      });
+    }
+
+    const niceMax = (() => {
+      if (maxVal <= 4) return 4;
+      const mag = Math.pow(10, Math.floor(Math.log10(maxVal)));
+      const norm = maxVal / mag;
+      const step = norm <= 1.5 ? 1.5 : (norm <= 2 ? 2 : (norm <= 3 ? 3 : (norm <= 5 ? 5 : (norm <= 8 ? 8 : 10))));
+      return Math.ceil(step * mag);
+    })();
+
+    const viewW = 760;
+    const viewH = 236;
+    const padL = 44;
+    const padR = 18;
+    const padT = 16;
+    const padB = 34;
+    const plotW = viewW - padL - padR;
+    const plotH = viewH - padT - padB;
+
+    const xCoords = days.map((_, i) => nDays > 1 ? padL + (i * plotW / (nDays - 1)) : padL + plotW / 2);
+    const yCoord = (v) => padT + plotH - ((Math.max(0, v) / niceMax) * plotH);
+
+    const yTicks = [0, 0.25, 0.5, 0.75, 1].map(ratio => {
+      const val = Math.round(niceMax * ratio);
+      const y = yCoord(val).toFixed(1);
+      return `
+        <line x1="${padL}" y1="${y}" x2="${viewW - padR}" y2="${y}" stroke="${ratio === 0 ? '#cbd5e1' : '#e2e8f0'}" stroke-width="1" ${ratio === 0 ? '' : 'stroke-dasharray="3,3"'} />
+        <text x="${padL - 8}" y="${(Number(y) + 3.5).toFixed(1)}" text-anchor="end" font-size="10" font-weight="600" fill="#94a3b8">${val.toLocaleString()}</text>
+      `;
+    }).join('');
+
+    const labelStep = nDays <= 10 ? 1 : (nDays <= 16 ? 2 : 5);
+    const xLabels = days.map((d, i) => {
+      const isLast = (i === nDays - 1);
+      if (!isLast && (i % labelStep !== 0)) return '';
+      if (!isLast && (nDays - 1 - i) < Math.ceil(labelStep / 2)) return '';
+      const lbl = _formatUserThaiShortDate(d, isLast);
+      return `<text x="${xCoords[i].toFixed(1)}" y="${viewH - 10}" text-anchor="middle" font-size="10" font-weight="${isLast ? '800' : '600'}" fill="${isLast ? '#4f46e5' : '#64748b'}">${lbl}</text>`;
+    }).join('');
+
+    let pathsHtml = '';
+    if (_userPracticeStacked) {
+      visibleIndices.forEach(cIdx => {
+        const color = USER_PRACTICE_CAT_META[cIdx].color;
+        const topPts = stackedTop[cIdx].map((v, i) => `${xCoords[i].toFixed(1)},${yCoord(v).toFixed(1)}`);
+        const basePts = stackedBase[cIdx].map((v, i) => `${xCoords[i].toFixed(1)},${yCoord(v).toFixed(1)}`).reverse();
+        const areaD = `M ${topPts.join(' L ')} L ${basePts.join(' L ')} Z`;
+        const lineD = `M ${topPts.join(' L ')}`;
+        pathsHtml += `<path d="${areaD}" fill="${color}" fill-opacity="0.18" />`;
+        pathsHtml += `<path d="${lineD}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />`;
+      });
+    } else {
+      visibleIndices.forEach(cIdx => {
+        const color = USER_PRACTICE_CAT_META[cIdx].color;
+        const arr = displaySeries[cIdx] || [];
+        const pts = arr.map((v, i) => `${xCoords[i].toFixed(1)},${yCoord(v).toFixed(1)}`);
+        pathsHtml += `<path d="M ${pts.join(' L ')}" fill="none" stroke="${color}" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round" />`;
+        arr.forEach((v, i) => {
+          if (v > 0 || i === nDays - 1) {
+            pathsHtml += `<circle cx="${xCoords[i].toFixed(1)}" cy="${yCoord(v).toFixed(1)}" r="${i === nDays - 1 ? 3.5 : 2.8}" fill="${color}" stroke="#ffffff" stroke-width="1.3" />`;
+          }
+        });
+      });
+    }
+
+    const colW = nDays > 1 ? (plotW / (nDays - 1)) : plotW;
+    const hitZones = days.map((_, i) => {
+      const x = Math.max(padL, xCoords[i] - colW / 2);
+      const w = Math.min(viewW - padR - x, colW);
+      return `<rect x="${x.toFixed(1)}" y="${padT}" width="${Math.max(4, w).toFixed(1)}" height="${plotH}" fill="transparent" class="cursor-crosshair" onmouseenter="showUserPracticeTooltip(${i})" onclick="showUserPracticeTooltip(${i})" />`;
+    }).join('');
+
+    window._userPracticeChartState = { days, displaySeries, xCoords, viewW };
+
+    wrap.innerHTML = `
+      <svg viewBox="0 0 ${viewW} ${viewH}" class="w-full h-auto overflow-visible" role="img" aria-label="กราฟสถิติการฝึกทำข้อสอบ 6 หมวด" onmouseleave="hideUserPracticeTooltip()">
+        ${yTicks}
+        ${xLabels}
+        <line id="dash-practice-chart-guide" x1="0" y1="${padT}" x2="0" y2="${padT + plotH}" stroke="#6366f1" stroke-width="1.2" stroke-dasharray="3,3" opacity="0" />
+        ${pathsHtml}
+        ${hitZones}
+      </svg>
+      <div id="dash-practice-chart-tooltip" class="hidden absolute top-2 z-20 min-w-[185px] bg-white/95 backdrop-blur-xs border border-slate-200 rounded-2xl shadow-lg p-2.5 pointer-events-none"></div>
+    `;
+
+    const todayCounts = trend.todayCounts || [];
+    legendEl.innerHTML = USER_PRACTICE_CAT_META.map((m, idx) => {
+      const isHidden = _userPracticeHiddenCats.has(idx);
+      const tCount = Number(todayCounts[idx] || 0);
+      const rangeSum = (rawSeries[idx] || []).reduce((a, b) => a + (Number(b) || 0), 0);
+      return `
+        <button type="button" onclick="toggleUserPracticeCat(${idx})"
+          class="flex flex-col items-start gap-1 px-2.5 py-2 rounded-xl border text-left transition-all cursor-pointer ${isHidden ? 'bg-slate-50 border-slate-200/70 opacity-45' : 'bg-white border-slate-200 hover:border-slate-300 shadow-2xs'}"
+          title="คลิกเพื่อ${isHidden ? 'แสดง' : 'ซ่อน'}เส้น ${m.short} (รวม ${_userPracticeDays} วัน: ${rangeSum} ข้อ)">
+          <div class="w-full flex items-center justify-between gap-1">
+            <span class="flex items-center gap-1.5 text-[11px] font-bold text-slate-700 truncate">
+              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${m.color}"></span>
+              <span class="truncate">${m.short}</span>
+            </span>
+          </div>
+          <div class="w-full flex items-center justify-between text-[10px]">
+            <span class="font-extrabold ${tCount > 0 ? 'text-emerald-600' : 'text-slate-400'}">วันนี้ +${tCount}</span>
+            <span class="text-slate-400 font-medium">${_userPracticeDays}ว. +${rangeSum}</span>
+          </div>
+        </button>
+      `;
+    }).join('');
+  }
+
   function renderUserMasteryAnalytics(res) {
     const s = res.summary || { totalPool: 0, uniqueSeen: 0, unseenCount: 0, wrongCount: 0, coveragePct: 0, latestAccuracyPct: 0 };
     const MIN_CAT_SAMPLE = 10;
@@ -10759,7 +11275,10 @@ if (typeof window !== 'undefined') {
       return b.total - a.total;
     });
 
-    renderMasteryRadarChart(cats);
+    renderMasteryRadarChart(cats, true);
+    if (res.practiceTrend) {
+      renderUserPracticeTrendChart(res.practiceTrend);
+    }
 
     const elSeen = document.getElementById('mastery-stat-seen');
     const elCov = document.getElementById('mastery-stat-coverage');
@@ -10770,11 +11289,45 @@ if (typeof window !== 'undefined') {
     const elWrongBtn = document.getElementById('btn-mastery-drill-all-wrong');
     const listEl = document.getElementById('mastery-categories-list');
 
-    if (elSeen) elSeen.innerHTML = `${s.uniqueSeen.toLocaleString()} <span class="text-xs font-semibold text-slate-400">/ ${s.totalPool.toLocaleString()} ข้อ</span>`;
-    if (elCov) elCov.textContent = `${s.coveragePct}%`;
-    if (elAcc) elAcc.textContent = s.uniqueSeen > 0 ? `${s.latestAccuracyPct}%` : '-';
-    if (elWrong) elWrong.innerHTML = `${s.wrongCount.toLocaleString()} <span class="text-xs font-semibold">ข้อ</span>`;
-    if (elBar) elBar.style.width = Math.min(100, s.coveragePct) + '%';
+    const prevSum = _prevMasterySummary;
+    const sumChanged = Boolean(prevSum && (prevSum.uniqueSeen !== s.uniqueSeen || prevSum.wrongCount !== s.wrongCount || prevSum.latestAccuracyPct !== s.latestAccuracyPct));
+    const dSeenTotal = prevSum ? (s.uniqueSeen - prevSum.uniqueSeen) : 0;
+
+    if (sumChanged && typeof requestAnimationFrame === 'function') {
+      const t0 = performance.now();
+      const dur = 680;
+      const stepSum = (now) => {
+        const rawT = Math.min(1, (now - t0) / dur);
+        const ease = 1 - Math.pow(1 - rawT, 3);
+        const curSeen = Math.round(prevSum.uniqueSeen + (s.uniqueSeen - prevSum.uniqueSeen) * ease);
+        const curCov = Number((prevSum.coveragePct + (s.coveragePct - prevSum.coveragePct) * ease).toFixed(1));
+        const curAcc = Number((prevSum.latestAccuracyPct + (s.latestAccuracyPct - prevSum.latestAccuracyPct) * ease).toFixed(1));
+        const curWrong = Math.round(prevSum.wrongCount + (s.wrongCount - prevSum.wrongCount) * ease);
+
+        const deltaPill = dSeenTotal > 0 ? ` <span class="text-xs font-extrabold text-emerald-600">+${dSeenTotal}</span>` : '';
+        if (elSeen) elSeen.innerHTML = `${curSeen.toLocaleString()}${deltaPill} <span class="text-xs font-semibold text-slate-400">/ ${s.totalPool.toLocaleString()} ข้อ</span>`;
+        if (elCov) elCov.textContent = `${curCov}%`;
+        if (elAcc) elAcc.textContent = s.uniqueSeen > 0 ? `${curAcc}%` : '-';
+        if (elWrong) elWrong.innerHTML = `${curWrong.toLocaleString()} <span class="text-xs font-semibold">ข้อ</span>`;
+        if (elBar) elBar.style.width = Math.min(100, curCov) + '%';
+
+        if (rawT < 1) requestAnimationFrame(stepSum);
+      };
+      requestAnimationFrame(stepSum);
+    } else {
+      if (elSeen) elSeen.innerHTML = `${s.uniqueSeen.toLocaleString()} <span class="text-xs font-semibold text-slate-400">/ ${s.totalPool.toLocaleString()} ข้อ</span>`;
+      if (elCov) elCov.textContent = `${s.coveragePct}%`;
+      if (elAcc) elAcc.textContent = s.uniqueSeen > 0 ? `${s.latestAccuracyPct}%` : '-';
+      if (elWrong) elWrong.innerHTML = `${s.wrongCount.toLocaleString()} <span class="text-xs font-semibold">ข้อ</span>`;
+      if (elBar) elBar.style.width = Math.min(100, s.coveragePct) + '%';
+    }
+    _prevMasterySummary = {
+      uniqueSeen: s.uniqueSeen,
+      coveragePct: s.coveragePct,
+      latestAccuracyPct: s.latestAccuracyPct,
+      wrongCount: s.wrongCount
+    };
+
     if (elWrongLbl) elWrongLbl.textContent = `ซ่อมข้อผิดทั้งหมด (${s.wrongCount})`;
     if (elWrongBtn) elWrongBtn.disabled = s.wrongCount === 0;
 
@@ -20508,6 +21061,12 @@ if (typeof window !== 'undefined') {
   window.showAdminUploadTooltip = showAdminUploadTooltip;
   window.hideAdminUploadTooltip = hideAdminUploadTooltip;
   window.openMasteryRadarFullscreen = openMasteryRadarFullscreen;
+  window.setUserPracticeChartDays = setUserPracticeChartDays;
+  window.setUserPracticeChartMode = setUserPracticeChartMode;
+  window.setUserPracticeChartStack = setUserPracticeChartStack;
+  window.toggleUserPracticeCat = toggleUserPracticeCat;
+  window.showUserPracticeTooltip = showUserPracticeTooltip;
+  window.hideUserPracticeTooltip = hideUserPracticeTooltip;
 
   // ==========================================
   // PWA Install (Add to Home Screen)
