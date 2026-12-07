@@ -127,7 +127,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 07.12.22.49</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 07.12.23.01</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 dark:text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -2092,39 +2092,41 @@
         <p class="text-xs sm:text-sm text-slate-500 mt-0.5">รวมข้อสอบที่ผ่านการตรวจสอบแล้ว จัดกลุ่มเป็นคลังตามหมวดย่อยพร้อมฝึกทำทันที</p>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2 shrink-0">
+      <div class="w-full sm:w-auto flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 shrink-0">
         <!-- สลับมุมมอง คลังตามหมวด (Pool) / โฟลเดอร์ / ตาราง -->
-        <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-bold shrink-0">
-          <button type="button" id="lib-view-toggle-pool" onclick="setLibraryViewMode('pool')" class="px-2.5 py-1.5 rounded-lg bg-white text-brand-700 shadow-2xs transition-all flex items-center gap-1 cursor-pointer">
-            <i data-lucide="layers" class="w-3.5 h-3.5"></i>
-            <span>คลังตามหมวด</span>
+        <div class="w-full sm:w-auto grid grid-cols-3 sm:flex sm:items-center bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-bold shrink-0">
+          <button type="button" id="lib-view-toggle-pool" onclick="setLibraryViewMode('pool')" class="px-2.5 py-1.5 rounded-lg bg-white text-brand-700 shadow-2xs transition-all flex items-center justify-center gap-1 cursor-pointer">
+            <i data-lucide="layers" class="w-3.5 h-3.5 shrink-0"></i>
+            <span class="truncate">คลังตามหมวด</span>
           </button>
-          <button type="button" id="lib-view-toggle-folder" onclick="setLibraryViewMode('folder')" class="px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition-all flex items-center gap-1 cursor-pointer">
-            <i data-lucide="folder" class="w-3.5 h-3.5"></i>
-            <span>โฟลเดอร์</span>
+          <button type="button" id="lib-view-toggle-folder" onclick="setLibraryViewMode('folder')" class="px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition-all flex items-center justify-center gap-1 cursor-pointer">
+            <i data-lucide="folder" class="w-3.5 h-3.5 shrink-0"></i>
+            <span class="truncate">โฟลเดอร์</span>
           </button>
-          <button type="button" id="lib-view-toggle-table" onclick="setLibraryViewMode('table')" class="px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition-all flex items-center gap-1 cursor-pointer">
-            <i data-lucide="list" class="w-3.5 h-3.5"></i>
-            <span>ตาราง</span>
+          <button type="button" id="lib-view-toggle-table" onclick="setLibraryViewMode('table')" class="px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition-all flex items-center justify-center gap-1 cursor-pointer">
+            <i data-lucide="list" class="w-3.5 h-3.5 shrink-0"></i>
+            <span class="truncate">ตาราง</span>
           </button>
         </div>
 
-        <!-- ปุ่มสร้างโฟลเดอร์กลาง (เฉพาะ Super Admin) -->
-        <button type="button" id="btn-lib-create-public-folder" onclick="createPublicFolderModal()" class="hidden inline-flex items-center gap-1.5 px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0">
-          <i data-lucide="folder-plus" class="w-3.5 h-3.5"></i>
-          <span>สร้างโฟลเดอร์กลาง</span>
-        </button>
+        <div class="w-full sm:w-auto flex items-center gap-2">
+          <!-- ปุ่มสร้างโฟลเดอร์กลาง (เฉพาะ Super Admin) -->
+          <button type="button" id="btn-lib-create-public-folder" onclick="createPublicFolderModal()" class="hidden inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0">
+            <i data-lucide="folder-plus" class="w-3.5 h-3.5"></i>
+            <span>สร้างโฟลเดอร์กลาง</span>
+          </button>
 
-        <!-- ปุ่มจัดชุดฝึกทำประจำหน้าคลังกลาง -->
-        <button onclick="openCustomQuizModal()" 
-          class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 text-slate-900 rounded-xl text-xs sm:text-sm font-extrabold shadow-xs hover:shadow-md transition-all cursor-pointer shrink-0">
-          <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
-          <span>จัดชุดฝึกทำ</span>
-        </button>
+          <!-- ปุ่มจัดชุดฝึกทำประจำหน้าคลังกลาง -->
+          <button onclick="openCustomQuizModal()" 
+            class="flex-1 sm:flex-initial min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 text-slate-900 rounded-xl text-xs sm:text-sm font-extrabold shadow-xs hover:shadow-md transition-all cursor-pointer shrink-0">
+            <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+            <span>จัดชุดฝึกทำ</span>
+          </button>
 
-        <button onclick="refreshCurrentLibraryView()" class="inline-flex items-center justify-center p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-sm font-medium transition-colors shrink-0 cursor-pointer" title="รีเฟรชข้อมูล">
-          <i data-lucide="refresh-cw" id="refresh-lib-icon" class="w-4 h-4"></i>
-        </button>
+          <button onclick="refreshCurrentLibraryView()" class="w-[38px] h-[38px] sm:w-auto sm:h-auto inline-flex items-center justify-center p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-sm font-medium transition-colors shrink-0 cursor-pointer" title="รีเฟรชข้อมูล">
+            <i data-lucide="refresh-cw" id="refresh-lib-icon" class="w-4 h-4"></i>
+          </button>
+        </div>
       </div>
     </div>
 
@@ -3138,17 +3140,9 @@
         </div>
       </div>
 
-      <!-- Action Buttons (Touch-ready 44px+) -->
-      <div class="flex items-center gap-2 shrink-0 w-full lg:w-auto">
-        <button onclick="openCustomQuizModal()" class="min-h-[44px] flex-1 lg:flex-initial inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 active:scale-[0.98] text-slate-950 rounded-xl text-xs font-extrabold shadow-sm transition-all cursor-pointer whitespace-nowrap">
-          <i data-lucide="shuffle" class="w-4 h-4"></i>
-          <span>สุ่มชุดข้อสอบ</span>
-        </button>
-        <button onclick="switchPage('upload')" class="min-h-[44px] flex-1 lg:flex-initial inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-white/15 hover:bg-white/25 active:scale-[0.98] border border-white/35 rounded-xl text-xs font-bold text-white transition-all shadow-xs cursor-pointer whitespace-nowrap backdrop-blur-xs">
-          <i data-lucide="cloud-upload" class="w-4 h-4"></i>
-          <span>นำเข้าไฟล์</span>
-        </button>
-        <button onclick="loadUserDashboard(true)" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 bg-white/15 hover:bg-white/25 active:scale-[0.98] border border-white/30 rounded-xl text-xs font-bold text-white transition-all shadow-xs cursor-pointer shrink-0 backdrop-blur-xs" title="รีเฟรชสถิติ" aria-label="รีเฟรชสถิติ">
+      <!-- Compact Refresh Button Only (ตัดปุ่มสุ่มและนำเข้าไฟล์ออกเพื่อให้การ์ดบางลง) -->
+      <div class="flex items-center shrink-0 self-end lg:self-center">
+        <button onclick="loadUserDashboard(true)" class="min-h-[38px] min-w-[38px] sm:min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-white/15 hover:bg-white/25 active:scale-[0.98] border border-white/30 rounded-xl text-xs font-bold text-white transition-all shadow-xs cursor-pointer shrink-0 backdrop-blur-xs" title="รีเฟรชสถิติ" aria-label="รีเฟรชสถิติ">
           <i data-lucide="refresh-cw" id="dash-refresh-icon" class="w-4 h-4"></i>
           <span class="hidden sm:inline">รีเฟรช</span>
         </button>
@@ -13107,35 +13101,36 @@ if (typeof window !== 'undefined') {
       return;
     }
 
+    const hasGlobalWrong = !isGuest && s.wrongCount > 0;
     const summaryBarHtml = `
-      <div class="bg-gradient-to-r from-indigo-50/90 via-white to-sky-50/80 rounded-2xl border border-indigo-200/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
-        <div class="flex items-center gap-3 flex-wrap">
+      <div class="bg-gradient-to-r from-indigo-50/90 via-white to-sky-50/80 rounded-2xl border border-indigo-200/70 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+        <div class="flex items-center gap-3 min-w-0">
           <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-xs shrink-0">
             <i data-lucide="layers" class="w-5 h-5"></i>
           </div>
-          <div>
-            <div class="text-xs sm:text-sm font-extrabold text-slate-800">
+          <div class="min-w-0">
+            <div class="text-xs sm:text-sm font-extrabold text-slate-800 leading-snug">
               คลังข้อสอบพร้อมฝึกทำ <span class="text-brand-700">${(s.totalPool || 0).toLocaleString()} ข้อ</span>
               <span class="text-slate-400 font-semibold">• ${cats.length} หมวดหลัก</span>
             </div>
-            <div class="text-[11px] text-slate-500 mt-0.5">
+            <div class="text-[11px] text-slate-500 mt-0.5 leading-snug">
               ${isGuest
                 ? 'เลือกหมวดหมู่หรือหมวดย่อยที่ต้องการฝึกทำได้ทันที — เข้าสู่ระบบเพื่อบันทึกความคืบหน้าและซ่อมข้อผิด'
                 : `ทำไปแล้ว <b class="text-slate-800">${(s.uniqueSeen || 0).toLocaleString()}</b> / ${(s.totalPool || 0).toLocaleString()} ข้อ (${s.coveragePct || 0}%) • เหลือข้อใหม่ <b class="text-brand-700">${(s.unseenCount || 0).toLocaleString()}</b> ข้อ`}
             </div>
           </div>
         </div>
-        <div class="flex items-center gap-2 flex-wrap shrink-0">
-          ${!isGuest && s.wrongCount > 0 ? `
+        <div class="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto shrink-0">
+          ${hasGlobalWrong ? `
             <button type="button" onclick="openCustomQuizModal('wrong', null, ${Math.min(20, s.wrongCount)})"
-              class="px-3 py-2 rounded-xl text-xs font-extrabold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition-colors cursor-pointer inline-flex items-center gap-1.5">
-              <i data-lucide="wrench" class="w-3.5 h-3.5"></i>
-              <span>ซ่อมข้อผิด (${s.wrongCount})</span>
+              class="min-h-[40px] sm:min-h-0 px-3 py-2 rounded-xl text-xs font-extrabold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5">
+              <i data-lucide="wrench" class="w-3.5 h-3.5 shrink-0"></i>
+              <span class="truncate">ซ่อมข้อผิด (${s.wrongCount})</span>
             </button>` : ''}
           <button type="button" onclick="openCustomQuizModal('blueprint', null, 50)"
-            class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-brand-600 hover:bg-brand-700 text-white shadow-xs transition-colors cursor-pointer inline-flex items-center gap-1.5">
-            <i data-lucide="award" class="w-3.5 h-3.5"></i>
-            <span>จำลองสอบจริง (Blueprint)</span>
+            class="${hasGlobalWrong ? '' : 'col-span-2 '}min-h-[40px] sm:min-h-0 px-3.5 py-2 rounded-xl text-xs font-extrabold bg-brand-600 hover:bg-brand-700 text-white shadow-xs transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5">
+            <i data-lucide="award" class="w-3.5 h-3.5 shrink-0"></i>
+            <span class="truncate">จำลองสอบจริง</span>
           </button>
         </div>
       </div>
