@@ -1,0 +1,3936 @@
+// ==============================================================================
+// QuizSilo — Supabase Adapter, Auth Service & Client AI Extraction Engine
+// Architecture: Pure Standalone Vercel + Supabase
+// Compatibility: 100% Legacy google.script.run Proxy Wrapper Preserved
+// ==============================================================================
+
+// ==============================================================================
+// 1. CONFIGURATION & CONSTANTS
+// ==============================================================================
+const CONFIG = Object.freeze({
+  SUPABASE_URL: 'https://vtwlqtvyxtekuydlvpnb.supabase.co',
+  SUPABASE_ANON_KEY: 'sb_publishable_VXGHW32uZja6ppejX9-PaQ_R4XenjAD',
+  MODEL_EXTRACTION: 'google/gemini-3.8-flash',
+  MODEL_EXTRACTION_DOC: 'anthropic/claude-haiku-5.5',
+  MODEL_EXTRACTION_IMAGE: 'google/gemini-3.8-flash',
+  MODEL_SOLVER: 'anthropic/claude-haiku-5.5',
+  MODEL_VISION_PRO: 'google/gemini-3.1-pro-preview',
+  MODEL_FALLBACK: 'google/gemini-3-flash-preview',
+  ADMIN_EMAIL: 'chanathipauto1@gmail.com',
+  DEFAULT_CATEGORY: 'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน',
+  GUEST_MAX_FILES: 3,
+  GUEST_MAX_QUESTIONS: 100,
+  HEARTBEAT_INTERVAL_MS: 90_000,
+  ONLINE_THRESHOLD_MS: 5 * 60 * 1000,
+  DB_INSERT_CHUNK_SIZE: 50,
+  STORAGE_KEYS: Object.freeze({
+    GUEST_DEVICE_ID: 'quizsilo_guest_device_id',
+    GUEST_BATCH_IDS: 'quizsilo_guest_batch_ids',
+    ACTIVE_PROFILE: 'quizsilo_active_profile',
+    OPENROUTER_KEY: 'QUIZSILO_OPENROUTER_KEY'
+  })
+});
+
+const MAIN_CATEGORIES_LIST = Object.freeze([
+  'ความสามารถในการคิดวิเคราะห์',
+  'ทักษะภาษาอังกฤษ',
+  'ความรู้และลักษณะการเป็นข้าราชการที่ดี',
+  'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน',
+  'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)',
+  'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา',
+  'ข้อสอบรวมหลายหมวด'
+]);
+
+const SUB_CATEGORIES_MAP = Object.freeze({
+  'ความสามารถในการคิดวิเคราะห์': [
+    'การคิดวิเคราะห์เชิงภาษา',
+    'การคิดวิเคราะห์เชิงนามธรรม',
+    'การคิดวิเคราะห์เชิงปริมาณ'
+  ],
+  'ทักษะภาษาอังกฤษ': [
+    'Conversation',
+    'Grammar and Structure',
+    'Vocabulary',
+    'Reading'
+  ],
+  'ความรู้และลักษณะการเป็นข้าราชการที่ดี': [
+    'พ.ร.บ.ระเบียบบริหารราชการแผ่นดิน',
+    'พ.ร.ฎ.ว่าด้วยหลักเกณฑ์และวิธีการการบริหารกิจการบ้านเมืองที่ดี',
+    'พ.ร.บ.วิธีปฏิบัติราชการทางปกครอง',
+    'พ.ร.บ.มาตรฐานทางจริยธรรม',
+    'พ.ร.บ.ความรับผิดละเมิดของเจ้าหน้าที่',
+    'ป.อาญา พ.ศ. 2499 ในส่วนของความผิดต่อตำแหน่งหน้าที่ราชการ'
+  ],
+  'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน': [
+    'การเปลี่ยนแปลงบริบทของโลก สังคม และเศรษฐกิจพอเพียง',
+    'จิตวิทยาพัฒนาการ จิตวิทยาการศึกษา และจิตวิทยาให้คำปรึกษา',
+    'หลักสูตร ศาสตร์การสอน และเทคโนโลยีดิจิทัล',
+    'การวัดและประเมินผล และการวิจัยในชั้นเรียน',
+    'งานประกันคุณภาพการศึกษา'
+  ],
+  'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)': [
+    'ภาษาไทย',
+    'ภาษาอังกฤษ',
+    'คณิตศาสตร์',
+    'วิทยาศาสตร์',
+    'สังคมศึกษา',
+    'ปฐมวัย',
+    'อื่นๆ'
+  ],
+  'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา': [
+    'กฎหมายที่เกี่ยวข้องกับการการศึกษาและบุคลากร',
+    'แนวทางการปฏิรูปการศึกษา',
+    'ยุทธศาสตร์ชาติ แผนการศึกษาแห่งชาติ นโยบายและจุดเน้นกระทรวงศึกษาธิการ'
+  ],
+  'ข้อสอบรวมหลายหมวด': [
+    'ข้อสอบรวม ภาค ก',
+    'ข้อสอบรวม ภาค ข',
+    'ข้อสอบรวม ภาค ก และ ภาค ข'
+  ]
+});
+
+const CATEGORIES_LIST = MAIN_CATEGORIES_LIST;
+
+const ANSWER_NORMALIZE_MAP = Object.freeze({
+  A: 'ก', B: 'ข', C: 'ค', D: 'ง', E: 'จ', F: 'ฉ', G: 'ช', H: 'ซ',
+  '1': 'ก', '2': 'ข', '3': 'ค', '4': 'ง', '5': 'จ', '6': 'ฉ', '7': 'ช', '8': 'ซ',
+  '๑': 'ก', '๒': 'ข', '๓': 'ค', '๔': 'ง', '๕': 'จ', '๖': 'ฉ', '๗': 'ช', '๘': 'ซ'
+});
+
+// Shared In-Memory State
+const localFilesCache = Object.create(null);
+const activeQueueJobs = [];
+const pendingExtractionTasks = [];
+let isProcessingUploadQueue = false;
+let currentSupabaseUser = null;
+
+// Initialize Supabase Client (exposed globally for frontend compatibility)
+const sbClient = (() => {
+  if (typeof supabase !== 'undefined' && typeof supabase.createClient === 'function') {
+    return supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
+  }
+  if (typeof window !== 'undefined' && typeof window.supabase?.createClient === 'function') {
+    return window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
+  }
+  return null;
+})();
+
+if (typeof window !== 'undefined') {
+  window.sbClient = sbClient;
+  window.QUIZSILO_MAIN_CATEGORIES = MAIN_CATEGORIES_LIST;
+  window.QUIZSILO_SUB_CATEGORIES_MAP = SUB_CATEGORIES_MAP;
+}
+
+// ==============================================================================
+// 2. CORE UTILITIES & HTTP HELPERS
+// ==============================================================================
+const isHttpEnvironment = () =>
+  typeof window !== 'undefined' && Boolean(window.location?.protocol?.startsWith('http'));
+
+const requireSupabaseClient = () => {
+  if (!sbClient) throw new Error('sbClient is not initialized');
+  return sbClient;
+};
+
+const getActiveProfile = (explicitProfile = null) => {
+  if (explicitProfile) return explicitProfile;
+  if (typeof currentUserProfile !== 'undefined' && currentUserProfile) return currentUserProfile;
+  return (typeof window !== 'undefined' && window.currentUserProfile) || null;
+};
+
+const setActiveProfile = (profile) => {
+  if (typeof window !== 'undefined') {
+    window.currentUserProfile = profile;
+  }
+  if (typeof currentUserProfile !== 'undefined') {
+    currentUserProfile = profile;
+  }
+};
+
+const safeCallGlobal = (fnName, ...args) => {
+  try {
+    const fn = typeof window !== 'undefined' ? window[fnName] : null;
+    if (typeof fn === 'function') return fn(...args);
+  } catch (err) {
+    console.warn(`Global callback "${fnName}" warning:`, err);
+  }
+  return undefined;
+};
+
+const notifySuccess = (ctx, data) => {
+  if (typeof ctx?._successHandler === 'function') ctx._successHandler(data);
+  return data;
+};
+
+const notifyFailure = (ctx, err, fallbackReturn) => {
+  if (typeof ctx?._failureHandler === 'function') ctx._failureHandler(err);
+  return fallbackReturn;
+};
+
+const resolveUserId = (profile) =>
+  profile && !profile.isGuest && profile.uuid ? profile.uuid : null;
+
+function extractApiErrorText(errData, fallback) {
+  if (!errData) return fallback;
+  if (typeof errData === 'string') return errData;
+  const raw = errData.error ?? errData.message ?? errData.details ?? errData;
+  if (typeof raw === 'string') return raw;
+  if (raw && typeof raw === 'object') {
+    if (typeof raw.message === 'string') return raw.message;
+    if (typeof raw.error === 'string') return raw.error;
+    try {
+      return JSON.stringify(raw);
+    } catch (_) {
+      return fallback;
+    }
+  }
+  return fallback;
+}
+
+async function fetchJsonApi(url, { method = 'GET', body = null, headers = {} } = {}) {
+  if (!isHttpEnvironment()) return null;
+
+  const init = { method, headers: { ...headers } };
+  if (body !== null) {
+    init.headers['Content-Type'] = 'application/json';
+    init.body = JSON.stringify(body);
+  }
+
+  const resp = await fetch(url, init);
+  if (!resp.ok) {
+    const errData = await resp.json().catch(() => ({}));
+    throw new Error(extractApiErrorText(errData, `HTTP ${resp.status}`));
+  }
+  return resp.json();
+}
+
+async function callOpenRouterApi(payload, title = 'QuizSilo') {
+  let lastErr = null;
+  const reqPayload = { ...payload };
+  if (typeof reqPayload.model === 'string' && reqPayload.model.startsWith('anthropic/') && reqPayload.response_format) {
+    delete reqPayload.response_format;
+  }
+
+  // 1. Primary: Vercel Serverless Function (/api/openrouter)
+  if (isHttpEnvironment()) {
+    try {
+      const resp = await fetch('/api/openrouter', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Title': title },
+        body: JSON.stringify(reqPayload)
+      });
+      if (resp.ok) return await resp.json();
+
+      const errData = await resp.json().catch(() => ({}));
+      const errMsg = extractApiErrorText(errData, `Vercel API error HTTP ${resp.status}`);
+      if (
+        (resp.status === 404 || /no longer available|not a valid model|does not exist/i.test(errMsg)) &&
+        reqPayload?.model &&
+        reqPayload.model !== CONFIG.MODEL_FALLBACK
+      ) {
+        const retryResp = await fetch('/api/openrouter', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Title': title },
+          body: JSON.stringify({ ...reqPayload, model: CONFIG.MODEL_FALLBACK })
+        });
+        if (retryResp.ok) return await retryResp.json();
+      }
+      lastErr = new Error(errMsg);
+    } catch (apiErr) {
+      lastErr = apiErr;
+    }
+  }
+
+  // 2. Fallback: Direct OpenRouter call if custom key exists in localStorage
+  let localKey = '';
+  try {
+    localKey = typeof localStorage !== 'undefined'
+      ? localStorage.getItem(CONFIG.STORAGE_KEYS.OPENROUTER_KEY) || ''
+      : '';
+  } catch {
+    localKey = '';
+  }
+
+  if (localKey) {
+    const directResp = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${localKey}`,
+        'Content-Type': 'application/json',
+        'HTTP-Referer': (typeof window !== 'undefined' && window.location?.origin) || '',
+        'X-Title': title
+      },
+      body: JSON.stringify(payload)
+    });
+    if (directResp.ok) return await directResp.json();
+
+    const directErr = await directResp.text();
+    throw new Error(`OpenRouter API Direct Error: ${directErr}`);
+  }
+
+  if (lastErr) throw lastErr;
+  throw new Error(
+    'ยังไม่ได้ตั้งค่า OPENROUTER_API_KEY ใน Vercel Environment Variables กรุณาไปที่ Project Settings > Environment Variables บน Vercel'
+  );
+}
+
+function normalizeAnswerText(raw) {
+  const cleaned = String(raw || '')
+    .replace(/[\s.)([\]{}]/g, '')
+    .replace(/^ข้อ/, '')
+    .trim();
+  const upper = cleaned.toUpperCase();
+  if (upper === 'FREE' || cleaned === 'ฟรี' || cleaned === 'ข้อฟรี') return 'FREE';
+  return ANSWER_NORMALIZE_MAP[upper] || cleaned;
+}
+
+function getQuestionFingerprint(q) {
+  if (!q) return 'id:unknown';
+  const rawQuestionText = String(q.question_text ?? q.text ?? '');
+  const hasImg = /\[IMG:[^\]]*\]/i.test(rawQuestionText);
+  const cleanedQ = rawQuestionText
+    .replace(/\[IMG:[^\]]*\]/gi, '')
+    .replace(/[\u200B-\u200D\uFEFF\u00AD\u2060]/g, '')
+    .trim()
+    .replace(/^(?:ข้อ(?:ที่)?\s*[\d๐-๙]+(?:\s*[.):](?!\d))?\s*|(?:\(\s*[\d๐-๙]+\s*\)|(?:q\.?\s*)?[\d๐-๙]+\s*[.):](?!\d))\s*)/i, '');
+  const normQ = cleanedQ.replace(/\s+/g, '').toLowerCase();
+  const normA = String(q.choice_a ?? q.a ?? '')
+    .replace(/\[IMG:[^\]]*\]/gi, '')
+    .replace(/[\u200B-\u200D\uFEFF\u00AD\u2060]/g, '')
+    .replace(/\s+/g, '')
+    .toLowerCase();
+  const normB = String(q.choice_b ?? q.b ?? '')
+    .replace(/\[IMG:[^\]]*\]/gi, '')
+    .replace(/[\u200B-\u200D\uFEFF\u00AD\u2060]/g, '')
+    .replace(/\s+/g, '')
+    .toLowerCase();
+
+  const meaningfulLen = normQ.length + normA.length + normB.length;
+  if (meaningfulLen < 8 || (hasImg && normQ.length < 8)) {
+    return `id:${q.id ?? ''}`;
+  }
+  return `${normQ}|${normA}|${normB}`;
+}
+
+function deduplicateQuestionsPool(questions, statusMap) {
+  const list = Array.isArray(questions) ? questions : [];
+  const groups = new Map();
+
+  for (let i = 0; i < list.length; i++) {
+    const q = list[i];
+    if (!q) continue;
+    const fp = getQuestionFingerprint(q);
+    let group = groups.get(fp);
+    if (!group) {
+      group = [];
+      groups.set(fp, group);
+    }
+    group.push(q);
+  }
+
+  const canonicalQuestions = [];
+  const mergedStatusMap = new Map();
+  const hasStatusMap = statusMap instanceof Map;
+
+  const toTimestamp = (iso) => {
+    if (!iso) return 0;
+    const parsed = Date.parse(iso);
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
+
+  groups.forEach((group) => {
+    let canonical = group[0];
+    let bestExplLen = String(canonical.explanation || '').trim().length;
+
+    for (let i = 1; i < group.length; i++) {
+      const candidate = group[i];
+      const explLen = String(candidate.explanation || '').trim().length;
+      if (explLen > 0 && (bestExplLen === 0 || explLen > bestExplLen)) {
+        canonical = candidate;
+        bestExplLen = explLen;
+      }
+    }
+
+    canonicalQuestions.push(canonical);
+
+    if (hasStatusMap) {
+      let latestStatus = null;
+      let latestTs = -1;
+      for (let i = 0; i < group.length; i++) {
+        const st = statusMap.get(group[i].id);
+        if (!st) continue;
+        const ts = toTimestamp(st.updatedAt);
+        if (
+          !latestStatus ||
+          ts > latestTs ||
+          (ts === latestTs && String(st.updatedAt || '') > String(latestStatus.updatedAt || ''))
+        ) {
+          latestStatus = st;
+          latestTs = ts;
+        }
+      }
+      if (latestStatus) {
+        mergedStatusMap.set(canonical.id, latestStatus);
+      }
+    }
+  });
+
+  const duplicateCount = Math.max(0, list.length - canonicalQuestions.length);
+  return { canonicalQuestions, mergedStatusMap, duplicateCount };
+}
+
+function safeParseJsonString(raw) {
+  const cleaned = String(raw || '')
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/```\s*$/i, '')
+    .trim();
+
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    const match = cleaned.match(/\{[\s\S]*\}/);
+    if (match) {
+      try {
+        return JSON.parse(match[0]);
+      } catch {
+        // fall through to throw
+      }
+    }
+    throw new Error('ไม่สามารถแปลงข้อมูล JSON จาก AI ได้ (ปัญหาโครงสร้าง)');
+  }
+}
+
+function decodeBase64ToUtf8(base64Str) {
+  try {
+    const binary = atob(base64Str);
+    const bytes = Uint8Array.from(binary, (ch) => ch.charCodeAt(0));
+    return new TextDecoder('utf-8').decode(bytes);
+  } catch {
+    try {
+      return atob(base64Str);
+    } catch {
+      return '';
+    }
+  }
+}
+
+async function fetchProfilesMap(userIds, seedMap = {}) {
+  const map = { ...seedMap };
+  const missingIds = [...new Set((userIds || []).filter((id) => id && !map[id]))];
+  if (missingIds.length === 0 || !sbClient) return map;
+
+  try {
+    const { data: profiles } = await sbClient
+      .from('profiles')
+      .select('id, nickname, display_name, avatar')
+      .in('id', missingIds);
+    (profiles || []).forEach((p) => {
+      map[p.id] = p;
+    });
+  } catch (err) {
+    console.warn('fetchProfilesMap warning:', err?.message || err);
+  }
+  return map;
+}
+
+async function chunkInsert(table, rows, chunkSize = CONFIG.DB_INSERT_CHUNK_SIZE) {
+  const client = requireSupabaseClient();
+  for (let i = 0; i < rows.length; i += chunkSize) {
+    const { error } = await client.from(table).insert(rows.slice(i, i + chunkSize));
+    if (error) throw error;
+  }
+}
+
+function formatThaiDateTimeShort(isoOrDate) {
+  const d = new Date(isoOrDate);
+  if (Number.isNaN(d.getTime())) return '-';
+  return `${d.toLocaleDateString('th-TH')} ${d.toLocaleTimeString('th-TH', {
+    hour: '2-digit',
+    minute: '2-digit'
+  })}`;
+}
+
+// ==============================================================================
+// 3. AUTH SERVICE & GUEST DEVICE ID
+// ==============================================================================
+function getOrCreateGuestDeviceId() {
+  const generateId = () => `GUEST-${Math.random().toString(36).substring(2, 9).toUpperCase()}`;
+  try {
+    let deviceId = localStorage.getItem(CONFIG.STORAGE_KEYS.GUEST_DEVICE_ID) || '';
+    if (!deviceId) {
+      deviceId = generateId();
+      localStorage.setItem(CONFIG.STORAGE_KEYS.GUEST_DEVICE_ID, deviceId);
+    }
+    return deviceId;
+  } catch {
+    return generateId();
+  }
+}
+
+function buildGuestProfile() {
+  return {
+    uuid: getOrCreateGuestDeviceId(),
+    name: 'ผู้ใช้ทั่วไป (Guest)',
+    email: '',
+    avatar: '👤',
+    avatarUrl: null,
+    role: 'guest',
+    scanCredits: 10,
+    isGuest: true,
+    nickname: '',
+    age_group: '',
+    occupation: '',
+    target_exams: '',
+    referral_source: '',
+    is_onboarded: false
+  };
+}
+
+const AuthService = {
+  async signInWithGoogle() {
+    try {
+      if (!sbClient) {
+        if (typeof Swal !== 'undefined') {
+          Swal.fire('ข้อผิดพลาด', 'ไม่สามารถเชื่อมต่อ Supabase ได้ กรุณารีเฟรชหน้าเว็บ', 'error');
+        }
+        return;
+      }
+      try {
+        localStorage.removeItem(CONFIG.STORAGE_KEYS.ACTIVE_PROFILE);
+        localStorage.setItem('quizsilo_auth_switching', 'true');
+      } catch (e) {}
+      const { error } = await sbClient.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: window.location.origin,
+          queryParams: { prompt: 'select_account' }
+        }
+      });
+      if (error) throw error;
+    } catch (err) {
+      console.error('Google Sign In Error:', err);
+      if (typeof Swal !== 'undefined') {
+        Swal.fire('เข้าสู่ระบบไม่สำเร็จ', err?.message || String(err), 'error');
+      }
+    }
+  },
+
+  async signUpWithEmail(email, password, displayName) {
+    try {
+      if (!sbClient) throw new Error('ไม่สามารถเชื่อมต่อ Supabase ได้ กรุณารีเฟรชหน้าเว็บ');
+      const cleanEmail = (email || '').trim().toLowerCase();
+      const cleanName = (displayName || '').trim();
+      const cleanPass = (password || '').trim();
+
+      if (!cleanEmail || !cleanPass) throw new Error('กรุณากรอกอีเมลและรหัสผ่านให้ครบถ้วน');
+      if (cleanPass.length < 6) throw new Error('รหัสผ่านต้องมีความยาวอย่างน้อย 6 ตัวอักษร');
+
+      try {
+        localStorage.removeItem(CONFIG.STORAGE_KEYS.ACTIVE_PROFILE);
+        localStorage.setItem('quizsilo_auth_switching', 'true');
+      } catch (e) {}
+
+      const { data, error } = await sbClient.auth.signUp({
+        email: cleanEmail,
+        password: cleanPass,
+        options: {
+          data: {
+            full_name: cleanName || cleanEmail.split('@')[0],
+            name: cleanName || cleanEmail.split('@')[0]
+          }
+        }
+      });
+      if (error) throw error;
+
+      if (data?.session?.user) {
+        await this.syncAuthWithProfile(data.session.user);
+      }
+      return { success: true, user: data?.user, session: data?.session };
+    } catch (err) {
+      console.error('Email Sign Up Error:', err);
+      try {
+        localStorage.removeItem('quizsilo_auth_switching');
+      } catch (e) {}
+      throw err;
+    }
+  },
+
+  async signInWithEmail(email, password) {
+    try {
+      if (!sbClient) throw new Error('ไม่สามารถเชื่อมต่อ Supabase ได้ กรุณารีเฟรชหน้าเว็บ');
+      const cleanEmail = (email || '').trim().toLowerCase();
+      const cleanPass = (password || '').trim();
+
+      if (!cleanEmail || !cleanPass) throw new Error('กรุณากรอกอีเมลและรหัสผ่านให้ครบถ้วน');
+
+      try {
+        localStorage.removeItem(CONFIG.STORAGE_KEYS.ACTIVE_PROFILE);
+        localStorage.setItem('quizsilo_auth_switching', 'true');
+      } catch (e) {}
+
+      const { data, error } = await sbClient.auth.signInWithPassword({
+        email: cleanEmail,
+        password: cleanPass
+      });
+      if (error) throw error;
+
+      if (data?.session?.user) {
+        await this.syncAuthWithProfile(data.session.user);
+      }
+      return { success: true, user: data?.user, session: data?.session };
+    } catch (err) {
+      console.error('Email Sign In Error:', err);
+      try {
+        localStorage.removeItem('quizsilo_auth_switching');
+      } catch (e) {}
+      throw err;
+    }
+  },
+
+  async signOutUser() {
+    try {
+      if (sbClient) await sbClient.auth.signOut();
+      localStorage.removeItem(CONFIG.STORAGE_KEYS.ACTIVE_PROFILE);
+      localStorage.removeItem('quizsilo_auth_switching');
+    } catch (err) {
+      console.error('Sign Out Error:', err);
+    } finally {
+      window.location.reload();
+    }
+  },
+
+  async touchHeartbeat(userId) {
+    if (!sbClient || !userId) return;
+    try {
+      await sbClient
+        .from('profiles')
+        .update({ last_seen_at: new Date().toISOString() })
+        .eq('id', userId);
+    } catch {
+      // Non-critical presence update
+    }
+  },
+
+  async resolveEffectiveRole(profile) {
+    let role = profile?.role || 'student';
+    if (!profile?.id) return role;
+
+    if (window._cachedRoleMap && window._cachedRoleMap[profile.id]) {
+      return window._cachedRoleMap[profile.id];
+    }
+
+    try {
+      if (sbClient) {
+        const { data: roleRecords } = await sbClient
+          .from('scan_ledger')
+          .select('status')
+          .eq('user_id', profile.id)
+          .like('status', 'SYSTEM_ROLE:%')
+          .order('created_at', { ascending: false })
+          .limit(1);
+
+        if (roleRecords?.length > 0) {
+          role = roleRecords[0].status.replace('SYSTEM_ROLE:', '');
+        }
+      }
+    } catch {
+      // Ignore fallback lookup failure
+    }
+    return role;
+  },
+
+  async resolveEffectiveQuota(profile) {
+    let bonusFiles = 0;
+    let bonusQuestions = 0;
+    let resetAt = null;
+    if (!profile?.id) return { bonusFiles, bonusQuestions, resetAt };
+
+    if (window._cachedQuotaMap && window._cachedQuotaMap[profile.id]) {
+      const p = window._cachedQuotaMap[profile.id];
+      return {
+        bonusFiles: Number(p.bonusFiles || 0),
+        bonusQuestions: Number(p.bonusQuestions || 0),
+        resetAt: p.resetAt || null
+      };
+    }
+
+    // Direct fast query to scan_ledger for this specific user (<50ms)
+    try {
+      if (sbClient) {
+        const { data: quotaRecords } = await sbClient
+          .from('scan_ledger')
+          .select('status')
+          .eq('user_id', profile.id)
+          .like('status', 'SYSTEM_QUOTA:%')
+          .order('created_at', { ascending: false })
+          .limit(1);
+
+        if (quotaRecords?.length > 0) {
+          const raw = quotaRecords[0].status.replace('SYSTEM_QUOTA:', '');
+          const p = JSON.parse(raw);
+          bonusFiles = Number(p.bonusFiles || 0);
+          bonusQuestions = Number(p.bonusQuestions || 0);
+          resetAt = p.resetAt || null;
+          return { bonusFiles, bonusQuestions, resetAt };
+        }
+      }
+    } catch {
+      // Ignore fallback lookup failure
+    }
+
+    return { bonusFiles, bonusQuestions, resetAt };
+  },
+
+  async syncAuthWithProfile(authUser) {
+    currentSupabaseUser = authUser;
+
+    if (!authUser) {
+      setActiveProfile(buildGuestProfile());
+      try {
+        localStorage.removeItem('quizsilo_auth_switching');
+      } catch (e) {}
+      if (typeof window !== 'undefined') window._isAuthSyncing = false;
+      safeCallGlobal('showAuthSyncLoading', false);
+      safeCallGlobal('updateNavbarProfile');
+      return;
+    }
+
+    const isExplicitSwitch = (typeof localStorage !== 'undefined' && localStorage.getItem('quizsilo_auth_switching') === 'true') || 
+                             (typeof window !== 'undefined' && window.location.hash.includes('access_token='));
+    const currentProf = getActiveProfile();
+    const isSameUser = currentProf && !currentProf.isGuest && currentProf.uuid === authUser.id;
+
+    // Only show the blocking sync overlay if this is a fresh/explicit login or switching accounts!
+    if (!isSameUser || isExplicitSwitch) {
+      safeCallGlobal('showAuthSyncLoading', true);
+      if (typeof window !== 'undefined') window._isAuthSyncing = true;
+    }
+
+    // Throttle silent background sync for the same user (maximum once every 3 minutes)
+    const now = Date.now();
+    if (isSameUser && !isExplicitSwitch) {
+      if (now - (window._lastAuthSyncTime || 0) < 180000) {
+        return; // Already synced recently, skip!
+      }
+    }
+    if (typeof window !== 'undefined') window._lastAuthSyncTime = now;
+
+    const googlePhotoUrl = authUser.user_metadata?.avatar_url || authUser.user_metadata?.picture || null;
+    const isAdminEmail = authUser.email === CONFIG.ADMIN_EMAIL;
+
+    if (!isSameUser) {
+      const optimisticProfile = {
+        uuid: authUser.id,
+        name: authUser.user_metadata?.full_name || authUser.user_metadata?.name || authUser.email?.split('@')[0] || 'ผู้ฝึกซ้อม',
+        email: authUser.email || '',
+        avatar: googlePhotoUrl || '👤',
+        avatarUrl: googlePhotoUrl && googlePhotoUrl.startsWith('http') ? googlePhotoUrl : null,
+        role: isAdminEmail ? 'admin' : 'student', // CRITICAL: NEVER inherit admin from previous profile!
+        scanCredits: 500,
+        bonusFiles: 0,
+        bonusQuestions: 0,
+        resetAt: null,
+        isGuest: false,
+        is_onboarded: true
+      };
+      setActiveProfile(optimisticProfile);
+      try {
+        localStorage.setItem(CONFIG.STORAGE_KEYS.ACTIVE_PROFILE, JSON.stringify(optimisticProfile));
+      } catch (e) {}
+      safeCallGlobal('updateNavbarProfile');
+    }
+
+    try {
+      const client = requireSupabaseClient();
+
+      // Parallelize profile query, role resolution, and quota lookup for lightning-fast loading
+      const [profileRes, effectiveRole, effectiveQuota] = await Promise.all([
+        client.from('profiles').select('*').eq('id', authUser.id).single(),
+        this.resolveEffectiveRole({ id: authUser.id, role: isAdminEmail ? 'admin' : 'student' }),
+        this.resolveEffectiveQuota({ id: authUser.id })
+      ]);
+
+      let profile = profileRes?.data;
+      const error = profileRes?.error;
+
+      if (error && error.code === 'PGRST116') {
+        const { data: created, error: insertErr } = await client
+          .from('profiles')
+          .insert({
+            id: authUser.id,
+            email: authUser.email,
+            display_name:
+              authUser.user_metadata?.full_name ||
+              authUser.user_metadata?.name ||
+              authUser.email.split('@')[0],
+            avatar: googlePhotoUrl || '👤',
+            role: isAdminEmail ? 'admin' : 'student',
+            scan_credits: 500,
+            is_onboarded: false,
+            last_seen_at: new Date().toISOString()
+          })
+          .select()
+          .single();
+
+        if (!insertErr && created) profile = created;
+      }
+
+      if (profile) {
+        if (googlePhotoUrl && (!profile.avatar || !profile.avatar.startsWith('http'))) {
+          client.from('profiles').update({ avatar: googlePhotoUrl }).eq('id', profile.id).catch(() => {});
+          profile.avatar = googlePhotoUrl;
+        }
+
+        // Fire heartbeat asynchronously in background without blocking UI
+        this.touchHeartbeat(profile.id).catch(() => {});
+
+        const effectiveAvatar =
+          profile.avatar?.startsWith('http') ? profile.avatar : googlePhotoUrl || '👤';
+
+        const mappedProfile = {
+          uuid: profile.id,
+          name: profile.nickname || profile.display_name || profile.email.split('@')[0],
+          email: profile.email,
+          avatar: effectiveAvatar,
+          avatarUrl: effectiveAvatar.startsWith('http') ? effectiveAvatar : null,
+          role: effectiveRole,
+          bonusFiles: effectiveQuota.bonusFiles,
+          bonusQuestions: effectiveQuota.bonusQuestions,
+          resetAt: effectiveQuota.resetAt,
+          scanCredits: profile.scan_credits ?? 500,
+          isGuest: false,
+          nickname: profile.nickname || '',
+          age_group: profile.age_group || '',
+          occupation: profile.occupation || '',
+          target_exams: profile.target_exams || '',
+          referral_source: profile.referral_source || '',
+          is_onboarded: Boolean(profile.is_onboarded)
+        };
+
+        setActiveProfile(mappedProfile);
+        try {
+          localStorage.setItem(CONFIG.STORAGE_KEYS.ACTIVE_PROFILE, JSON.stringify(mappedProfile));
+          localStorage.removeItem('quizsilo_auth_switching');
+        } catch {
+          // Ignore storage quota errors
+        }
+
+        if (typeof window !== 'undefined') window._isAuthSyncing = false;
+        safeCallGlobal('showAuthSyncLoading', false);
+        safeCallGlobal('updateNavbarProfile');
+        safeCallGlobal('checkOnboardingStatus');
+        safeCallGlobal('renderBatches'); // Re-renders batches to accurately hide/show admin actions
+      }
+    } catch (err) {
+      console.error('syncAuthWithProfile error:', err);
+      if (typeof window !== 'undefined') window._isAuthSyncing = false;
+      safeCallGlobal('showAuthSyncLoading', false);
+    }
+
+    const pageDash = typeof document !== 'undefined' ? document.getElementById('page-dashboard') : null;
+    if (pageDash && !pageDash.classList.contains('hidden') && (!isSameUser || isExplicitSwitch)) {
+      safeCallGlobal('loadUserDashboard', true);
+    }
+  }
+};
+
+// Expose Global Auth Hooks & Presence Monitors
+if (typeof window !== 'undefined') {
+  window.signInWithGoogle = () => AuthService.signInWithGoogle();
+  window.signOutUser = () => AuthService.signOutUser();
+  window.signUpWithEmail = (email, pass, name) => AuthService.signUpWithEmail(email, pass, name);
+  window.signInWithEmail = (email, pass) => AuthService.signInWithEmail(email, pass);
+  if (typeof window.handleGoogleLogin !== 'function') {
+    window.handleGoogleLogin = window.signInWithGoogle;
+  }
+
+  setInterval(() => {
+    const prof = getActiveProfile();
+    if (prof && !prof.isGuest && prof.uuid) {
+      AuthService.touchHeartbeat(prof.uuid);
+    }
+  }, CONFIG.HEARTBEAT_INTERVAL_MS);
+
+  const initAuthSync = async () => {
+    if (!sbClient) return;
+    try {
+      const { data: { session } } = await sbClient.auth.getSession();
+      await AuthService.syncAuthWithProfile(session?.user || null);
+
+      sbClient.auth.onAuthStateChange(async (event, nextSession) => {
+        if (event === 'TOKEN_REFRESHED') {
+          currentSupabaseUser = nextSession?.user || null;
+          return;
+        }
+        await AuthService.syncAuthWithProfile(nextSession?.user || null);
+      });
+    } catch (err) {
+      console.warn('Auth check error:', err);
+    }
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initAuthSync);
+  } else {
+    initAuthSync();
+  }
+}
+
+// ==============================================================================
+// 4. BATCHES & QUESTIONS SERVICE
+// ==============================================================================
+const BatchesQuestionsService = {
+  async getExamBatches() {
+    try {
+      let batches = null;
+      let profileMap = {};
+
+      // 1. Prefer Serverless API
+      try {
+        const apiData = await fetchJsonApi('/api/batches-list');
+        if (apiData?.success && Array.isArray(apiData.batches)) {
+          batches = apiData.batches;
+          profileMap = apiData.profileMap || {};
+          if (apiData.quotaMap) window._cachedQuotaMap = apiData.quotaMap;
+          if (apiData.roleMap) window._cachedRoleMap = apiData.roleMap;
+
+          // Sync current active profile quota and role immediately
+          const activeProf = getActiveProfile();
+          if (activeProf && activeProf.uuid) {
+            let changed = false;
+            if (apiData.quotaMap && apiData.quotaMap[activeProf.uuid]) {
+              const q = apiData.quotaMap[activeProf.uuid];
+              activeProf.bonusFiles = q.bonusFiles || 0;
+              activeProf.bonusQuestions = q.bonusQuestions || 0;
+              activeProf.resetAt = q.resetAt || null;
+              changed = true;
+            }
+            if (apiData.roleMap && apiData.roleMap[activeProf.uuid]) {
+              activeProf.role = apiData.roleMap[activeProf.uuid];
+              changed = true;
+            }
+            if (changed) {
+              setActiveProfile(activeProf);
+              try {
+                localStorage.setItem(CONFIG.STORAGE_KEYS.ACTIVE_PROFILE, JSON.stringify(activeProf));
+              } catch (e) {}
+              if (typeof currentUserProfile !== 'undefined' && currentUserProfile && currentUserProfile.uuid === activeProf.uuid) {
+                currentUserProfile.bonusFiles = activeProf.bonusFiles;
+                currentUserProfile.bonusQuestions = activeProf.bonusQuestions;
+                currentUserProfile.resetAt = activeProf.resetAt;
+                currentUserProfile.role = activeProf.role;
+              }
+              if (typeof updateUserTierAndQuotaUI === 'function') {
+                updateUserTierAndQuotaUI();
+              }
+            }
+          }
+        }
+      } catch (apiErr) {
+        console.warn('/api/batches-list failed, falling back to direct client query:', apiErr);
+      }
+
+      // 2. Fallback to direct Supabase query
+      if (!batches) {
+        const client = requireSupabaseClient();
+        const { data, error } = await client
+          .from('batches')
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (error) throw error;
+        batches = data || [];
+        profileMap = await fetchProfilesMap(batches.map((b) => b.user_id));
+      }
+
+      // Cache source_files in memory for instant Review preview
+      batches.forEach((b) => {
+        if (Array.isArray(b.source_files)) {
+          b.source_files.forEach((f) => {
+            if (f?.id) localFilesCache[f.id] = f;
+          });
+        }
+      });
+
+      // Fetch attempted profiles per batch
+      let batchAttemptsMap = {};
+      try {
+        const atData = await fetchJsonApi('/api/batch-attempts');
+        if (atData?.batchAttempts) {
+          batchAttemptsMap = atData.batchAttempts;
+        }
+      } catch (atErr) {
+        console.warn('Could not fetch /api/batch-attempts:', atErr);
+      }
+
+      if (Object.keys(batchAttemptsMap).length === 0 && sbClient) {
+        try {
+          const { data: attempts } = await sbClient
+            .from('exam_attempts')
+            .select('batch_id, user_id, score, total_questions, percent');
+
+          if (attempts?.length > 0) {
+            const attProfMap = await fetchProfilesMap(
+              attempts.map((a) => a.user_id),
+              profileMap
+            );
+            attempts.forEach((a) => {
+              if (!a.batch_id || !a.user_id) return;
+              if (!batchAttemptsMap[a.batch_id]) batchAttemptsMap[a.batch_id] = [];
+              if (batchAttemptsMap[a.batch_id].some((x) => x.userId === a.user_id)) return;
+
+              const prof = attProfMap[a.user_id];
+              batchAttemptsMap[a.batch_id].push({
+                userId: a.user_id,
+                name: prof?.nickname || prof?.display_name || 'ผู้ใช้',
+                avatar: prof?.avatar || '👤',
+                percent: `${Number(a.percent || 0).toFixed(0)}%`,
+                scoreText: `${a.score || 0}/${a.total_questions || 0}`
+              });
+            });
+          }
+        } catch (directErr) {
+          console.warn('Direct attempt query fallback info:', directErr?.message || directErr);
+        }
+      }
+
+      const activeProf = getActiveProfile();
+      const currentUserId = activeProf?.uuid || null;
+      const myAttemptsMap = {};
+
+      if (currentUserId && sbClient) {
+        try {
+          const { data: myAttempts } = await sbClient
+            .from('exam_attempts')
+            .select('batch_id, score, total_questions, percent, time_spent_str, created_at')
+            .eq('user_id', currentUserId)
+            .order('created_at', { ascending: false });
+
+          if (myAttempts && myAttempts.length > 0) {
+            myAttempts.forEach((att) => {
+              if (att.batch_id && !myAttemptsMap[att.batch_id]) {
+                myAttemptsMap[att.batch_id] = att;
+              }
+            });
+          }
+        } catch (myAttErr) {
+          console.warn('Could not load user attempts for batches:', myAttErr);
+        }
+      }
+
+      const mapped = batches.map((b, idx) => {
+        const uploader = profileMap[b.user_id];
+        const sourceFileIds = Array.isArray(b.source_files) ? b.source_files.filter(f => f && f.id).map((f) => f.id) : [];
+        const metaObj = Array.isArray(b.source_files) ? (b.source_files.find(f => f && f._meta) || {}) : {};
+        const isHidden = Boolean(metaObj.is_hidden);
+        const isFeatured = Boolean(metaObj.is_featured);
+        const autoHidden = Boolean(metaObj.auto_hidden || Number(metaObj.flag_count) >= 10);
+        const flagCount = Number(metaObj.flag_count || 0);
+        const ratingAvg = Number(metaObj.rating_avg || 0);
+        const ratingCount = Number(metaObj.rating_count || 0);
+        const totalQ = b.total_questions || 0;
+        const isAllVerified = Boolean(b.is_verified);
+
+        const myAttempt = b.id ? myAttemptsMap[b.id] : null;
+        const myAttemptDate = myAttempt
+          ? `${formatThaiDateTimeShort(myAttempt.created_at)}|${myAttempt.time_spent_str || ''}`
+          : '-';
+        const myCorrect = myAttempt ? myAttempt.score : '-';
+        const myWrong = myAttempt ? Math.max(0, (myAttempt.total_questions || totalQ) - (myAttempt.score || 0)) : '-';
+        const myScorePercent = myAttempt ? `${Number(myAttempt.percent || 0).toFixed(1)}%` : '-';
+
+        return {
+          rowIndex: idx + 1,
+          batchId: b.id,
+          userId: b.user_id,
+          batchName: b.batch_name,
+          createdAt: new Date(b.created_at).toLocaleDateString('th-TH'),
+          rawCreatedAt: b.created_at,
+          totalQuestions: totalQ,
+          lastAttemptDate: myAttemptDate,
+          correctCount: myCorrect,
+          wrongCount: myWrong,
+          scorePercent: myScorePercent,
+          batchCategory: b.batch_category,
+          publicFolder: b.public_folder || null,
+          personalFolder: b.personal_folder || null,
+          sourceSummary: 'Supabase Cloud',
+          fileType: b.file_type || 'DOCUMENT',
+          savedState: '',
+          sourceFiles: JSON.stringify(sourceFileIds),
+          isVerified: isAllVerified,
+          verifiedSummary: isAllVerified ? `${totalQ}/${totalQ}` : `0/${totalQ}`,
+          isCustomQuiz: b.file_type === 'CUSTOM_QUIZ',
+          isHidden: isHidden,
+          isFeatured: isFeatured,
+          autoHidden: autoHidden,
+          flagCount: flagCount,
+          ratingAvg: ratingAvg,
+          ratingCount: ratingCount,
+          uploader: {
+            avatar: uploader?.avatar?.startsWith('http') ? uploader.avatar : uploader?.avatar || '👤',
+            name: uploader?.nickname || uploader?.display_name || 'ระบบส่วนกลาง'
+          },
+          attemptedProfiles: batchAttemptsMap[b.id] || []
+        };
+      });
+
+      return notifySuccess(this, mapped);
+    } catch (err) {
+      console.error('getExamBatches error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  async getQuestionsByIds(questionIds) {
+    try {
+      const ids = Array.isArray(questionIds) ? questionIds.filter(Boolean) : [];
+      if (ids.length === 0) return notifySuccess(this, []);
+      const client = requireSupabaseClient();
+
+      // Fetch questions in chunks of 100 to avoid URL length limits
+      const fetched = [];
+      for (let i = 0; i < ids.length; i += 100) {
+        const slice = ids.slice(i, i + 100);
+        const { data, error } = await client
+          .from('questions')
+          .select('*')
+          .in('id', slice);
+        if (error) throw error;
+        if (Array.isArray(data)) fetched.push(...data);
+      }
+
+      const byId = Object.create(null);
+      const batchIdSet = new Set();
+      fetched.forEach((q) => {
+        byId[q.id] = q;
+        if (q.batch_id) batchIdSet.add(q.batch_id);
+      });
+
+      const batchNameMap = Object.create(null);
+      if (batchIdSet.size > 0) {
+        const { data: bRows } = await client
+          .from('batches')
+          .select('id, batch_name, batch_category')
+          .in('id', [...batchIdSet]);
+        (bRows || []).forEach((b) => {
+          batchNameMap[b.id] = {
+            batch_name: b.batch_name || 'ชุดข้อสอบ',
+            cleanCat: (b.batch_category || 'ทั่วไป').split('|')[0].trim() || 'ทั่วไป'
+          };
+        });
+      }
+
+      const ordered = ids
+        .map((id) => byId[id])
+        .filter(Boolean)
+        .map((q, idx) => {
+          const bInfo = batchNameMap[q.batch_id] || {};
+          return {
+            row: idx + 1,
+            id: q.id,
+            qNo: String(idx + 1),
+            origQNo: String(q.question_no || idx + 1),
+            batchId: q.batch_id,
+            originBatchId: q.batch_id,
+            originBatchName: bInfo.batch_name || 'ชุดข้อสอบ',
+            category: q.category || bInfo.cleanCat || 'ทั่วไป',
+            subCategory: q.sub_category || '',
+            text: q.question_text,
+            a: q.choice_a || '',
+            b: q.choice_b || '',
+            c: q.choice_c || '',
+            d: q.choice_d || '',
+            e: q.choice_e || '',
+            f: q.choice_f || '',
+            g: q.choice_g || '',
+            h: q.choice_h || '',
+            answer: q.answer || 'ก',
+            sourceType: q.source_type || 'เฉลยไฟล์',
+            explanation: q.explanation || '',
+            isVerified: true,
+            isFreeQuestion: Boolean(q.is_free_question)
+          };
+        });
+
+      return notifySuccess(this, ordered);
+    } catch (err) {
+      console.error('getQuestionsByIds error:', err);
+      return notifyFailure(this, err, []);
+    }
+  },
+
+  async getQuestionsByBatch(batchId) {
+    try {
+      const client = requireSupabaseClient();
+
+      let isBatchVerified = false;
+      try {
+        const { data: batchData } = await client
+          .from('batches')
+          .select('id, is_verified')
+          .eq('id', batchId)
+          .single();
+        isBatchVerified = Boolean(batchData?.is_verified);
+      } catch (be) {
+        console.warn('Could not read batch verification state:', be?.message || be);
+      }
+
+      const { data, error } = await client
+        .from('questions')
+        .select('*')
+        .eq('batch_id', batchId)
+        .order('question_no', { ascending: true });
+      if (error) throw error;
+
+      const mapped = (data || []).map((q, idx) => ({
+        row: idx + 1,
+        id: q.id,
+        qNo: String(q.question_no || idx + 1),
+        batchId: q.batch_id,
+        category: q.category || '',
+        subCategory: q.sub_category || '',
+        text: q.question_text,
+        a: q.choice_a || '',
+        b: q.choice_b || '',
+        c: q.choice_c || '',
+        d: q.choice_d || '',
+        e: q.choice_e || '',
+        f: q.choice_f || '',
+        g: q.choice_g || '',
+        h: q.choice_h || '',
+        answer: q.answer || 'ก',
+        sourceType: q.source_type || 'เฉลยไฟล์',
+        explanation: q.explanation || '',
+        lastResult: '',
+        userChoice: '',
+        isVerified: isBatchVerified ? true : q.source_type === 'ยืนยันแล้ว',
+        isFreeQuestion: Boolean(q.is_free_question)
+      }));
+
+      return notifySuccess(this, mapped);
+    } catch (err) {
+      console.error('getQuestionsByBatch error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  async deleteExamBatch(batchId, userProfile) {
+    try {
+      try {
+        const data = await fetchJsonApi('/api/batch-delete', {
+          method: 'POST',
+          body: { batchId, userProfile }
+        });
+        if (data) return notifySuccess(this, data);
+      } catch (apiErr) {
+        console.warn('/api/batch-delete error, falling back to direct delete:', apiErr);
+      }
+
+      if (sbClient) {
+        await sbClient.from('questions').delete().eq('batch_id', batchId);
+        await sbClient.from('exam_attempts').delete().eq('batch_id', batchId);
+        await sbClient.from('batches').delete().eq('id', batchId);
+      }
+
+      return notifySuccess(this, { success: true });
+    } catch (err) {
+      console.error('deleteExamBatch error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  deleteMyBatch(batchId, userProfile) {
+    return BatchesQuestionsService.deleteExamBatch.call(this, batchId, userProfile);
+  },
+
+  async saveVirtualBatchToLibrary(customName, batchCategory, sourceSummary, questions, examResult, userProfile) {
+    try {
+      const client = requireSupabaseClient();
+      const batchId = `BATCH-${Date.now()}`;
+      const userId = resolveUserId(userProfile);
+      const safeQuestions = Array.isArray(questions) ? questions : [];
+
+      const { error: batchErr } = await client.from('batches').insert({
+        id: batchId,
+        user_id: userId,
+        batch_name: customName || 'ชุดข้อสอบคัดสรรพิเศษ',
+        batch_category: batchCategory || 'ทั่วไป',
+        total_questions: safeQuestions.length,
+        file_type: 'CUSTOM_QUIZ',
+        source_files: [],
+        is_verified: true
+      });
+      if (batchErr) throw batchErr;
+
+      const questionRows = safeQuestions.map((q, idx) => ({
+        id: `${batchId}-Q${idx + 1}`,
+        batch_id: batchId,
+        question_no: idx + 1,
+        question_text: q.text || q.question_text || '',
+        choice_a: q.a || q.choice_a || '',
+        choice_b: q.b || q.choice_b || '',
+        choice_c: q.c || q.choice_c || '',
+        choice_d: q.d || q.choice_d || '',
+        choice_e: q.e || q.choice_e || '',
+        choice_f: q.f || q.choice_f || '',
+        choice_g: q.g || q.choice_g || '',
+        choice_h: q.h || q.choice_h || '',
+        answer: q.answer || 'ก',
+        source_type: 'เฉลยไฟล์',
+        explanation: q.explanation || '',
+        is_free_question: Boolean(q.isFreeQuestion)
+      }));
+
+      await chunkInsert('questions', questionRows);
+      return notifySuccess(this, { success: true, batchId, batchName: customName });
+    } catch (err) {
+      console.error('saveVirtualBatchToLibrary error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  async getFileBase64ForReview(fileId) {
+    const buildFileResult = (fileObj) => ({
+      success: true,
+      dataUri: fileObj.dataUri || fileObj.data || '',
+      mimeType: fileObj.mimeType || 'text/plain',
+      fileName: fileObj.name || 'ไฟล์ต้นฉบับ'
+    });
+
+    try {
+      if (localFilesCache[fileId]) {
+        return notifySuccess(this, buildFileResult(localFilesCache[fileId]));
+      }
+
+      if (sbClient) {
+        let batchId = String(fileId).split('-FILE-')[0];
+        if (batchId === fileId) batchId = String(fileId).split('-f')[0];
+
+        let matchedFile = null;
+        if (batchId && batchId !== fileId) {
+          const { data: batch } = await sbClient
+            .from('batches')
+            .select('source_files')
+            .eq('id', batchId)
+            .single();
+          if (Array.isArray(batch?.source_files)) {
+            matchedFile = batch.source_files.find((f) => f.id === fileId) || null;
+          }
+        }
+
+        if (!matchedFile) {
+          const { data: batches } = await sbClient
+            .from('batches')
+            .select('source_files')
+            .not('source_files', 'is', null)
+            .limit(20);
+
+          for (const b of batches || []) {
+            if (Array.isArray(b.source_files)) {
+              const found = b.source_files.find((f) => f.id === fileId);
+              if (found) {
+                matchedFile = found;
+                break;
+              }
+            }
+          }
+        }
+
+        if (matchedFile) {
+          localFilesCache[fileId] = matchedFile;
+          return notifySuccess(this, buildFileResult(matchedFile));
+        }
+      }
+
+      return notifySuccess(this, { success: false, message: 'ไม่พบไฟล์ต้นฉบับในระบบ' });
+    } catch (err) {
+      console.error('getFileBase64ForReview error:', err);
+      const errRes = { success: false, message: err?.message || 'ไม่สามารถดึงไฟล์ได้' };
+      return notifyFailure(this, errRes, errRes);
+    }
+  },
+
+  getFilePreview(fileId) {
+    return BatchesQuestionsService.getFileBase64ForReview.call(this, fileId);
+  },
+
+  async saveReviewedQuestions(batchId, updatedData, verifiedRows, extraMeta) {
+    try {
+      try {
+        const apiRes = await fetchJsonApi('/api/batch-review-save', {
+          method: 'POST',
+          body: {
+            batchId,
+            updatedData,
+            verifiedRows,
+            extraMeta,
+            userProfile: getActiveProfile()
+          }
+        });
+        if (apiRes?.success) return notifySuccess(this, apiRes);
+      } catch (apiErr) {
+        console.warn('/api/batch-review-save failed, falling back to direct client update:', apiErr);
+      }
+
+      const client = requireSupabaseClient();
+      const safeData = Array.isArray(updatedData) ? updatedData : [];
+      const verifiedSet = new Set((verifiedRows || []).map((r) => String(r)));
+      const verifiedCount = verifiedSet.size;
+      const totalQ = safeData.length;
+      const isBatchAllVerified = totalQ > 0 && verifiedCount === totalQ;
+
+      const batchUpdatePayload = {
+        is_verified: isBatchAllVerified,
+        total_questions: totalQ,
+        updated_at: new Date().toISOString(),
+        ...(extraMeta?.batchName ? { batch_name: extraMeta.batchName } : {}),
+        ...(extraMeta?.batchCategory ? { batch_category: extraMeta.batchCategory } : {})
+      };
+
+      const { error: batchErr } = await client
+        .from('batches')
+        .update(batchUpdatePayload)
+        .eq('id', batchId);
+      if (batchErr) console.warn('Update batch error:', batchErr);
+
+      for (const q of safeData) {
+        const isVerified = verifiedSet.has(String(q.row));
+        const updatePayload = {
+          question_text: q.text,
+          choice_a: q.a || '',
+          choice_b: q.b || '',
+          choice_c: q.c || '',
+          choice_d: q.d || '',
+          choice_e: q.e || '',
+          choice_f: q.f || '',
+          choice_g: q.g || '',
+          choice_h: q.h || '',
+          answer: q.answer,
+          source_type: isVerified ? 'ยืนยันแล้ว' : q.sourceType || 'รอตรวจ',
+          is_free_question: Boolean(q.isFreeQuestion || q.isFree || q.answer === 'FREE')
+        };
+
+        if (q.id) {
+          await client.from('questions').update(updatePayload).eq('id', q.id);
+        } else {
+          await client
+            .from('questions')
+            .update(updatePayload)
+            .match({ batch_id: batchId, question_no: parseInt(q.row, 10) });
+        }
+      }
+
+      return notifySuccess(this, {
+        success: true,
+        message: 'บันทึกการตรวจสอบและแก้ไขเรียบร้อยแล้ว',
+        updatedBatchName: extraMeta?.batchName,
+        updatedBatchCategory: extraMeta?.batchCategory,
+        verifiedSummary: `${verifiedCount}/${totalQ}`
+      });
+    } catch (err) {
+      console.error('saveReviewedQuestions error:', err);
+      const fail = { success: false, message: err?.message || String(err) };
+      return notifyFailure(this, fail, fail);
+    }
+  },
+
+  async predictSubCategoryWithAi(mainCategory, questionText, choicesObj = null) {
+    try {
+      const allowed = SUB_CATEGORIES_MAP[mainCategory] || [];
+      if (allowed.length === 0) {
+        return notifySuccess(this, { success: true, subCategory: 'ทั่วไป' });
+      }
+      const choicesStr = choicesObj
+        ? ['a', 'b', 'c', 'd'].map((k, idx) => choicesObj[k] ? `${['ก', 'ข', 'ค', 'ง'][idx]}. ${choicesObj[k]}` : '').filter(Boolean).join('\n')
+        : '';
+      const prompt = [
+        `เลือก "หมวดย่อย" ที่ตรงกับข้อสอบนี้มากที่สุด 1 ชื่อ จากรายการต่อไปนี้เท่านั้น (ตอบเฉพาะชื่อหมวดย่อยตรงตัวอักษรทุกตัว ห้ามมีคำอธิบายเพิ่ม):`,
+        `หมวดหลัก: ${mainCategory}`,
+        `รายการหมวดย่อยที่อนุญาต: ${JSON.stringify(allowed)}`,
+        '',
+        `โจทย์: ${String(questionText || '').slice(0, 800)}`,
+        choicesStr
+      ].join('\n');
+
+      const resJson = await callOpenRouterApi(
+        {
+          model: CONFIG.MODEL_SOLVER,
+          messages: [{ role: 'user', content: prompt }],
+          temperature: 0,
+          max_tokens: 120,
+          reasoning: { enabled: false }
+        },
+        'QuizSilo Auto SubCategory'
+      );
+      const rawReply = String(resJson?.choices?.[0]?.message?.content || '').trim().replace(/^["'`]+|["'`]+$/g, '');
+      const exact = allowed.find((s) => s === rawReply || rawReply.includes(s));
+      const fallback = normalizeQuestionCategoryAndSub(mainCategory, rawReply, questionText || '').subCategory;
+      return notifySuccess(this, { success: true, subCategory: exact || fallback || allowed[0] });
+    } catch (err) {
+      console.warn('predictSubCategoryWithAi fallback:', err);
+      const fallback = normalizeQuestionCategoryAndSub(mainCategory, '', questionText || '').subCategory;
+      return notifySuccess(this, { success: true, subCategory: fallback });
+    }
+  },
+
+  async saveQuickEditedQuestions(items, userProfile = null) {
+    try {
+      const list = Array.isArray(items) ? items.map((x) => ({ ...x })) : [];
+      if (list.length === 0) {
+        return notifySuccess(this, { success: true, updatedCount: 0, resolvedItems: [] });
+      }
+
+      // 1. Batch AI classification for any items marked autoAiSubCategory === true (1 single API call!)
+      const autoItems = list
+        .map((it, idx) => ({ it, idx }))
+        .filter(({ it }) => it.autoAiSubCategory && Array.isArray(SUB_CATEGORIES_MAP[it.category]) && SUB_CATEGORIES_MAP[it.category].length > 0);
+
+      if (autoItems.length > 0) {
+        try {
+          const lines = autoItems.map(({ it }, i) => {
+            const allowed = SUB_CATEGORIES_MAP[it.category] || [];
+            const qSnippet = String(it.text || '').replace(/\s+/g, ' ').slice(0, 350);
+            return `[${i}] หมวดหลัก: ${it.category} | ตัวเลือกหมวดย่อย: ${JSON.stringify(allowed)} | โจทย์: ${qSnippet}`;
+          }).join('\n');
+
+          const prompt = [
+            'จัดหมวดย่อย (sub_category) ให้ข้อสอบแต่ละข้อด้านล่าง โดยเลือกชื่อที่ตรงตัวอักษร 100% จาก "ตัวเลือกหมวดย่อย" ของข้อนั้นเท่านั้น',
+            'ตอบกลับเป็น JSON Array ของสตริงเรียงตามลำดับดัชนี [0..N-1] เท่านั้น ห้ามมีข้อความอื่น:',
+            '',
+            lines
+          ].join('\n');
+
+          const resJson = await callOpenRouterApi(
+            {
+              model: CONFIG.MODEL_SOLVER,
+              messages: [{ role: 'user', content: prompt }],
+              temperature: 0,
+              max_tokens: 1024,
+              reasoning: { enabled: false }
+            },
+            'QuizSilo Batch Auto SubCategory'
+          );
+          const rawTxt = String(resJson?.choices?.[0]?.message?.content || '').trim();
+          const m = rawTxt.match(/\[[\s\S]*\]/);
+          const parsed = m ? JSON.parse(m[0]) : null;
+          if (Array.isArray(parsed)) {
+            autoItems.forEach(({ it }, i) => {
+              const allowed = SUB_CATEGORIES_MAP[it.category] || [];
+              const aiVal = String(parsed[i] || '').trim();
+              const exact = allowed.find((s) => s === aiVal || aiVal.includes(s));
+              it.subCategory = exact || normalizeQuestionCategoryAndSub(it.category, aiVal, it.text || '').subCategory;
+            });
+          }
+        } catch (aiErr) {
+          console.warn('Batch AI subCategory fallback to keyword rules:', aiErr);
+        }
+
+        // Guarantee every auto item has a valid canonical subCategory
+        autoItems.forEach(({ it }) => {
+          const allowed = SUB_CATEGORIES_MAP[it.category] || [];
+          if (!allowed.includes(it.subCategory)) {
+            it.subCategory = normalizeQuestionCategoryAndSub(it.category, it.subCategory || '', it.text || '').subCategory;
+          }
+        });
+      }
+
+      // 2. Single batch PATCH request via /api/batch-flag -> bulk_update_questions
+      const activeProfile = getActiveProfile(userProfile);
+      const apiRes = await fetchJsonApi('/api/batch-flag', {
+        method: 'POST',
+        body: {
+          flag: 'bulk_update_questions',
+          items: list,
+          userProfile: activeProfile
+        }
+      });
+
+      if (apiRes && apiRes.success) {
+        return notifySuccess(this, { ...apiRes, resolvedItems: list });
+      }
+      throw new Error(apiRes?.error || 'บันทึกการแก้ไขไม่สำเร็จ');
+    } catch (err) {
+      console.error('saveQuickEditedQuestions error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  async deleteSingleQuestion(batchId, row, questionId = null, questionIndex = null, userProfile = null) {
+    return BatchesQuestionsService.deleteMultipleQuestions.call(
+      this,
+      batchId,
+      [{ id: questionId || null, row, index: questionIndex }],
+      userProfile
+    );
+  },
+
+  async deleteMultipleQuestions(batchId, items, userProfile = null) {
+    try {
+      const activeProfile = getActiveProfile(userProfile);
+      const list = Array.isArray(items) ? items : [];
+      if (!batchId || list.length === 0) {
+        return notifySuccess(this, { success: false, message: 'ไม่พบรายการข้อสอบที่ต้องการลบ' });
+      }
+
+      // 1. Primary: Serverless API (/api/batch-flag -> delete_questions) so flags & batch metadata stay in sync
+      try {
+        const apiRes = await fetchJsonApi('/api/batch-flag', {
+          method: 'POST',
+          body: {
+            batchId,
+            flag: 'delete_questions',
+            items: list,
+            userProfile: activeProfile
+          }
+        });
+        if (apiRes && apiRes.success) {
+          return notifySuccess(this, apiRes);
+        }
+      } catch (apiErr) {
+        console.warn('/api/batch-flag delete_questions fallback to direct delete:', apiErr);
+      }
+
+      // 2. Fallback: Direct Supabase client delete
+      const client = requireSupabaseClient();
+      for (const it of list) {
+        if (it.id) {
+          await client.from('questions').delete().eq('id', it.id).eq('batch_id', batchId);
+        } else if (it.row !== undefined && it.row !== null) {
+          await client.from('questions').delete().match({ batch_id: batchId, question_no: parseInt(it.row, 10) });
+        }
+      }
+
+      const { data: remaining } = await client
+        .from('questions')
+        .select('source_type')
+        .eq('batch_id', batchId);
+
+      const newTotal = (remaining || []).length;
+      const verifiedCount = (remaining || []).filter((q) => q.source_type === 'ยืนยันแล้ว').length;
+
+      await client.from('batches').update({ total_questions: newTotal }).eq('id', batchId);
+
+      return notifySuccess(this, {
+        success: true,
+        deletedCount: list.length,
+        newTotal,
+        newSummary: `${verifiedCount}/${newTotal}`
+      });
+    } catch (err) {
+      console.error('deleteMultipleQuestions error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  async toggleBatchFlag(batchId, flag, value, userProfile) {
+    try {
+      const activeProfile = getActiveProfile(userProfile);
+      const apiRes = await fetchJsonApi('/api/batch-flag', {
+        method: 'POST',
+        body: {
+          batchId,
+          flag,
+          value,
+          adminProfile: activeProfile
+        }
+      });
+      if (apiRes?.success) return notifySuccess(this, apiRes);
+      throw new Error(apiRes?.error || 'Failed to toggle flag');
+    } catch (err) {
+      console.error('toggleBatchFlag error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  async submitBatchRating(batchId, rating, userProfile) {
+    try {
+      const activeProfile = getActiveProfile(userProfile);
+      const userIdentifier = activeProfile?.uuid || activeProfile?.email || (typeof localStorage !== 'undefined' ? localStorage.getItem(CONFIG.STORAGE_KEYS.GUEST_DEVICE_ID) : 'guest');
+      const raterName = activeProfile?.nickname || activeProfile?.name || 'ผู้เรียน';
+
+      const apiRes = await fetchJsonApi('/api/batch-flag', {
+        method: 'POST',
+        body: {
+          batchId,
+          flag: 'rate',
+          rating,
+          userIdentifier,
+          raterName
+        }
+      });
+      if (apiRes?.success) return notifySuccess(this, apiRes);
+      throw new Error(apiRes?.error || 'Failed to submit rating');
+    } catch (err) {
+      console.error('submitBatchRating error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  async bulkSetBatchFolder(batchIds, scope, folderName, userProfile) {
+    try {
+      const activeProfile = getActiveProfile(userProfile);
+      const apiRes = await fetchJsonApi('/api/batch-flag', {
+        method: 'POST',
+        body: {
+          flag: 'bulk_set_folder',
+          batchIds,
+          scope,
+          folderName,
+          userProfile: activeProfile
+        }
+      });
+      if (apiRes?.success) return notifySuccess(this, apiRes);
+      throw new Error(apiRes?.error || 'Failed to set folder');
+    } catch (err) {
+      console.error('bulkSetBatchFolder error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  async bulkVerifyBatches(batchIds, userProfile) {
+    try {
+      const activeProfile = getActiveProfile(userProfile);
+      const apiRes = await fetchJsonApi('/api/batch-flag', {
+        method: 'POST',
+        body: {
+          flag: 'bulk_verify_batches',
+          batchIds,
+          userProfile: activeProfile
+        }
+      });
+      if (apiRes?.success) return notifySuccess(this, apiRes);
+      throw new Error(apiRes?.error || 'Failed to bulk verify batches');
+    } catch (err) {
+      console.error('bulkVerifyBatches error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  async bulkDeleteBatches(batchIds, userProfile) {
+    try {
+      const activeProfile = getActiveProfile(userProfile);
+      const apiRes = await fetchJsonApi('/api/batch-flag', {
+        method: 'POST',
+        body: {
+          flag: 'bulk_delete_batches',
+          batchIds,
+          userProfile: activeProfile
+        }
+      });
+      if (apiRes?.success) return notifySuccess(this, apiRes);
+      throw new Error(apiRes?.error || 'Failed to bulk delete batches');
+    } catch (err) {
+      console.error('bulkDeleteBatches error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  async bulkDeleteUserAttempts(attemptIds, userProfile) {
+    try {
+      const activeProfile = getActiveProfile(userProfile);
+      const userId = resolveUserId(activeProfile) || currentSupabaseUser?.id;
+      if (!userId) throw new Error('User not authenticated');
+      const apiRes = await fetchJsonApi('/api/batch-flag', {
+        method: 'POST',
+        body: {
+          flag: 'bulk_delete_attempts',
+          attemptIds,
+          userId
+        }
+      });
+      if (apiRes?.success) return notifySuccess(this, apiRes);
+      throw new Error(apiRes?.error || 'Failed to bulk delete attempts');
+    } catch (err) {
+      console.error('bulkDeleteUserAttempts error:', err);
+      return notifyFailure(this, err);
+    }
+  }
+};
+
+// ==============================================================================
+// 5. EXAM, CUSTOM QUIZ & STATS SERVICE
+// ==============================================================================
+const ExamStatsService = {
+  async recordExamAttempt(batchIdOrResultData, resultsOrProfile, timeStr, userProfile, batchName) {
+    try {
+      const client = requireSupabaseClient();
+      let batchId = batchIdOrResultData;
+      let userId = null;
+      let resolvedBatchName = batchName || 'ชุดข้อสอบ';
+      let correct = 0;
+      let total = 0;
+      let percent = 0;
+      let timeSpent = timeStr || '-';
+      let answersJson = {};
+
+      const fallbackUid = resolveUserId(getActiveProfile()) || currentSupabaseUser?.id || null;
+      if (typeof batchIdOrResultData === 'object' && batchIdOrResultData !== null) {
+        const rd = batchIdOrResultData;
+        userId = resolveUserId(resultsOrProfile) || fallbackUid;
+        batchId = rd.batchId;
+        resolvedBatchName = rd.batchName || 'ชุดข้อสอบ';
+        correct = rd.score || 0;
+        total = rd.totalQuestions || 0;
+        percent = parseFloat(rd.percentage) || 0;
+        timeSpent = rd.timeSpentStr || '-';
+        answersJson = rd.userAnswers || {};
+      } else {
+        userId = resolveUserId(userProfile) || fallbackUid;
+        const results = Array.isArray(resultsOrProfile) ? resultsOrProfile : [];
+        total = results.length;
+        correct = results.filter((r) => r.isCorrect).length;
+        percent = total > 0 ? parseFloat(((correct / total) * 100).toFixed(1)) : 0;
+        answersJson = results;
+      }
+
+      // Virtual/Random exam batches use batch_id = null because they do not exist in the 'batches' table (avoids Postgres FK 23503)
+      const isVirtualBatch = typeof batchId === 'string' && (batchId.startsWith('VIRTUAL-') || batchId.startsWith('VIRTUAL'));
+      const candidateBatchId = (!isVirtualBatch && typeof batchId === 'string' && batchId.trim().length > 0) ? batchId.trim() : null;
+
+      // Always record activity log so Super Admin has 100% full visibility of all exam attempts (including Guests)
+      const uProfile = typeof resultsOrProfile === 'object' && !Array.isArray(resultsOrProfile) ? resultsOrProfile : (userProfile || getActiveProfile());
+      const isGuestAttempt = !userId || uProfile?.isGuest;
+      const guestDisplayName = uProfile?.name ? (uProfile.isGuest ? `ผู้เยี่ยมชม (${uProfile.name})` : uProfile.name) : 'ผู้เยี่ยมชม (Guest)';
+
+      AdminAuditService.logActivity({
+        action: 'EXAM_ATTEMPT',
+        user_id: userId || null,
+        user_name: guestDisplayName,
+        user_avatar: uProfile?.avatar || '👤',
+        user_role: isGuestAttempt ? 'guest' : (uProfile?.role || 'member'),
+        batch_name: resolvedBatchName,
+        question_count: total,
+        details: `ทำข้อสอบได้ ${correct}/${total} (${percent}%) ใช้เวลา ${timeSpent}`
+      }).catch(() => {});
+
+      if (!userId) {
+        return notifySuccess(this, { success: true, message: 'Guest attempt recorded to audit logs' });
+      }
+
+      let insertPayload = {
+        user_id: userId,
+        batch_id: candidateBatchId,
+        batch_name: resolvedBatchName,
+        score: correct,
+        total_questions: total,
+        percent,
+        time_spent_str: timeSpent,
+        answers_json: answersJson
+      };
+
+      let { data, error } = await client
+        .from('exam_attempts')
+        .insert(insertPayload)
+        .select()
+        .single();
+
+      if (error && error.code === '23503' && candidateBatchId) {
+        // Fallback: If batch_id foreign key failed, save with batch_id = null
+        insertPayload.batch_id = null;
+        const retry = await client.from('exam_attempts').insert(insertPayload).select().single();
+        data = retry.data;
+        error = retry.error;
+      }
+
+      if (error) throw error;
+      if (candidateBatchId) {
+        AdminAuditService.clearCloudExamDraft(userId, candidateBatchId).catch(() => {});
+      }
+      return notifySuccess(this, { success: true, id: data?.id || null });
+    } catch (err) {
+      console.error('recordExamAttempt error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  saveExamAttempt(...args) {
+    return ExamStatsService.recordExamAttempt.apply(this, args);
+  },
+
+  async getUserDashboardStats(userProfile, scope = 'personal') {
+    try {
+      const client = requireSupabaseClient();
+      const isAllScope = false; // Always personal scope for dashboard
+      const userId = resolveUserId(userProfile);
+
+      if (!isAllScope && !userId) {
+        return notifySuccess(this, {
+          success: true,
+          stats: {
+            totalAttempts: 0,
+            totalQuestionsDone: 0,
+            avgAccuracy: '0.0%',
+            avgTimeStr: '-',
+            streakDays: 0,
+            bestPercent: 0,
+            recentDelta: 0
+          },
+          recentAttempts: []
+        });
+      }
+
+      let query = client
+        .from('exam_attempts')
+        .select('id, batch_id, batch_name, score, total_questions, percent, time_spent_str, created_at, profiles(display_name, nickname, avatar)')
+        .order('created_at', { ascending: false });
+
+      if (!isAllScope) query = query.eq('user_id', userId);
+
+      const { data: attempts, error } = await query;
+      if (error) throw error;
+
+      const safeAttempts = attempts || [];
+      let totalQuestionsDone = 0;
+      let totalCorrect = 0;
+      let bestPercent = 0;
+      const daySet = new Set();
+      const seenSets = new Set();
+      let latestQ = 0;
+      let latestCorrect = 0;
+      let latestTimedSeconds = 0;
+      let latestTimedQuestions = 0;
+
+      const recentAttempts = safeAttempts.map((a) => {
+        const totalQ = Number(a.total_questions || 0);
+        const score = Number(a.score || 0);
+        const wrong = Math.max(0, totalQ - score);
+        const pctNum = Number(a.percent || 0);
+        if (pctNum > bestPercent) bestPercent = pctNum;
+        totalQuestionsDone += totalQ;
+        totalCorrect += score;
+
+        if (a.created_at) {
+          const d = new Date(a.created_at);
+          if (!Number.isNaN(d.getTime())) {
+            daySet.add(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+          }
+        }
+
+        const timeStr = a.time_spent_str || '-';
+        const setKey = a.batch_id ? `id:${a.batch_id}` : `name:${a.batch_name || a.id}`;
+        if (!seenSets.has(setKey)) {
+          seenSets.add(setKey);
+          latestQ += totalQ;
+          latestCorrect += score;
+          if (timeStr !== '-' && totalQ > 0) {
+            const [mStr, sStr] = timeStr.split(':');
+            if (sStr !== undefined) {
+              const secs = (parseInt(mStr, 10) || 0) * 60 + (parseInt(sStr, 10) || 0);
+              if (secs > 0) {
+                latestTimedSeconds += secs;
+                latestTimedQuestions += totalQ;
+              }
+            }
+          }
+        }
+
+        const prof = a.profiles;
+        return {
+          id: a.id,
+          batchId: a.batch_id,
+          batchName: a.batch_name,
+          createdAt: formatThaiDateTimeShort(a.created_at),
+          rawCreatedAt: a.created_at,
+          correct: score,
+          wrong,
+          totalQuestions: totalQ,
+          percent: `${pctNum.toFixed(1)}%`,
+          percentNum: pctNum,
+          timeSpent: timeStr,
+          userName: prof?.nickname || prof?.display_name || 'ผู้ใช้',
+          avatar: prof?.avatar || '👤'
+        };
+      });
+
+      let streakDays = 0;
+      if (daySet.size > 0) {
+        const fmtDay = (dt) =>
+          `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+        const cursor = new Date();
+        if (!daySet.has(fmtDay(cursor))) {
+          cursor.setDate(cursor.getDate() - 1);
+        }
+        while (daySet.has(fmtDay(cursor))) {
+          streakDays++;
+          cursor.setDate(cursor.getDate() - 1);
+        }
+      }
+
+      const overallPct = totalQuestionsDone > 0 ? (totalCorrect / totalQuestionsDone) * 100 : 0;
+      const latestPct = latestQ > 0 ? (latestCorrect / latestQ) * 100 : overallPct;
+      const avgAccuracy = `${latestPct.toFixed(1)}%`;
+
+      let recentDelta = 0;
+      if (safeAttempts.length >= 2) {
+        const recentSlice = safeAttempts.slice(0, Math.min(5, safeAttempts.length));
+        const recAvg =
+          recentSlice.reduce((sum, a) => sum + Number(a.percent || 0), 0) / recentSlice.length;
+        recentDelta = Number((recAvg - overallPct).toFixed(1));
+      }
+
+      let avgTimeStr = '-';
+      if (latestTimedQuestions > 0) {
+        const secPerQ = latestTimedSeconds / latestTimedQuestions;
+        avgTimeStr = secPerQ < 60 ? `${Math.round(secPerQ)} วิ` : `${(secPerQ / 60).toFixed(1)} นาที`;
+      }
+
+      return notifySuccess(this, {
+        success: true,
+        stats: {
+          totalAttempts: safeAttempts.length,
+          totalQuestionsDone,
+          avgAccuracy,
+          avgTimeStr,
+          streakDays,
+          bestPercent: Number(bestPercent.toFixed(1)),
+          recentDelta
+        },
+        recentAttempts
+      });
+    } catch (err) {
+      console.error('getUserDashboardStats error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  getUserDashboardData(...args) {
+    return ExamStatsService.getUserDashboardStats.apply(this, args);
+  },
+
+  async deleteUserExamAttempt(attemptId, batchId, userProfile) {
+    try {
+      const uId = resolveUserId(userProfile);
+      if (!uId) throw new Error('ไม่พบข้อมูลบัญชีผู้ใช้');
+
+      // 1. Try serverless endpoint /api/batch-flag
+      let apiSuccess = false;
+      try {
+        const data = await fetchJsonApi('/api/batch-flag', {
+          method: 'POST',
+          body: {
+            flag: 'delete_user_attempt',
+            attemptId: attemptId || null,
+            batchId: batchId || null,
+            userId: uId,
+            userProfile
+          }
+        });
+        if (data && data.success) {
+          apiSuccess = true;
+          return notifySuccess(this, data);
+        }
+      } catch (apiErr) {
+        console.warn('/api/batch-flag delete_user_attempt error, falling back to direct delete:', apiErr);
+      }
+
+      // 2. Fallback to direct Supabase client delete
+      if (!apiSuccess) {
+        const client = requireSupabaseClient();
+        let query = client.from('exam_attempts').delete().eq('user_id', uId);
+        if (batchId) {
+          query = query.eq('batch_id', batchId);
+        } else if (attemptId) {
+          query = query.eq('id', attemptId);
+        }
+        const { error } = await query;
+        if (error) throw error;
+      }
+
+      return notifySuccess(this, { success: true, message: 'ลบประวัติการสอบเรียบร้อยแล้ว' });
+    } catch (err) {
+      console.error('deleteUserExamAttempt error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  async generateExplanation(row, qData) {
+    try {
+      const prompt = [
+        `คุณคือครูผู้เชี่ยวชาญการติวสอบ อธิบายเฉลยข้อนี้แบบกระชับ ชัดเจน เข้าใจง่าย เป็นภาษาไทยล้วน ว่าทำไมถึงตอบข้อ "${qData.answer}":`,
+        `โจทย์: ${qData.text}`,
+        `ก. ${qData.a || ''}`,
+        `ข. ${qData.b || ''}`,
+        `ค. ${qData.c || ''}`,
+        `ง. ${qData.d || ''}${qData.e ? `\nจ. ${qData.e}` : ''}${qData.f ? `\nฉ. ${qData.f}` : ''}`,
+        '',
+        'รูปแบบคำตอบ:',
+        'ให้สรุปเหตุผลสั้นๆ 2-4 บรรทัด ว่าทำไมตัวเลือกที่ถูกต้องจึงถูก และข้ออื่นผิดอย่างไร'
+      ].join('\n');
+
+      const extractResponseText = (resJson) => {
+        const msg = resJson?.choices?.[0]?.message;
+        if (!msg) return '';
+        if (typeof msg.content === 'string') return msg.content.trim();
+        if (Array.isArray(msg.content)) {
+          return msg.content
+            .map((part) => (typeof part === 'string' ? part : part?.text || ''))
+            .join('\n')
+            .trim();
+        }
+        return '';
+      };
+
+      const requestExplain = async (model) => {
+        const resJson = await callOpenRouterApi(
+          {
+            model,
+            messages: [{ role: 'user', content: prompt }],
+            temperature: 0.2,
+            max_tokens: 2048,
+            reasoning: { enabled: false }
+          },
+          'QuizSilo Auto Explain'
+        );
+        return extractResponseText(resJson);
+      };
+
+      let explanationText = '';
+      try {
+        explanationText = await requestExplain(CONFIG.MODEL_SOLVER);
+      } catch (primaryErr) {
+        console.warn('generateExplanation primary model failed, trying fallback:', primaryErr);
+      }
+
+      if (!explanationText && CONFIG.MODEL_FALLBACK && CONFIG.MODEL_FALLBACK !== CONFIG.MODEL_SOLVER) {
+        explanationText = await requestExplain(CONFIG.MODEL_FALLBACK);
+      }
+
+      if (!explanationText || explanationText === 'ไม่มีคำอธิบายเพิ่มเติม') {
+        throw new Error('AI ไม่สามารถสร้างคำอธิบายได้ในขณะนี้ กรุณาลองกดใหม่อีกครั้ง');
+      }
+
+      if (qData?.id && sbClient) {
+        try {
+          await sbClient.from('questions').update({ explanation: explanationText }).eq('id', qData.id);
+        } catch (cacheErr) {
+          console.warn('Could not cache explanation:', cacheErr);
+        }
+      }
+
+      return notifySuccess(this, explanationText);
+    } catch (err) {
+      console.error('generateExplanation error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  async getAvailableVerifiedCategories(userProfile, sourceScope) {
+    try {
+      const client = requireSupabaseClient();
+      const userId = resolveUserId(userProfile);
+      const isMyUploads = sourceScope === 'my_uploads' && Boolean(userProfile);
+
+      let query = client
+        .from('batches')
+        .select('id, batch_name, batch_category, total_questions, is_verified, user_id')
+        .eq('is_verified', true);
+
+      if (isMyUploads && userId) query = query.eq('user_id', userId);
+
+      const { data: verifiedBatches, error } = await query;
+      if (error) throw error;
+
+      if (!verifiedBatches?.length) {
+        return notifySuccess(this, { success: true, categories: [], totalVerified: 0 });
+      }
+
+      const batchIds = verifiedBatches.map((b) => b.id);
+      const batchMap = Object.create(null);
+      verifiedBatches.forEach((b) => {
+        batchMap[b.id] = (b.batch_category || 'ทั่วไป').split('|')[0].trim() || 'ทั่วไป';
+      });
+
+      // Fetch questions with category and sub_category in pages (to avoid 1,000-row cap)
+      let allQuestions = [];
+      let from = 0;
+      const pageSize = 1000;
+      while (true) {
+        const { data: qChunk, error: qErr } = await client
+          .from('questions')
+          .select('id, batch_id, category, sub_category, question_text, choice_a, choice_b, explanation')
+          .in('batch_id', batchIds)
+          .range(from, from + pageSize - 1);
+
+        if (qErr) throw qErr;
+        if (!qChunk || !qChunk.length) break;
+        allQuestions.push(...qChunk);
+        if (qChunk.length < pageSize) break;
+        from += pageSize;
+      }
+
+      const { canonicalQuestions } = deduplicateQuestionsPool(allQuestions);
+      const tree = Object.create(null);
+      let totalVerified = 0;
+
+      canonicalQuestions.forEach((q) => {
+        const cat = (q.category || batchMap[q.batch_id] || 'ทั่วไป').trim();
+        const subCat = (q.sub_category || 'ทั่วไป').trim();
+
+        if (!tree[cat]) {
+          tree[cat] = {
+            name: cat,
+            count: 0,
+            subCategoryMap: Object.create(null)
+          };
+        }
+        tree[cat].count++;
+        tree[cat].subCategoryMap[subCat] = (tree[cat].subCategoryMap[subCat] || 0) + 1;
+        totalVerified++;
+      });
+
+      const categories = Object.values(tree)
+        .map((catObj) => ({
+          name: catObj.name,
+          count: catObj.count,
+          subCategories: Object.entries(catObj.subCategoryMap)
+            .map(([subName, subCount]) => ({ name: subName, count: subCount }))
+            .sort((a, b) => b.count - a.count)
+        }))
+        .sort((a, b) => b.count - a.count);
+
+      return notifySuccess(this, { success: true, categories, totalVerified });
+    } catch (err) {
+      console.error('getAvailableVerifiedCategories error:', err);
+      const fail = { success: false, message: err?.message || String(err), categories: [], totalVerified: 0 };
+      return notifyFailure(this, fail, fail);
+    }
+  },
+
+  getCustomQuizCategories(userProfile, sourceScope) {
+    return ExamStatsService.getAvailableVerifiedCategories.call(this, userProfile, sourceScope);
+  },
+
+  async _buildUserQuestionStatusMap(client, userId, batchQNoToId, options = null) {
+    const statusMap = new Map();
+    const collectTrend = Boolean(options && options.collectTrend);
+    const SIX_CATS = [
+      'ความสามารถในการคิดวิเคราะห์',
+      'ทักษะภาษาอังกฤษ',
+      'ความรู้และลักษณะการเป็นข้าราชการที่ดี',
+      'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน',
+      'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)',
+      'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา'
+    ];
+    let days30 = null;
+    let dayIdxMap = null;
+    let catIdxMap = null;
+    let series = null;
+    const THAI_OFFSET_MS = 7 * 60 * 60 * 1000;
+    const toThaiDateKey = (ms) => new Date(ms + THAI_OFFSET_MS).toISOString().slice(0, 10);
+
+    if (collectTrend) {
+      const nowMs = Date.now();
+      days30 = [];
+      dayIdxMap = Object.create(null);
+      catIdxMap = Object.create(null);
+      SIX_CATS.forEach((c, i) => { catIdxMap[c] = i; });
+      for (let i = 29; i >= 0; i--) {
+        const key = toThaiDateKey(nowMs - i * 86400000);
+        dayIdxMap[key] = days30.length;
+        days30.push(key);
+      }
+      series = SIX_CATS.map(() => Array(30).fill(0));
+      options.practiceTrend = {
+        days: days30,
+        categories: SIX_CATS,
+        series,
+        todayCounts: Array(6).fill(0),
+        todayTotal: 0
+      };
+    }
+
+    if (!userId) return statusMap;
+
+    const { data: attempts, error } = await client
+      .from('exam_attempts')
+      .select('batch_id, created_at, answers_json')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: true });
+
+    if (error || !Array.isArray(attempts)) return statusMap;
+
+    const qIdToCat = options?.qIdToCat || null;
+    const batchIdToCat = options?.batchIdToCat || null;
+
+    attempts.forEach((a) => {
+      let arr = a.answers_json;
+      if (typeof arr === 'string') {
+        try { arr = JSON.parse(arr); } catch (_) { arr = []; }
+      }
+      if (!Array.isArray(arr)) return;
+
+      let dIdx = -1;
+      if (collectTrend && a.created_at) {
+        const ms = new Date(a.created_at).getTime();
+        if (!Number.isNaN(ms)) {
+          const dKey = toThaiDateKey(ms);
+          if (dayIdxMap[dKey] !== undefined) dIdx = dayIdxMap[dKey];
+        }
+      }
+
+      arr.forEach((item) => {
+        if (!item) return;
+        let qId = item.questionId || null;
+        if (!qId && a.batch_id && item.row && batchQNoToId) {
+          qId = batchQNoToId.get(`${a.batch_id}#${item.row}`) || null;
+        }
+        if (qId) {
+          statusMap.set(qId, {
+            isCorrect: Boolean(item.isCorrect),
+            updatedAt: a.created_at || ''
+          });
+        }
+        if (collectTrend && dIdx >= 0) {
+          const rawCat = (item.category && catIdxMap[String(item.category).trim()] !== undefined)
+            ? String(item.category).trim()
+            : ((qId && qIdToCat && qIdToCat.get(qId)) || (a.batch_id && batchIdToCat && batchIdToCat[a.batch_id]) || '');
+          const cIdx = catIdxMap[rawCat];
+          if (cIdx !== undefined) {
+            series[cIdx][dIdx] += 1;
+          }
+        }
+      });
+    });
+
+    if (collectTrend && options.practiceTrend) {
+      const todayCounts = series.map((arr) => arr[29] || 0);
+      options.practiceTrend.todayCounts = todayCounts;
+      options.practiceTrend.todayTotal = todayCounts.reduce((acc, v) => acc + v, 0);
+    }
+
+    return statusMap;
+  },
+
+  async getUserMasteryAnalytics(userProfile, sourceScope = 'public') {
+    try {
+      const client = requireSupabaseClient();
+      const userId = resolveUserId(userProfile);
+      const isMyUploads = sourceScope === 'my_uploads' && Boolean(userId);
+
+      let bQuery = client
+        .from('batches')
+        .select('id, batch_category, is_verified, user_id')
+        .eq('is_verified', true);
+      if (isMyUploads) bQuery = bQuery.eq('user_id', userId);
+
+      const { data: batches, error: bErr } = await bQuery;
+      if (bErr) throw bErr;
+
+      if (!batches || batches.length === 0) {
+        return notifySuccess(this, {
+          success: true,
+          summary: { totalPool: 0, uniqueSeen: 0, unseenCount: 0, wrongCount: 0, coveragePct: 0, latestAccuracyPct: 0, duplicateCount: 0 },
+          categories: []
+        });
+      }
+
+      const batchMap = Object.create(null);
+      const batchIds = batches.map((b) => {
+        batchMap[b.id] = (b.batch_category || 'ทั่วไป').split('|')[0].trim() || 'ทั่วไป';
+        return b.id;
+      });
+
+      const allQ = [];
+      let from = 0;
+      const pageSize = 1000;
+      while (true) {
+        const { data: chunk, error: qErr } = await client
+          .from('questions')
+          .select('id, batch_id, question_no, category, sub_category, question_text, choice_a, choice_b, explanation')
+          .in('batch_id', batchIds)
+          .range(from, from + pageSize - 1);
+        if (qErr) throw qErr;
+        if (!chunk || chunk.length === 0) break;
+        allQ.push(...chunk);
+        if (chunk.length < pageSize) break;
+        from += pageSize;
+      }
+
+      const batchQNoToId = new Map();
+      const qIdToCat = new Map();
+      allQ.forEach((q) => {
+        if (q.batch_id && q.question_no != null) {
+          batchQNoToId.set(`${q.batch_id}#${q.question_no}`, q.id);
+        }
+        if (q.id) {
+          qIdToCat.set(q.id, (q.category || batchMap[q.batch_id] || '').trim());
+        }
+      });
+
+      const trendOpts = { collectTrend: true, qIdToCat, batchIdToCat: batchMap };
+      const rawStatusMap = await ExamStatsService._buildUserQuestionStatusMap(client, userId, batchQNoToId, trendOpts);
+      const { canonicalQuestions, mergedStatusMap, duplicateCount } = deduplicateQuestionsPool(allQ, rawStatusMap);
+
+      const catTree = Object.create(null);
+      let uniqueSeen = 0;
+      let latestCorrect = 0;
+      let wrongCount = 0;
+
+      canonicalQuestions.forEach((q) => {
+        const cat = (q.category || batchMap[q.batch_id] || 'ทั่วไป').trim();
+        const sub = (q.sub_category || 'ทั่วไป').trim();
+        if (!catTree[cat]) {
+          catTree[cat] = { name: cat, total: 0, seen: 0, correct: 0, wrong: 0, subMap: Object.create(null) };
+        }
+        if (!catTree[cat].subMap[sub]) {
+          catTree[cat].subMap[sub] = { name: sub, total: 0, seen: 0, correct: 0, wrong: 0 };
+        }
+        catTree[cat].total += 1;
+        catTree[cat].subMap[sub].total += 1;
+
+        const st = mergedStatusMap.get(q.id);
+        if (st) {
+          uniqueSeen += 1;
+          catTree[cat].seen += 1;
+          catTree[cat].subMap[sub].seen += 1;
+          if (st.isCorrect) {
+            latestCorrect += 1;
+            catTree[cat].correct += 1;
+            catTree[cat].subMap[sub].correct += 1;
+          } else {
+            wrongCount += 1;
+            catTree[cat].wrong += 1;
+            catTree[cat].subMap[sub].wrong += 1;
+          }
+        }
+      });
+
+      const totalPool = canonicalQuestions.length;
+      const unseenCount = Math.max(0, totalPool - uniqueSeen);
+      const coveragePct = totalPool > 0 ? Number(((uniqueSeen / totalPool) * 100).toFixed(1)) : 0;
+      const latestAccuracyPct = uniqueSeen > 0 ? Number(((latestCorrect / uniqueSeen) * 100).toFixed(1)) : 0;
+
+      const categories = Object.values(catTree)
+        .map((c) => {
+          const subCategories = Object.values(c.subMap)
+            .map((s) => ({
+              name: s.name,
+              total: s.total,
+              seen: s.seen,
+              unseen: Math.max(0, s.total - s.seen),
+              correct: s.correct,
+              wrong: s.wrong,
+              coveragePct: s.total > 0 ? Math.round((s.seen / s.total) * 100) : 0,
+              accuracyPct: s.seen > 0 ? Math.round((s.correct / s.seen) * 100) : null
+            }))
+            .sort((a, b) => (b.wrong - a.wrong) || (b.total - a.total));
+          return {
+            name: c.name,
+            total: c.total,
+            seen: c.seen,
+            unseen: Math.max(0, c.total - c.seen),
+            correct: c.correct,
+            wrong: c.wrong,
+            coveragePct: c.total > 0 ? Math.round((c.seen / c.total) * 100) : 0,
+            accuracyPct: c.seen > 0 ? Number(((c.correct / c.seen) * 100).toFixed(1)) : null,
+            subCategories
+          };
+        })
+        .sort((a, b) => {
+          const aWeak = a.accuracyPct === null ? 999 : a.accuracyPct;
+          const bWeak = b.accuracyPct === null ? 999 : b.accuracyPct;
+          return aWeak - bWeak || b.total - a.total;
+        });
+
+      return notifySuccess(this, {
+        success: true,
+        summary: { totalPool, uniqueSeen, unseenCount, wrongCount, coveragePct, latestAccuracyPct, duplicateCount },
+        categories,
+        practiceTrend: trendOpts.practiceTrend || null
+      });
+    } catch (err) {
+      console.error('getUserMasteryAnalytics error:', err);
+      const fail = { success: false, message: err?.message || String(err), summary: null, categories: [] };
+      return notifyFailure(this, fail, fail);
+    }
+  },
+
+  async generateAdvancedRandomExam(selectedCategories, requestedCount, isQuickRandom, sourceScope, userProfile, poolMode = 'all') {
+    try {
+      const client = requireSupabaseClient();
+      const userId = resolveUserId(userProfile);
+      const isMyUploads = sourceScope === 'my_uploads' && Boolean(userProfile);
+
+      let query = client
+        .from('batches')
+        .select('id, batch_name, batch_category, is_verified, user_id')
+        .eq('is_verified', true);
+
+      if (isMyUploads && userId) query = query.eq('user_id', userId);
+
+      const { data: verifiedBatches, error: batchErr } = await query;
+      if (batchErr) throw batchErr;
+
+      if (!verifiedBatches?.length) {
+        const fail = {
+          success: false,
+          error: 'NO_VERIFIED_QUESTIONS',
+          message: isMyUploads
+            ? 'ไม่พบข้อสอบที่ผ่านการ Review ในชุดที่คุณอัปโหลด กรุณาตรวจทานข้อสอบอย่างน้อย 1 ชุด'
+            : 'ไม่พบข้อสอบที่ผ่านการ Review ในคลัง กรุณาตรวจทานข้อสอบในหน้า Review & Edit อย่างน้อย 1 ชุด'
+        };
+        return notifyFailure(this, fail, fail);
+      }
+
+      const batchMap = Object.create(null);
+      const batchIds = verifiedBatches.map((b) => {
+        const cleanCat = (b.batch_category || 'ทั่วไป').split('|')[0].trim();
+        batchMap[b.id] = { ...b, cleanCat };
+        return b.id;
+      });
+
+      // Fetch all verified questions with pagination
+      let allQuestions = [];
+      let from = 0;
+      const pageSize = 1000;
+      while (true) {
+        const { data: chunk, error: qErr } = await client
+          .from('questions')
+          .select('*')
+          .in('batch_id', batchIds)
+          .range(from, from + pageSize - 1);
+
+        if (qErr) throw qErr;
+        if (!chunk || !chunk.length) break;
+        allQuestions.push(...chunk);
+        if (chunk.length < pageSize) break;
+        from += pageSize;
+      }
+
+      if (!allQuestions?.length) {
+        const fail = {
+          success: false,
+          error: 'NO_VERIFIED_QUESTIONS',
+          message: 'ไม่พบรายการคำถามในชุดข้อสอบที่เลือก'
+        };
+        return notifyFailure(this, fail, fail);
+      }
+
+      // Build user's question status map before deduplication so attempts on any duplicate copy carry over
+      const activePoolMode = String(poolMode || 'all').toLowerCase();
+      let rawStatusMap = null;
+      if (userId && (activePoolMode === 'unseen' || activePoolMode === 'wrong' || activePoolMode === 'blueprint')) {
+        const batchQNoToId = new Map();
+        allQuestions.forEach((q) => {
+          if (q.batch_id && q.question_no != null) {
+            batchQNoToId.set(`${q.batch_id}#${q.question_no}`, q.id);
+          }
+        });
+        rawStatusMap = await ExamStatsService._buildUserQuestionStatusMap(client, userId, batchQNoToId);
+      }
+
+      const { canonicalQuestions, mergedStatusMap } = deduplicateQuestionsPool(allQuestions, rawStatusMap);
+      const statusMap = rawStatusMap ? mergedStatusMap : null;
+
+      // Filter canonical questions according to selectedCategories (categories and/or subcategories)
+      const selectedCatSet = new Set((selectedCategories || []).map((c) => String(c).trim().toLowerCase()));
+
+      let matchedQuestions = canonicalQuestions.filter((q) => {
+        if (isQuickRandom || activePoolMode === 'blueprint' || selectedCatSet.size === 0 || selectedCatSet.has('all')) {
+          return true;
+        }
+        const bInfo = batchMap[q.batch_id] || {};
+        const qSub = (q.sub_category || '').trim().toLowerCase();
+        const qCat = (q.category || bInfo.cleanCat || '').trim().toLowerCase();
+        const bCat = (bInfo.cleanCat || '').trim().toLowerCase();
+
+        return (
+          (qSub && selectedCatSet.has(qSub)) ||
+          (qCat && selectedCatSet.has(qCat)) ||
+          (bCat && selectedCatSet.has(bCat)) ||
+          [...selectedCatSet].some((sc) =>
+            (qSub && (qSub.includes(sc) || sc.includes(qSub))) ||
+            (qCat && (qCat.includes(sc) || sc.includes(qCat)))
+          )
+        );
+      });
+
+      if (matchedQuestions.length === 0) {
+        const fail = {
+          success: false,
+          error: 'NO_VERIFIED_QUESTIONS',
+          message: 'ไม่พบข้อสอบในหมวดหมู่หรือหัวข้อย่อยที่เลือกที่ผ่านการตรวจสอบแล้ว'
+        };
+        return notifyFailure(this, fail, fail);
+      }
+
+      // Apply Smart Pool Filtering (unseen / wrong) using merged canonical question status
+      if (statusMap) {
+        if (activePoolMode === 'unseen') {
+          matchedQuestions = matchedQuestions.filter((q) => !statusMap.has(q.id));
+          if (matchedQuestions.length === 0) {
+            const fail = {
+              success: false,
+              error: 'NO_UNSEEN_QUESTIONS',
+              message: 'คุณเก็บข้อสอบใหม่ในหมวดที่เลือกครบทุกข้อแล้ว! 🎉 ลองสลับเป็นโหมด "สุ่มทั้งหมด" หรือ "ซ่อมข้อที่ผิด"'
+            };
+            return notifyFailure(this, fail, fail);
+          }
+        } else if (activePoolMode === 'wrong') {
+          matchedQuestions = matchedQuestions.filter((q) => {
+            const st = statusMap.get(q.id);
+            return st && !st.isCorrect;
+          });
+          if (matchedQuestions.length === 0) {
+            const fail = {
+              success: false,
+              error: 'NO_WRONG_QUESTIONS',
+              message: 'ยอดเยี่ยม! ไม่มีข้อที่ตอบผิดค้างอยู่ในหมวดที่เลือกแล้ว 🎉'
+            };
+            return notifyFailure(this, fail, fail);
+          }
+        }
+      }
+
+      const mapToCandidate = (q, idx) => {
+        const bInfo = batchMap[q.batch_id] || {};
+        return {
+          row: idx + 1,
+          id: q.id,
+          origQNo: String(q.question_no || idx + 1),
+          batchId: q.batch_id,
+          originBatchId: q.batch_id,
+          originBatchName: bInfo.batch_name || 'ชุดข้อสอบ',
+          category: q.category || bInfo.cleanCat || 'ทั่วไป',
+          subCategory: q.sub_category || '',
+          text: q.question_text,
+          a: q.choice_a || '',
+          b: q.choice_b || '',
+          c: q.choice_c || '',
+          d: q.choice_d || '',
+          e: q.choice_e || '',
+          f: q.choice_f || '',
+          g: q.choice_g || '',
+          h: q.choice_h || '',
+          answer: q.answer || 'ก',
+          sourceType: q.source_type || 'เฉลยไฟล์',
+          explanation: q.explanation || '',
+          isVerified: true,
+          isFreeQuestion: Boolean(q.is_free_question)
+        };
+      };
+
+      const shuffleArr = (arr) => {
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+      };
+
+      const targetCount = Math.min(Math.max(parseInt(requestedCount, 10) || 20, 1), matchedQuestions.length);
+      let selectedRaw = [];
+
+      if (activePoolMode === 'blueprint') {
+        const blueprintWeights = [
+          { cat: 'ความสามารถในการคิดวิเคราะห์', weight: 0.25 },
+          { cat: 'ทักษะภาษาอังกฤษ', weight: 0.25 },
+          { cat: 'ความรู้และลักษณะการเป็นข้าราชการที่ดี', weight: 0.20 },
+          { cat: 'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน', weight: 0.20 },
+          { cat: 'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา', weight: 0.10 }
+        ];
+        const pickedIds = new Set();
+        blueprintWeights.forEach(({ cat, weight }) => {
+          const quota = Math.max(1, Math.round(targetCount * weight));
+          const bucket = matchedQuestions.filter((q) => (q.category || batchMap[q.batch_id]?.cleanCat || '') === cat && !pickedIds.has(q.id));
+          const unseenBucket = statusMap ? shuffleArr(bucket.filter((q) => !statusMap.has(q.id))) : shuffleArr([...bucket]);
+          const seenBucket = statusMap ? shuffleArr(bucket.filter((q) => statusMap.has(q.id))) : [];
+          const ordered = [...unseenBucket, ...seenBucket].slice(0, quota);
+          ordered.forEach((q) => {
+            if (selectedRaw.length < targetCount) {
+              pickedIds.add(q.id);
+              selectedRaw.push(q);
+            }
+          });
+        });
+        if (selectedRaw.length < targetCount) {
+          const remaining = shuffleArr(matchedQuestions.filter((q) => !pickedIds.has(q.id)));
+          selectedRaw.push(...remaining.slice(0, targetCount - selectedRaw.length));
+        }
+        shuffleArr(selectedRaw);
+      } else {
+        const poolCopy = shuffleArr([...matchedQuestions]);
+        selectedRaw = poolCopy.slice(0, targetCount);
+      }
+
+      const chosenQuestions = selectedRaw.map((q, idx) => ({
+        ...mapToCandidate(q, idx),
+        qNo: String(idx + 1)
+      }));
+
+      const compositionMap = Object.create(null);
+      chosenQuestions.forEach((q) => {
+        const bName = q.originBatchName || `ชุดรหัส #${String(q.originBatchId).slice(-4)}`;
+        compositionMap[bName] = (compositionMap[bName] || 0) + 1;
+      });
+
+      const sourceSummary = Object.entries(compositionMap)
+        .map(([name, count]) => ({
+          batchName: name,
+          count,
+          percent: ((count / chosenQuestions.length) * 100).toFixed(1)
+        }))
+        .sort((a, b) => b.count - a.count);
+
+      const now = new Date();
+      const createdAtFormatted = `${formatThaiDateTimeShort(now)} น.`;
+      const virtualBatchId = `VIRTUAL-${now.getTime()}`;
+
+      let catLabel = 'รวมทุกวิชา';
+      if (!isQuickRandom && activePoolMode !== 'blueprint' && selectedCategories?.length > 0) {
+        catLabel =
+          selectedCategories.length <= 2
+            ? selectedCategories.join(', ')
+            : `${selectedCategories[0]} และอื่นๆ (${selectedCategories.length} หัวข้อ)`;
+      }
+
+      const modePrefix =
+        activePoolMode === 'unseen'
+          ? 'เก็บข้อใหม่'
+          : activePoolMode === 'wrong'
+            ? 'ซ่อมข้อผิด'
+            : activePoolMode === 'blueprint'
+              ? 'จำลองสอบจริง (Blueprint)'
+              : isQuickRandom
+                ? 'ชุดสุ่มด่วนรวมทุกวิชา'
+                : 'ชุดสุ่มฝึกซ้อม';
+
+      const batchName =
+        activePoolMode === 'blueprint' || isQuickRandom
+          ? `${modePrefix} (${chosenQuestions.length} ข้อ)`
+          : `${modePrefix}: ${catLabel} (${chosenQuestions.length} ข้อ)`;
+
+      return notifySuccess(this, {
+        success: true,
+        batchId: virtualBatchId,
+        batchName,
+        batchCategory: catLabel,
+        totalQuestions: chosenQuestions.length,
+        createdAtFormatted,
+        createdAt: now.toISOString(),
+        sourceSummary,
+        questions: chosenQuestions,
+        isVirtual: true,
+        poolMode: activePoolMode,
+        availablePoolCount: matchedQuestions.length
+      });
+    } catch (err) {
+      console.error('generateAdvancedRandomExam error:', err);
+      const fail = { success: false, message: `เกิดข้อผิดพลาดในการสุ่ม: ${err?.message || err}` };
+      return notifyFailure(this, fail, fail);
+    }
+  }
+};
+
+// ==============================================================================
+// 6. AI UPLOAD QUEUE SERVICE
+// ==============================================================================
+function buildExtractionPrompt() {
+  return `คุณคือผู้เชี่ยวชาญการคัดลอกข้อสอบจากเอกสาร
+หน้าที่ของคุณในขั้นตอนนี้: สกัดเฉพาะ "โจทย์ ตัวเลือกทั้งหมด และเฉลยตามที่ตาเห็น" จากเอกสารอย่างเที่ยงตรง 100% ถ่ายทอดตามที่ปรากฏจริง
+
+ข้อกำหนดสำคัญ:
+1. สกัดโจทย์ทุกข้อตามลำดับ พร้อมตัวเลือกทั้งหมด:
+   - สกัดตัวเลือกทั้งหมดตามจริง หากข้อใดมีตัวเลือกมากกว่า 4 ช้อยส์ (เช่น มี จ, ฉ, ช, ซ) ให้สกัดใส่ฟิลด์ e, f, g, h มาด้วยเสมอ ห้ามตัดทิ้ง
+   - เรื่องเลขข้อ (no): จงดึงหมายเลขข้อตามที่พิมพ์จริงในเอกสาร ห้ามเริ่มนับ 1 ใหม่
+2. การตรวจจับเฉลยตามตาเห็น (ans):
+   - หากในตัวข้อมีเฉลยพิมพ์ระบุไว้ (เช่น "เฉลย: ฉ", "ตอบ ข้อ ข", "[เฉลย ค]")
+   - หรือหากในตัวเลือก (ก ถึง ซ) มีตัวเลือกใดที่พิมพ์ด้วย **ตัวหนา (Bold Text)**, ขีดเส้นใต้ (Underline), มีเครื่องหมายวงกลม, ดอกจัน (*), หรือเครื่องหมายถูก ให้ถือว่าตัวเลือกนั้นคือเฉลยที่ระบุในเอกสาร ให้นำตัวอักษรนั้น (เช่น "ข" หรือ "ค") ใส่ในฟิลด์ "ans" ของข้อนั้น
+   - หรือหากมีตารางเฉลย/รายการเฉลยท้ายเอกสาร ให้จับคู่เฉลยกับเลขข้อแล้วใส่ใน "ans"
+   - สำคัญมาก: หากไม่มีเฉลยระบุไว้ในเอกสารไม่ว่าจะรูปแบบใด ให้กำหนดค่า "ans": "" (เป็นข้อความว่างเปล่า) ห้ามเดาหรือคิดคำตอบขึ้นมาเองเด็ดขาด
+3. การจำแนกหมวดหมู่วิชา (cat) และหัวข้อย่อย (sub_cat):
+   - ระบุ "cat" เป็นดัชนีตัวเลข 0 ถึง 5 ตาม 6 หมวดหลัก และเลือก "sub_cat" ให้ **ตรงตัวอักษรทุกตัว** จากรายการในหมวดนั้นเท่านั้น (ห้ามย่อ ห้ามดัดแปลง หรือตั้งชื่อใหม่เอง):
+     0: ความสามารถในการคิดวิเคราะห์ -> ["การคิดวิเคราะห์เชิงภาษา", "การคิดวิเคราะห์เชิงนามธรรม", "การคิดวิเคราะห์เชิงปริมาณ"]
+     1: ทักษะภาษาอังกฤษ -> ["Conversation", "Grammar and Structure", "Vocabulary", "Reading"]
+     2: ความรู้และลักษณะการเป็นข้าราชการที่ดี -> ["พ.ร.บ.ระเบียบบริหารราชการแผ่นดิน", "พ.ร.ฎ.ว่าด้วยหลักเกณฑ์และวิธีการการบริหารกิจการบ้านเมืองที่ดี", "พ.ร.บ.วิธีปฏิบัติราชการทางปกครอง", "พ.ร.บ.มาตรฐานทางจริยธรรม", "พ.ร.บ.ความรับผิดละเมิดของเจ้าหน้าที่", "ป.อาญา พ.ศ. 2499 ในส่วนของความผิดต่อตำแหน่งหน้าที่ราชการ"]
+     3: มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน -> ["การเปลี่ยนแปลงบริบทของโลก สังคม และเศรษฐกิจพอเพียง", "จิตวิทยาพัฒนาการ จิตวิทยาการศึกษา และจิตวิทยาให้คำปรึกษา", "หลักสูตร ศาสตร์การสอน และเทคโนโลยีดิจิทัล", "การวัดและประเมินผล และการวิจัยในชั้นเรียน", "งานประกันคุณภาพการศึกษา"]
+     4: มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก) -> ["ภาษาไทย", "ภาษาอังกฤษ", "คณิตศาสตร์", "วิทยาศาสตร์", "สังคมศึกษา", "ปฐมวัย", "อื่นๆ"]
+     5: ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา -> ["กฎหมายที่เกี่ยวข้องกับการการศึกษาและบุคลากร", "แนวทางการปฏิรูปการศึกษา", "ยุทธศาสตร์ชาติ แผนการศึกษาแห่งชาติ นโยบายและจุดเน้นกระทรวงศึกษาธิการ"]
+   - สำคัญ: ห้ามใส่ "sub_cat" นอกเหนือจากข้อความใน "..." ด้านบนเด็ดขาด (เช่น หากเป็นวิชาเอกคอมพิวเตอร์ ให้ใส่ "อื่นๆ")
+4. ข้อสอบที่ใช้บทความ บทสนทนา ตาราง หรือข้อมูลร่วมกันหลายข้อ (Cloze Test / Reading Passage):
+   - หากมีบทสนทนา บทความ ตาราง หรือข้อความอ้างอิงที่ใช้ตอบหลายข้อ (เช่น "ใช้บทสนทนาข้างล่างนี้ตอบข้อ 21-26" หรือ "Read the passage and answer questions 1-5")
+   - จงคัดลอกบทสนทนา/บทความนั้นแบบเต็ม (คงเลขช่องว่าง เช่น ___21___ ไว้ครบถ้วน) ใส่ลงในฟิลด์ "t" ของ **ทุกข้อในช่วงนั้น** โดยคั่นด้วย "---" ดังนี้:
+     "[บริบทอ้างอิง]\\n<เนื้อหาบทสนทนาหรือบทความฉบับเต็ม>\\n---\\n<คำถามเฉพาะข้อนั้น เช่น เติมคำในช่องว่างหมายเลข (21)>"
+   - สำคัญ: ห้ามนำตัวเลือกแรก (เช่น "7. a. Where are you going?") มาใส่เป็นโจทย์หลัง "---" เด็ดขาด หากไม่มีประโยคคำถามแยก ให้เขียนว่า "เลือกคำตอบที่เหมาะสมที่สุดเพื่อเติมลงในช่องว่าง (ข้อ <เลขข้อ>)"
+5. ข้อสอบที่ต้องดูรูปภาพประกอบ (เช่น นาฬิกา, กราฟ, แผนภูมิ, รูปเรขาคณิต, ภาพประกอบ):
+   - หากข้อใดต้องดูรูปภาพจากเอกสารจึงจะตอบได้ ให้กำหนด "needs_img": true (นอกนั้นใส่ false)
+   - ห้ามบรรยายลักษณะของภาพหรือเฉลยจากภาพลงในโจทย์/บริบทเด็ดขาด (เช่น ห้ามเขียน "[Image of a clock showing 3:15]" หรือ "เข็มสั้นชี้เลข 4" แทนรูปภาพ ให้คัดลอกเฉพาะคำสั่งโจทย์ที่พิมพ์จริง เช่น "ดูข้อมูลจากภาพ ตอบข้อ 16-20")
+6. สูตรคณิตศาสตร์และตาราง:
+   - หากมีเศษส่วนซ้อน รากที่สอง (\\sqrt) หรือสมการคณิตศาสตร์ซับซ้อน ให้ครอบด้วย LaTeX แบบ $...$ (เช่น $\\frac{1}{x+1}$) เพื่อให้แสดงผลอ่านง่าย
+   - หากมีตารางข้อมูล ให้จัดเรียงคอลัมน์ด้วยเครื่องหมาย | แยกแถวละบรรทัดชัดเจน
+
+ตอบกลับเป็น JSON โครงสร้างนี้เท่านั้น:
+{
+  "b": "ชื่อชุดข้อสอบ (ถ้ามี)",
+  "q": [
+    {
+      "no": 1,
+      "cat": 0,
+      "sub_cat": "การคิดวิเคราะห์เชิงปริมาณ",
+      "t": "ข้อความโจทย์ปัญหา",
+      "a": "ตัวเลือก ก",
+      "b": "ตัวเลือก ข",
+      "c": "ตัวเลือก ค",
+      "d": "ตัวเลือก ง",
+      "e": "ตัวเลือก จ (ถ้ามี)",
+      "f": "ตัวเลือก ฉ (ถ้ามี)",
+      "g": "ตัวเลือก ช (ถ้ามี)",
+      "h": "ตัวเลือก ซ (ถ้ามี)",
+      "ans": "เฉลยตามเอกสาร (ถ้าไม่มีให้ใส่ว่าง)",
+      "needs_img": false
+    }
+  ]
+}`;
+}
+
+function buildSolverPrompt(rawQuestions) {
+  const header =
+    'คุณคือผู้เข้าสอบที่เก่งที่สุด จงอ่านข้อสอบต่อไปนี้และวิเคราะห์หาคำตอบที่ถูกต้องที่สุด (ตอบเป็นตัวอักษร เช่น ก, ข, ค, หรือ ง) ตอบกลับเป็น JSON โครงสร้าง {"answers": ["ก", "ข", "ค", ...]} เรียงลำดับให้ครบทุกข้อ:\n\n';
+
+  const body = rawQuestions
+    .map(
+      (q, idx) =>
+        `ข้อ ${q.no || idx + 1}: ${q.t}\nก. ${q.a}\nข. ${q.b}\nค. ${q.c}\nง. ${q.d}` +
+        `${q.e ? `\nจ. ${q.e}` : ''}${q.f ? `\nฉ. ${q.f}` : ''}`
+    )
+    .join('\n\n');
+
+  return header + body;
+}
+
+const SUB_CATEGORY_ALIAS_KEYWORDS = [
+  // Cat 0: ความสามารถในการคิดวิเคราะห์
+  { cat: 'ความสามารถในการคิดวิเคราะห์', sub: 'การคิดวิเคราะห์เชิงภาษา', kw: ['เชิงภาษา', 'อุปมาอุปไมย', 'เรียงลำดับข้อความ', 'เรียงประโยค', 'สำนวน', 'สุภาษิต', 'บทความสั้น', 'จับใจความ', 'บกพร่องทางภาษา', 'ใช้ภาษาไทย', 'โน้มน้าว'] },
+  { cat: 'ความสามารถในการคิดวิเคราะห์', sub: 'การคิดวิเคราะห์เชิงนามธรรม', kw: ['เชิงนามธรรม', 'เงื่อนไขสัญลักษณ์', 'เงื่อนไขภาษา', 'อุปนัย', 'นิรนัย', 'ตรรกะ', 'อนุมาน', 'เชิงเหตุผล', 'สมมูล', 'สอดคล้อง', 'อนุกรมตัวอักษร', 'มิติสัมพันธ์'] },
+  { cat: 'ความสามารถในการคิดวิเคราะห์', sub: 'การคิดวิเคราะห์เชิงปริมาณ', kw: ['เชิงปริมาณ', 'อนุกรมตัวเลข', 'อนุกรม', 'ร้อยละ', 'เปอร์เซ็นต์', 'สมการ', 'ความน่าจะเป็น', 'จัดหมู่', 'ตารางข้อมูล', 'กราฟ', 'แผนภูมิ', 'คำนวณ', 'คณิตศาสตร์ทั่วไป'] },
+  // Cat 1: ทักษะภาษาอังกฤษ
+  { cat: 'ทักษะภาษาอังกฤษ', sub: 'Conversation', kw: ['conversation', 'dialogue', 'expression', 'situation', 'greeting', 'speaking', 'บทสนทนา'] },
+  { cat: 'ทักษะภาษาอังกฤษ', sub: 'Grammar and Structure', kw: ['grammar', 'structure', 'tense', 'error', 'cloze', 'sentence completion', 'part of speech', 'writing'] },
+  { cat: 'ทักษะภาษาอังกฤษ', sub: 'Vocabulary', kw: ['vocabulary', 'vocab', 'synonym', 'antonym', 'meaning', 'idiom', 'phrasal', 'คำศัพท์'] },
+  { cat: 'ทักษะภาษาอังกฤษ', sub: 'Reading', kw: ['reading', 'passage', 'comprehension', 'paraphras', 'main idea', 'inference'] },
+  // Cat 2: ความรู้และลักษณะการเป็นข้าราชการที่ดี
+  { cat: 'ความรู้และลักษณะการเป็นข้าราชการที่ดี', sub: 'พ.ร.บ.ระเบียบบริหารราชการแผ่นดิน', kw: ['ระเบียบบริหารราชการแผ่นดิน', 'บริหารราชการแผ่นดิน', 'นิติบุคคล', 'จัดระเบียบราชการ', 'ผู้ว่าราชการ', 'นายอำเภอ'] },
+  { cat: 'ความรู้และลักษณะการเป็นข้าราชการที่ดี', sub: 'พ.ร.ฎ.ว่าด้วยหลักเกณฑ์และวิธีการการบริหารกิจการบ้านเมืองที่ดี', kw: ['บริหารกิจการบ้านเมืองที่ดี', 'บริหารบ้านเมืองที่ดี', 'ธรรมาภิบาล', 'สารบรรณ', 'ลดขั้นตอน', 'ต้นทุน', 'อำนวยความสะดวก'] },
+  { cat: 'ความรู้และลักษณะการเป็นข้าราชการที่ดี', sub: 'พ.ร.บ.วิธีปฏิบัติราชการทางปกครอง', kw: ['วิธีปฏิบัติราชการทางปกครอง', 'คำสั่งทางปกครอง', 'คู่กรณี', 'เพิกถอน', 'ศาลปกครอง'] },
+  { cat: 'ความรู้และลักษณะการเป็นข้าราชการที่ดี', sub: 'พ.ร.บ.มาตรฐานทางจริยธรรม', kw: ['มาตรฐานทางจริยธรรม', 'จริยธรรม', 'ก.ม.จ.', 'จิตสาธารณะ', 'ค่านิยม', 'เสียสละ', 'คุณธรรม', 'ผลประโยชน์ทับซ้อน', 'ระเบียบข้าราชการพลเรือน', 'วินัยข้าราชการ'] },
+  { cat: 'ความรู้และลักษณะการเป็นข้าราชการที่ดี', sub: 'พ.ร.บ.ความรับผิดละเมิดของเจ้าหน้าที่', kw: ['ละเมิด', 'ไล่เบี้ย', 'ประมาทเลินเล่อ', 'ค่าสินไหมทดแทน'] },
+  { cat: 'ความรู้และลักษณะการเป็นข้าราชการที่ดี', sub: 'ป.อาญา พ.ศ. 2499 ในส่วนของความผิดต่อตำแหน่งหน้าที่ราชการ', kw: ['อาญา', 'สินบน', 'ปฏิบัติหน้าที่โดยมิชอบ', 'ปลอมเอกสาร', 'เปิดเผยความลับ', 'ยักยอก', '157', '149', '161', '164'] },
+  // Cat 3: มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน
+  { cat: 'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน', sub: 'การเปลี่ยนแปลงบริบทของโลก สังคม และเศรษฐกิจพอเพียง', kw: ['บริบทโลก', 'บริบทของโลก', 'พอเพียง', 'ศตวรรษที่ 21', 'เศรษฐกิจพอเพียง', 'สังคมโลก'] },
+  { cat: 'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน', sub: 'จิตวิทยาพัฒนาการ จิตวิทยาการศึกษา และจิตวิทยาให้คำปรึกษา', kw: ['จิตวิทยา', 'พัฒนาการ', 'เพียเจต์', 'บลูม', 'สกินเนอร์', 'แนะแนว', 'คำปรึกษา'] },
+  { cat: 'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน', sub: 'หลักสูตร ศาสตร์การสอน และเทคโนโลยีดิจิทัล', kw: ['หลักสูตร', 'ศาสตร์การสอน', 'ดิจิทัล', 'แผนการจัดการเรียนรู้', 'สื่อการสอน', 'active learning', 'stem'] },
+  { cat: 'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน', sub: 'การวัดและประเมินผล และการวิจัยในชั้นเรียน', kw: ['วัดประเมินผล', 'วัดและประเมินผล', 'วิจัยในชั้นเรียน', 'วิจัย', 'แบบทดสอบ', 'ค่าความยาก', 'อำนาจจำแนก', 'ioc', 'รูบริค'] },
+  { cat: 'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน', sub: 'งานประกันคุณภาพการศึกษา', kw: ['ประกันคุณภาพ', 'สมศ.', 'ประเมินภายนอก', 'ประเมินภายใน', 'sar'] },
+  // Cat 4: มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', sub: 'ภาษาไทย', kw: ['ภาษาไทย'] },
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', sub: 'ภาษาอังกฤษ', kw: ['ภาษาอังกฤษ'] },
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', sub: 'คณิตศาสตร์', kw: ['คณิตศาสตร์'] },
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', sub: 'วิทยาศาสตร์', kw: ['วิทยาศาสตร์', 'ฟิสิกส์', 'เคมี', 'ชีววิทยา'] },
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', sub: 'สังคมศึกษา', kw: ['สังคมศึกษา', 'ประวัติศาสตร์', 'ภูมิศาสตร์'] },
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', sub: 'ปฐมวัย', kw: ['ปฐมวัย', 'อนุบาล'] },
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', sub: 'อื่นๆ', kw: ['คอมพิวเตอร์', 'เทคโนโลยี', 'พลศึกษา', 'ศิลปะ', 'ดนตรี', 'การงาน', 'อื่นๆ'] },
+  // Cat 5: ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา
+  { cat: 'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา', sub: 'กฎหมายที่เกี่ยวข้องกับการการศึกษาและบุคลากร', kw: ['กฎหมายการศึกษา', 'พ.ร.บ.การศึกษา', 'สภาครู', 'คุรุสภา', 'กระทรวงศึกษาธิการ', 'ข้าราชการครู', 'คุ้มครองเด็ก', 'ใบอนุญาตประกอบวิชาชีพ'] },
+  { cat: 'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา', sub: 'แนวทางการปฏิรูปการศึกษา', kw: ['ปฏิรูปการศึกษา', 'ปฏิรูปการเรียนรู้'] },
+  { cat: 'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา', sub: 'ยุทธศาสตร์ชาติ แผนการศึกษาแห่งชาติ นโยบายและจุดเน้นกระทรวงศึกษาธิการ', kw: ['ยุทธศาสตร์ชาติ', 'แผนการศึกษาแห่งชาติ', 'นโยบาย', 'จุดเน้น', 'ศธ.'] }
+];
+
+function normalizeQuestionCategoryAndSub(rawCat, rawSub, qText = '') {
+  const validCat = SUB_CATEGORIES_MAP[rawCat] ? rawCat : CONFIG.DEFAULT_CATEGORY;
+  const allowedSubs = SUB_CATEGORIES_MAP[validCat] || [];
+  const trimmedSub = String(rawSub || '').trim();
+
+  if (trimmedSub && allowedSubs.includes(trimmedSub)) {
+    return { category: validCat, subCategory: trimmedSub };
+  }
+
+  // Fuzzy normalize ignoring spaces/dots inside same main category first
+  const compactSub = trimmedSub.replace(/[\s.]/g, '').toLowerCase();
+  if (compactSub) {
+    const nearMatch = allowedSubs.find((s) => s.replace(/[\s.]/g, '').toLowerCase() === compactSub);
+    if (nearMatch) return { category: validCat, subCategory: nearMatch };
+  }
+
+  // Match keyword rules restricted to validCat first (prefers sub_cat hints, then question text)
+  const haySub = trimmedSub.toLowerCase();
+  const hayText = String(qText || '').toLowerCase();
+  const catRules = SUB_CATEGORY_ALIAS_KEYWORDS.filter((r) => r.cat === validCat);
+
+  for (const r of catRules) {
+    if (r.kw.some((k) => haySub.includes(k))) {
+      return { category: validCat, subCategory: r.sub };
+    }
+  }
+  for (const r of catRules) {
+    if (r.kw.some((k) => hayText.includes(k))) {
+      return { category: validCat, subCategory: r.sub };
+    }
+  }
+
+  // Safe canonical fallback inside validCat (for วิชาเอก use 'อื่นๆ', otherwise first subcat)
+  const fallbackSub =
+    validCat === 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)' ? 'อื่นๆ' : (allowedSubs[0] || '');
+  return { category: validCat, subCategory: fallbackSub };
+}
+
+function reconcileExtractedQuestions(rawQuestions, aiAnswersArr, batchId, isAutoAI, selectedCategory) {
+  const catCounts = {};
+
+  const questionsToInsert = rawQuestions.map((q, idx) => {
+    let rawCat = '';
+    const rawSub = String(q.sub_cat || '').trim();
+
+    if (isAutoAI) {
+      const catIndex = parseInt(q.cat, 10);
+      if (Number.isInteger(catIndex) && catIndex >= 0 && catIndex < MAIN_CATEGORIES_LIST.length) {
+        rawCat = MAIN_CATEGORIES_LIST[catIndex];
+      } else {
+        rawCat = CONFIG.DEFAULT_CATEGORY;
+      }
+    } else {
+      rawCat = selectedCategory || CONFIG.DEFAULT_CATEGORY;
+    }
+
+    const norm = normalizeQuestionCategoryAndSub(rawCat, rawSub, q.t || '');
+    const qCat = norm.category;
+    const qSubCat = norm.subCategory;
+
+    catCounts[qCat] = (catCounts[qCat] || 0) + 1;
+
+    const rawFileAns = q.ans ? String(q.ans).trim() : '';
+    const hasFileAns = Boolean(rawFileAns);
+    const normalizedFileAns = hasFileAns ? normalizeAnswerText(rawFileAns) : '';
+    const normalizedAiAns = aiAnswersArr[idx] ? normalizeAnswerText(aiAnswersArr[idx]) : '';
+
+    const validChoices = ['ก', 'ข', 'ค', 'ง'];
+    if (q.e) validChoices.push('จ');
+    if (q.f) validChoices.push('ฉ');
+    if (q.g) validChoices.push('ช');
+    if (q.h) validChoices.push('ซ');
+
+    let finalAns = 'ก';
+    let sourceType = 'เฉลยไฟล์';
+
+    if (hasFileAns) {
+      finalAns = normalizedFileAns || 'ก';
+      if (!validChoices.includes(finalAns) && finalAns !== 'FREE') {
+        sourceType = `[INVALID] เฉลยไม่ตรงช้อยส์ (${finalAns})`;
+      } else {
+        sourceType = 'เฉลยไฟล์';
+      }
+    } else {
+      finalAns = normalizedAiAns || 'ก';
+      sourceType = 'ไม่มีเฉลยในเอกสาร (AI ช่วยตอบ)';
+    }
+
+    const qNoVal = q.no ? parseInt(q.no, 10) : idx + 1;
+    const choiceAText = String(q.a || '').trim();
+    let finalQuestionText = String(q.t || '').trim();
+    if (finalQuestionText && choiceAText) {
+      const stripChoicePfx = (s) => String(s || '').trim()
+        .replace(/^(?:ข้อ\s*)?(?:\d+\s*[\.\)]\s*)?(?:[a-fA-Fก-ฉ1-6]\s*[\.\)]\s*|\([a-fA-Fก-ฉ1-6]\)\s*)/i, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toLowerCase();
+      const parts = finalQuestionText.split(/\n\s*---+\s*\n/);
+      const hasPassage = parts.length > 1;
+      const stem = (hasPassage ? parts.slice(1).join('\n') : finalQuestionText).trim();
+      const normStem = stripChoicePfx(stem);
+      const normA = stripChoicePfx(choiceAText);
+      if (normStem && normA && normStem === normA) {
+        const stemNum = (stem.match(/^(?:ข้อ\s*)?(\d+)\s*[\.\)]/) || [])[1] || qNoVal;
+        const cleanStem = hasPassage
+          ? `เลือกคำตอบที่เหมาะสมที่สุดเพื่อเติมลงในช่องว่าง (ข้อ ${stemNum})`
+          : `เลือกคำตอบที่ถูกต้องที่สุด (ข้อ ${stemNum})`;
+        finalQuestionText = hasPassage ? `${parts[0].trim()}\n---\n${cleanStem}` : cleanStem;
+      }
+    }
+
+    return {
+      id: `${batchId}-Q${idx + 1}`,
+      batch_id: batchId,
+      question_no: qNoVal,
+      category: qCat,
+      sub_category: qSubCat,
+      question_text: finalQuestionText,
+      choice_a: choiceAText,
+      choice_b: String(q.b || '').trim(),
+      choice_c: String(q.c || '').trim(),
+      choice_d: String(q.d || '').trim(),
+      choice_e: String(q.e || '').trim(),
+      choice_f: String(q.f || '').trim(),
+      choice_g: String(q.g || '').trim(),
+      choice_h: String(q.h || '').trim(),
+      answer: finalAns,
+      source_type: sourceType,
+      explanation: '',
+      is_free_question: finalAns === 'FREE'
+    };
+  });
+
+  let determinedCategory = selectedCategory;
+  if (isAutoAI) {
+    const totalQ = questionsToInsert.length || 1;
+    let topCat = CONFIG.DEFAULT_CATEGORY;
+    let topCount = 0;
+    for (const [c, count] of Object.entries(catCounts)) {
+      if (count > topCount) {
+        topCount = count;
+        topCat = c;
+      }
+    }
+
+    if (topCount / totalQ >= 0.75) {
+      determinedCategory = topCat;
+    } else {
+      determinedCategory = 'ข้อสอบรวมหลายหมวด';
+    }
+  }
+
+  return { questionsToInsert, determinedCategory };
+}
+
+function trackGuestBatchId(batchId) {
+  try {
+    const guestBatches = JSON.parse(localStorage.getItem(CONFIG.STORAGE_KEYS.GUEST_BATCH_IDS) || '[]');
+    if (Array.isArray(guestBatches) && !guestBatches.includes(batchId)) {
+      guestBatches.push(batchId);
+      localStorage.setItem(CONFIG.STORAGE_KEYS.GUEST_BATCH_IDS, JSON.stringify(guestBatches));
+    }
+  } catch {
+    // Ignore storage error
+  }
+}
+
+function isQuestionVisual(q) {
+  if (!q) return false;
+  const visualRx = /ดูข้อมูลจากภาพ|ดูภาพ|จากภาพ|จากรูป|รูปต่อไปนี้|แผนภูมิ|นาฬิกา|กราฟ|figure|diagram|chart|graph|clock/i;
+  return q.needs_img === true || visualRx.test(String(q.t || ''));
+}
+
+function hasVisualQuestionSignals(rawQuestions) {
+  if (!Array.isArray(rawQuestions)) return false;
+  return rawQuestions.some((q) => isQuestionVisual(q));
+}
+
+function flagVisualQuestionsForManualCrop(rawQuestions) {
+  if (!Array.isArray(rawQuestions)) return;
+  rawQuestions.forEach((q) => {
+    if (isQuestionVisual(q) && !String(q.t || '').includes('[IMG:') && !String(q.t || '').includes('[🖼️')) {
+      q.t = `[🖼️ ข้อนี้มีรูปภาพประกอบ — กด "✂️ ครอปจากไฟล์" ในหน้า Review]\n${q.t || ''}`;
+    }
+  });
+}
+
+const UploadQueueService = {
+  async enqueueUploadJob(filesArray, customBatchName, selectedCategory, userProfile) {
+    try {
+      if (!Array.isArray(filesArray) || filesArray.length === 0) {
+        throw new Error('ไม่พบไฟล์ที่เลือกสำหรับสกัดข้อสอบ');
+      }
+
+      const activeProfile = getActiveProfile(userProfile);
+      const isGuest = !activeProfile || activeProfile.isGuest || !activeProfile.uuid;
+      const userId = !isGuest ? activeProfile.uuid : currentSupabaseUser?.id || null;
+
+      // Enforce Member-Only AI Extraction (Prevents Anonymous Token Abuse)
+      if (isGuest) {
+        if (typeof Swal !== 'undefined') {
+          Swal.fire({
+            icon: 'info',
+            title: 'เข้าสู่ระบบด้วย Google เพื่อเริ่มสกัดข้อสอบ',
+            html: `ฟีเจอร์แปลงข้อสอบด้วย AI อัตโนมัติ สงวนสิทธิ์สำหรับสมาชิก<br><br><b>เข้าสู่ระบบด้วย Google ฟรี 100% ภายใน 1 คลิก</b><br>เพื่อรับโควต้าแปลงข้อสอบทันที <b>10 ไฟล์ (500 ข้อ)</b> โดยไม่มีค่าใช้จ่าย`,
+            confirmButtonText: '🌐 เข้าสู่ระบบด้วย Google (ฟรีทันที)',
+            showCancelButton: true,
+            cancelButtonText: 'ยกเลิก',
+            confirmButtonColor: '#4f46e5',
+            cancelButtonColor: '#94a3b8',
+            customClass: { popup: 'rounded-3xl' }
+          }).then((result) => {
+            if (result.isConfirmed) safeCallGlobal('signInWithGoogle');
+          });
+        }
+        return notifyFailure(this, new Error('ฟีเจอร์แปลงข้อสอบด้วย AI สงวนสิทธิ์สำหรับสมาชิก'));
+      }
+
+      const batchId = `BATCH-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const isPdf = filesArray.some((f) => f.mimeType === 'application/pdf' || /\.pdf$/i.test(f.name || ''));
+      const isMd = filesArray.some((f) => /\.md$/i.test(f.name || ''));
+      const isTxt = filesArray.some((f) => /\.txt$/i.test(f.name || '') || (f.mimeType || '').startsWith('text/'));
+      const fileTypeLabel = isPdf ? 'PDF' : isMd ? 'MD' : isTxt ? 'TXT' : 'ภาพ';
+      const finalBatchName =
+        (customBatchName || '').trim() ||
+        (filesArray[0].name || 'ชุดข้อสอบใหม่').replace(/\.[^/.]+$/, '');
+
+      const queueJob = {
+        batchId,
+        shortBatchId: batchId.slice(-4),
+        batchName: finalBatchName,
+        category: !selectedCategory || selectedCategory === 'AUTO_AI' ? 'AI จัดหมวดหมู่อัตโนมัติ' : selectedCategory,
+        createdAt: new Date().toLocaleTimeString('th-TH', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit'
+        }),
+        status: 'PENDING',
+        errorMessage: '⏳ อยู่ในคิวรอประมวลผล...',
+        fileType: fileTypeLabel,
+        totalQuestions: 0,
+        uploader: {
+          name: activeProfile?.name || 'ผู้ใช้',
+          avatar: activeProfile?.avatar || '👤'
+        }
+      };
+
+      activeQueueJobs.unshift(queueJob);
+      pendingExtractionTasks.push({
+        queueJob,
+        batchId,
+        filesArray,
+        finalBatchName,
+        selectedCategory,
+        fileTypeLabel,
+        isGuest,
+        userId
+      });
+      safeCallGlobal('loadQueueStatus', false);
+
+      // Acknowledge immediately so upload form resets without blocking UI
+      notifySuccess(this, { success: true, batchId });
+
+      // Start sequential queue worker (processes 1 order at a time)
+      UploadQueueService._kickQueueWorker();
+
+      return { success: true, batchId };
+    } catch (err) {
+      console.error('enqueueUploadJob error:', err);
+      safeCallGlobal('showToast', 'error', err?.message || String(err));
+      return notifyFailure(this, err);
+    }
+  },
+
+  async _kickQueueWorker() {
+    if (isProcessingUploadQueue) return;
+    const nextTask = pendingExtractionTasks.shift();
+    if (!nextTask) return;
+
+    isProcessingUploadQueue = true;
+    nextTask.queueJob.status = 'PROCESSING';
+    nextTask.queueJob.errorMessage = 'Step 1/3: AI กำลังอ่านไฟล์และสกัดโจทย์...';
+    safeCallGlobal('loadQueueStatus', false);
+
+    try {
+      await UploadQueueService._processExtractionTask(nextTask);
+    } finally {
+      isProcessingUploadQueue = false;
+      UploadQueueService._kickQueueWorker();
+    }
+  },
+
+  async _processExtractionTask({
+    queueJob,
+    batchId,
+    filesArray,
+    finalBatchName,
+    selectedCategory,
+    fileTypeLabel,
+    isGuest,
+    userId
+  }) {
+    const refreshQueueUi = () => safeCallGlobal('loadQueueStatus', false);
+
+    try {
+      // Cache source files for Review viewer
+      const sourceFilesList = filesArray.map((f, fIdx) => {
+        const fid = `${batchId}-FILE-${fIdx + 1}`;
+        const mime = f.mimeType || (f.name?.endsWith('.txt') ? 'text/plain' : 'application/pdf');
+        const fileObj = {
+          id: fid,
+          name: f.name || 'document',
+          mimeType: mime,
+          dataUri: `data:${mime};base64,${f.base64}`
+        };
+        localFilesCache[fid] = fileObj;
+        return fileObj;
+      });
+
+      // Build multi-modal content payload
+      const contentParts = [{ type: 'text', text: buildExtractionPrompt() }];
+      for (const f of filesArray) {
+        if (f.mimeType === 'application/pdf' || f.mimeType?.startsWith('image/')) {
+          contentParts.push({
+            type: 'image_url',
+            image_url: { url: `data:${f.mimeType};base64,${f.base64}` }
+          });
+        } else {
+          const textDecoded = decodeBase64ToUtf8(f.base64);
+          contentParts.push({
+            type: 'text',
+            text: `\n\n--- [เนื้อหาไฟล์ข้อสอบต้นฉบับ: ${f.name || 'document.txt'}] ---\n${textDecoded}\n--- [สิ้นสุดเนื้อหาไฟล์] ---\n`
+          });
+        }
+      }
+
+      // Step 1: Extract Questions (TXT/MD/PDF -> Claude Haiku 5.5, Image-only -> Gemini 3.8 Flash)
+      queueJob.errorMessage = 'Step 1/3: AI กำลังอ่านไฟล์และสกัดโจทย์...';
+      refreshQueueUi();
+
+      const hasDocOrPdf = filesArray.some((f) => f.mimeType === 'application/pdf' || !f.mimeType?.startsWith('image/'));
+      const extractionModel = hasDocOrPdf ? CONFIG.MODEL_EXTRACTION_DOC : CONFIG.MODEL_EXTRACTION_IMAGE;
+
+      const resJson1 = await callOpenRouterApi(
+        {
+          model: extractionModel,
+          messages: [{ role: 'user', content: contentParts }],
+          temperature: 0.0,
+          response_format: { type: 'json_object' }
+        },
+        'QuizSilo Extraction'
+      );
+      const parsed1 = safeParseJsonString(resJson1?.choices?.[0]?.message?.content);
+      let rawQuestions = Array.isArray(parsed1?.q) ? parsed1.q : [];
+      if (rawQuestions.length === 0) {
+        throw new Error('ไม่พบข้อสอบที่สมบูรณ์จากไฟล์ที่ส่ง');
+      }
+
+      // Flag visual/image questions for manual drag-to-crop in Review & Edit (and use Vision Pro for Solver)
+      const hasMediaFiles = filesArray.some((f) => f.mimeType === 'application/pdf' || f.mimeType?.startsWith('image/'));
+      const isVisualExam = hasMediaFiles && hasVisualQuestionSignals(rawQuestions);
+      flagVisualQuestionsForManualCrop(rawQuestions);
+
+      // Step 2: Solver Double-Check (uses Vision Pro + media if visual questions exist)
+      queueJob.errorMessage = isVisualExam
+        ? `Step 2/3: สกัดได้ ${rawQuestions.length} ข้อ (โหมดภาพ) กำลังตรวจเฉลยด้วยโมเดลใหญ่...`
+        : `Step 2/3: สกัดได้ ${rawQuestions.length} ข้อ AI กำลังตรวจเฉลยสำรอง...`;
+      refreshQueueUi();
+
+      let aiAnswersArr = [];
+      try {
+        const solverMessages = isVisualExam
+          ? [
+              {
+                role: 'user',
+                content: [
+                  ...contentParts.slice(1),
+                  { type: 'text', text: buildSolverPrompt(rawQuestions) }
+                ]
+              }
+            ]
+          : [{ role: 'user', content: buildSolverPrompt(rawQuestions) }];
+
+        const resJson2 = await callOpenRouterApi(
+          {
+            model: isVisualExam ? CONFIG.MODEL_VISION_PRO : CONFIG.MODEL_SOLVER,
+            messages: solverMessages,
+            temperature: 0.1,
+            response_format: { type: 'json_object' }
+          },
+          'QuizSilo Solver'
+        );
+        const parsed2 = safeParseJsonString(resJson2?.choices?.[0]?.message?.content);
+        if (Array.isArray(parsed2?.answers)) {
+          aiAnswersArr = parsed2.answers;
+        }
+      } catch (solveErr) {
+        console.warn('Step 2 Solver warning:', solveErr);
+      }
+
+      // Step 3: Reconcile & Persist to Supabase
+      queueJob.errorMessage = 'Step 3/3: กำลังตรวจสอบความสอดคล้องและบันทึกลง Supabase...';
+      refreshQueueUi();
+
+      const isAutoAI = !selectedCategory || selectedCategory === 'AUTO_AI';
+      const { questionsToInsert, determinedCategory } = reconcileExtractedQuestions(
+        rawQuestions,
+        aiAnswersArr,
+        batchId,
+        isAutoAI,
+        selectedCategory
+      );
+
+      const batchPayload = {
+        id: batchId,
+        user_id: userId,
+        batch_name: finalBatchName,
+        batch_category: determinedCategory,
+        total_questions: questionsToInsert.length,
+        file_type: fileTypeLabel,
+        source_files: sourceFilesList,
+        is_verified: false
+      };
+
+      const latestProfile = getActiveProfile();
+      let savedViaApi = false;
+
+      try {
+        const saveRes = await fetchJsonApi('/api/batch-save', {
+          method: 'POST',
+          body: { batch: batchPayload, questions: questionsToInsert, userProfile: latestProfile }
+        });
+        savedViaApi = Boolean(saveRes?.success);
+      } catch (apiErr) {
+        console.warn('/api/batch-save failed, attempting direct insert fallback:', apiErr);
+      }
+
+      if (!savedViaApi) {
+        const client = requireSupabaseClient();
+        const { error: batchErr } = await client.from('batches').insert(batchPayload);
+        if (batchErr) throw batchErr;
+
+        try {
+          await chunkInsert('questions', questionsToInsert);
+        } catch (qErr) {
+          console.warn('chunkInsert questions error, fallback without category columns:', qErr);
+          const stripped = questionsToInsert.map(({ category, sub_category, ...rest }) => rest);
+          await chunkInsert('questions', stripped);
+        }
+
+        try {
+          await client.from('scan_ledger').insert({
+            user_id: userId,
+            batch_id: batchId,
+            questions_scanned: questionsToInsert.length,
+            status: 'SUCCESS'
+          });
+        } catch {
+          // Non-critical ledger log
+        }
+      }
+
+      // Finalize Job State
+      queueJob.status = 'COMPLETED';
+      queueJob.totalQuestions = questionsToInsert.length;
+      queueJob.errorMessage = `สกัดสำเร็จ ${questionsToInsert.length} ข้อ (ไปตรวจทานที่หน้าแดชบอร์ด)`;
+
+      safeCallGlobal('recordUserUploadUsage', filesArray.length, questionsToInsert.length, latestProfile);
+      if (isGuest) trackGuestBatchId(batchId);
+
+      AdminAuditService.logActivity({
+        action: 'UPLOAD_BATCH',
+        user_id: userId,
+        user_name: latestProfile?.name || (isGuest ? 'ผู้เยี่ยมชม (Guest)' : 'ผู้ใช้'),
+        user_avatar: latestProfile?.avatar || '👤',
+        user_role: latestProfile?.role || (isGuest ? 'guest' : 'member'),
+        batch_id: batchId,
+        batch_name: finalBatchName,
+        batch_category: determinedCategory,
+        question_count: questionsToInsert.length,
+        details: isGuest ? 'สกัดข้อสอบผ่าน AI (โหมดผู้เยี่ยมชม)' : 'สกัดข้อสอบสำเร็จผ่าน AI'
+      }).catch((le) => console.warn('logActivity error:', le));
+
+      refreshQueueUi();
+      safeCallGlobal('loadBatches', true);
+    } catch (taskErr) {
+      console.error('AI Queue Task Error:', taskErr);
+      const errText = typeof taskErr === 'string' ? taskErr
+        : (typeof taskErr?.message === 'string' ? taskErr.message
+        : (typeof taskErr?.message?.message === 'string' ? taskErr.message.message
+        : (typeof taskErr?.error === 'string' ? taskErr.error
+        : (typeof taskErr?.error?.message === 'string' ? taskErr.error.message
+        : (() => { try { return JSON.stringify(taskErr); } catch (_) { return ''; } })())))) || 'การสกัดข้อสอบล้มเหลว';
+      queueJob.status = 'ERROR';
+      queueJob.errorMessage = errText;
+      refreshQueueUi();
+      safeCallGlobal('showToast', 'error', `สกัดข้อสอบไม่สำเร็จ: ${errText}`);
+    }
+  },
+
+  async getJobQueueStatus() {
+    try {
+      let remoteItems = [];
+      const activeProf = getActiveProfile();
+      const currentUid = resolveUserId(activeProf);
+
+      if (sbClient && currentUid) {
+        const { data: batches } = await sbClient
+          .from('batches')
+          .select('id, batch_name, batch_category, file_type, created_at, total_questions, user_id, profiles(display_name, nickname, avatar)')
+          .eq('user_id', currentUid)
+          .order('created_at', { ascending: false })
+          .limit(10);
+
+        remoteItems = (batches || []).map((b) => {
+          const prof = b.profiles;
+          return {
+            batchId: b.id,
+            shortBatchId: b.id.slice(-4),
+            batchName: b.batch_name,
+            category: b.batch_category,
+            createdAt: formatThaiDateTimeShort(b.created_at),
+            status: 'COMPLETED',
+            errorMessage: `สกัดแล้ว ${b.total_questions || 0} ข้อ`,
+            fileType: b.file_type || 'เอกสาร',
+            totalQuestions: b.total_questions || 0,
+            uploader: {
+              avatar: prof?.avatar || '👤',
+              name: prof?.nickname || prof?.display_name || 'ผู้ใช้'
+            }
+          };
+        });
+      }
+
+      const activeIds = new Set(activeQueueJobs.map((j) => j.batchId));
+      const combinedItems = [...activeQueueJobs, ...remoteItems.filter((r) => !activeIds.has(r.batchId))];
+
+      const res = {
+        pending: combinedItems.filter((i) => i.status === 'PENDING').length,
+        processing: combinedItems.filter((i) => i.status === 'PROCESSING').length,
+        items: combinedItems.slice(0, 15)
+      };
+
+      return notifySuccess(this, res);
+    } catch {
+      return notifySuccess(this, { pending: 0, processing: 0, items: activeQueueJobs });
+    }
+  },
+
+  getQueueStatus() {
+    return UploadQueueService.getJobQueueStatus.call(this);
+  }
+};
+
+// ==============================================================================
+// 7. ADMIN & AUDIT LOG SERVICE
+// ==============================================================================
+const AdminAuditService = {
+  async getAdminConsoleStats() {
+    try {
+      // 1. Prefer Serverless API (bypasses RLS via Service Role Key)
+      try {
+        const apiRes = await fetchJsonApi('/api/admin-stats');
+        if (apiRes?.success) return notifySuccess(this, apiRes);
+      } catch (apiErr) {
+        console.warn('/api/admin-stats failed, falling back to direct client query:', apiErr);
+      }
+
+      const client = requireSupabaseClient();
+      const [
+        { data: profiles, error: pErr },
+        { data: attempts, error: aErr },
+        { data: batches, error: bErr }
+      ] = await Promise.all([
+        client.from('profiles').select('*').order('created_at', { ascending: false }),
+        client.from('exam_attempts').select('*'),
+        client.from('batches').select('*')
+      ]);
+
+      if (pErr) throw pErr;
+      if (aErr) throw aErr;
+      if (bErr) throw bErr;
+
+      const now = Date.now();
+      let activeNowCount = 0;
+      const targetExamsMap = Object.create(null);
+      const referralMap = Object.create(null);
+      const userStatsMap = Object.create(null);
+
+      (profiles || []).forEach((p) => {
+        const lastSeen = p.last_seen_at ? new Date(p.last_seen_at).getTime() : 0;
+        const isOnline = now - lastSeen < CONFIG.ONLINE_THRESHOLD_MS;
+        if (isOnline) activeNowCount++;
+
+        if (p.target_exams) {
+          const key = p.target_exams.trim();
+          targetExamsMap[key] = (targetExamsMap[key] || 0) + 1;
+        }
+        if (p.referral_source) {
+          const key = p.referral_source.trim();
+          referralMap[key] = (referralMap[key] || 0) + 1;
+        }
+
+        userStatsMap[p.id] = {
+          id: p.id,
+          name: p.nickname || p.display_name || p.email.split('@')[0],
+          email: p.email,
+          avatar: p.avatar,
+          role: p.role,
+          targetExams: p.target_exams || 'ยังไม่ระบุ',
+          occupation: p.occupation || 'ยังไม่ระบุ',
+          ageGroup: p.age_group || 'ยังไม่ระบุ',
+          referralSource: p.referral_source || 'ยังไม่ระบุ',
+          createdAt: new Date(p.created_at).toLocaleDateString('th-TH'),
+          lastSeenStr: isOnline
+            ? 'ออนไลน์'
+            : p.last_seen_at
+              ? new Date(p.last_seen_at).toLocaleDateString('th-TH')
+              : '-',
+          isOnline,
+          attemptsCount: 0,
+          questionsCount: 0,
+          totalScore: 0,
+          uploadBatches: 0,
+          uploadQuestions: 0,
+          categoriesDone: {}
+        };
+      });
+
+      let totalQuestionsAllUsers = 0;
+      let totalScoreAllUsers = 0;
+
+      (attempts || []).forEach((a) => {
+        totalQuestionsAllUsers += a.total_questions || 0;
+        totalScoreAllUsers += a.score || 0;
+        const stats = userStatsMap[a.user_id];
+        if (stats) {
+          stats.attemptsCount++;
+          stats.questionsCount += a.total_questions || 0;
+          stats.totalScore += a.score || 0;
+        }
+      });
+
+      (batches || []).forEach((b) => {
+        const stats = b.user_id ? userStatsMap[b.user_id] : null;
+        if (stats) {
+          stats.uploadBatches++;
+          stats.uploadQuestions += b.total_questions || 0;
+        }
+      });
+
+      const users = Object.values(userStatsMap).map((u) => ({
+        ...u,
+        accuracy: u.questionsCount > 0 ? `${((u.totalScore / u.questionsCount) * 100).toFixed(1)}%` : '-'
+      }));
+
+      const avgAccuracy =
+        totalQuestionsAllUsers > 0
+          ? `${((totalScoreAllUsers / totalQuestionsAllUsers) * 100).toFixed(1)}%`
+          : '0%';
+
+      return notifySuccess(this, {
+        success: true,
+        kpis: {
+          totalUsers: (profiles || []).length,
+          activeUsers: activeNowCount,
+          totalAttempts: (attempts || []).length,
+          totalQuestionsDone: totalQuestionsAllUsers,
+          avgAccuracy
+        },
+        insights: {
+          targetExams: Object.entries(targetExamsMap).map(([label, count]) => ({ label, count })),
+          referrals: Object.entries(referralMap).map(([label, count]) => ({ label, count }))
+        },
+        users
+      });
+    } catch (err) {
+      console.error('getAdminConsoleStats error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  async resetBatchStats(batchId, adminProfile) {
+    try {
+      try {
+        const data = await fetchJsonApi('/api/admin-reset-stats', {
+          method: 'POST',
+          body: { batchId, adminProfile }
+        });
+        if (data) return notifySuccess(this, data);
+      } catch (apiErr) {
+        console.warn('/api/admin-reset-stats error, falling back to direct delete:', apiErr);
+      }
+
+      if (sbClient) {
+        await sbClient.from('exam_attempts').delete().eq('batch_id', batchId);
+      }
+
+      return notifySuccess(this, { success: true, message: 'ล้างสถิติเรียบร้อยแล้ว' });
+    } catch (err) {
+      console.error('resetBatchStats error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  async setUserRole(targetUserId, newRole) {
+    try {
+      try {
+        const data = await fetchJsonApi('/api/admin-set-role', {
+          method: 'POST',
+          body: { targetUserId, newRole }
+        });
+        if (data) return notifySuccess(this, data);
+      } catch (apiErr) {
+        console.warn('/api/admin-set-role error, falling back to direct update:', apiErr);
+      }
+
+      if (sbClient) {
+        await sbClient.from('profiles').update({ role: newRole }).eq('id', targetUserId);
+      }
+
+      return notifySuccess(this, { success: true, role: newRole });
+    } catch (err) {
+      console.error('setUserRole error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  async setUserQuota(targetUserId, action, files, questions, adminProfile) {
+    try {
+      const activeAdmin = getActiveProfile(adminProfile);
+      const data = await fetchJsonApi('/api/admin-set-role', {
+        method: 'POST',
+        body: { targetUserId, action, files, questions, adminProfile: activeAdmin }
+      });
+      if (data?.success) return notifySuccess(this, data);
+      throw new Error(data?.error || 'Failed to update quota');
+    } catch (err) {
+      console.error('setUserQuota error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  async getActivityLogs() {
+    try {
+      try {
+        const data = await fetchJsonApi('/api/activity-logs');
+        if (data) return notifySuccess(this, data);
+      } catch (apiErr) {
+        console.warn('/api/activity-logs error:', apiErr);
+      }
+
+      return notifySuccess(this, { success: true, logs: [] });
+    } catch (err) {
+      console.error('getActivityLogs error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  async logActivity(payload) {
+    try {
+      await fetchJsonApi('/api/activity-logs', {
+        method: 'POST',
+        body: payload
+      });
+    } catch {
+      // Non-critical audit logging
+    }
+  },
+
+  async reportQuestionIssue(batchId, questionIndex, questionId, questionText, issueType, userNote, userProfile) {
+    try {
+      const activeUser = getActiveProfile(userProfile);
+      const data = await fetchJsonApi('/api/batch-flag', {
+        method: 'POST',
+        body: {
+          flag: 'report_question',
+          batchId,
+          questionIndex,
+          questionId,
+          questionText,
+          issueType,
+          userNote,
+          reporterProfile: activeUser
+        }
+      });
+      if (data?.success) return notifySuccess(this, data);
+      throw new Error(data?.error || 'Failed to submit issue report');
+    } catch (err) {
+      console.error('reportQuestionIssue error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  async getFlaggedQuestions() {
+    try {
+      const data = await fetchJsonApi('/api/batch-flag', {
+        method: 'POST',
+        body: { flag: 'get_flags' }
+      });
+      if (data?.success) return notifySuccess(this, data);
+      throw new Error(data?.error || 'Failed to fetch flagged questions');
+    } catch (err) {
+      console.error('getFlaggedQuestions error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  async resolveFlaggedQuestion(flagLedgerId, resolutionNote, adminProfile) {
+    try {
+      const activeAdmin = getActiveProfile(adminProfile);
+      const data = await fetchJsonApi('/api/batch-flag', {
+        method: 'POST',
+        body: {
+          flag: 'resolve_flag',
+          flagLedgerId,
+          resolutionNote,
+          adminProfile: activeAdmin
+        }
+      });
+      if (data?.success) return notifySuccess(this, data);
+      throw new Error(data?.error || 'Failed to resolve flag');
+    } catch (err) {
+      console.error('resolveFlaggedQuestion error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  async unhideBatch(batchId, adminProfile) {
+    try {
+      const activeAdmin = getActiveProfile(adminProfile);
+      const data = await fetchJsonApi('/api/batch-flag', {
+        method: 'POST',
+        body: {
+          flag: 'unhide_batch',
+          batchId,
+          adminProfile: activeAdmin
+        }
+      });
+      if (data?.success) return notifySuccess(this, data);
+      throw new Error(data?.error || 'Failed to unhide batch');
+    } catch (err) {
+      console.error('unhideBatch error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  async getBatchFlags(batchId) {
+    try {
+      const data = await fetchJsonApi('/api/batch-flag', {
+        method: 'POST',
+        body: {
+          flag: 'get_batch_flags',
+          batchId
+        }
+      });
+      if (data?.success) return notifySuccess(this, data);
+      return notifySuccess(this, { success: true, flags: [], pendingFlags: [] });
+    } catch (err) {
+      console.warn('getBatchFlags error:', err);
+      return notifySuccess(this, { success: true, flags: [], pendingFlags: [] });
+    }
+  },
+
+  async getGlobalAnnouncement() {
+    try {
+      const data = await fetchJsonApi('/api/batch-flag', {
+        method: 'POST',
+        body: { flag: 'get_announcement' }
+      });
+      if (data?.success) return notifySuccess(this, data);
+      return notifySuccess(this, { success: true, announcement: null });
+    } catch (err) {
+      console.warn('getGlobalAnnouncement error:', err);
+      return notifySuccess(this, { success: true, announcement: null });
+    }
+  },
+
+  async getCloudExamDrafts(userId) {
+    try {
+      if (!userId || String(userId).startsWith('guest_')) {
+        return notifySuccess(this, { success: true, drafts: [] });
+      }
+      const data = await fetchJsonApi('/api/batch-flag', {
+        method: 'POST',
+        body: { flag: 'get_exam_drafts', userId }
+      });
+      return notifySuccess(this, data?.success ? data : { success: true, drafts: [] });
+    } catch (err) {
+      console.warn('getCloudExamDrafts error:', err);
+      return notifySuccess(this, { success: true, drafts: [] });
+    }
+  },
+
+  async saveCloudExamDraft(userId, batchId, draftData) {
+    try {
+      if (!userId || String(userId).startsWith('guest_') || !batchId || !draftData) {
+        return notifySuccess(this, { success: false });
+      }
+      const data = await fetchJsonApi('/api/batch-flag', {
+        method: 'POST',
+        body: { flag: 'save_exam_draft', userId, batchId, draftData }
+      });
+      return notifySuccess(this, data || { success: true });
+    } catch (err) {
+      console.warn('saveCloudExamDraft error:', err);
+      return notifySuccess(this, { success: false });
+    }
+  },
+
+  async clearCloudExamDraft(userId, batchId) {
+    try {
+      if (!userId || String(userId).startsWith('guest_') || !batchId) {
+        return notifySuccess(this, { success: true });
+      }
+      const data = await fetchJsonApi('/api/batch-flag', {
+        method: 'POST',
+        body: { flag: 'clear_exam_draft', userId, batchId }
+      });
+      return notifySuccess(this, data || { success: true });
+    } catch (err) {
+      console.warn('clearCloudExamDraft error:', err);
+      return notifySuccess(this, { success: true });
+    }
+  },
+
+  async saveGlobalAnnouncement(announcementData, adminProfile) {
+    try {
+      const activeAdmin = getActiveProfile(adminProfile);
+      const data = await fetchJsonApi('/api/batch-flag', {
+        method: 'POST',
+        body: {
+          flag: 'set_announcement',
+          announcementData,
+          adminProfile: activeAdmin
+        }
+      });
+      if (data?.success) return notifySuccess(this, data);
+      throw new Error(data?.error || 'Failed to save announcement');
+    } catch (err) {
+      console.error('saveGlobalAnnouncement error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  async getFooterConfig() {
+    try {
+      const data = await fetchJsonApi('/api/batch-flag', {
+        method: 'POST',
+        body: { flag: 'get_footer_config' }
+      });
+      if (data?.success) return notifySuccess(this, data);
+      return notifySuccess(this, { success: true, footerConfig: null });
+    } catch (err) {
+      console.warn('getFooterConfig error:', err);
+      return notifySuccess(this, { success: true, footerConfig: null });
+    }
+  },
+
+  async saveFooterConfig(footerData, adminProfile) {
+    try {
+      const activeAdmin = getActiveProfile(adminProfile);
+      const data = await fetchJsonApi('/api/batch-flag', {
+        method: 'POST',
+        body: {
+          flag: 'set_footer_config',
+          footerData,
+          adminProfile: activeAdmin
+        }
+      });
+      if (data?.success) return notifySuccess(this, data);
+      throw new Error(data?.error || 'Failed to save footer config');
+    } catch (err) {
+      console.error('saveFooterConfig error:', err);
+      return notifyFailure(this, err);
+    }
+  }
+};
+
+// ==============================================================================
+// 8. UNIFIED ADAPTER IMPLEMENTATION & GOOGLE.SCRIPT.RUN PROXY WRAPPER
+// ==============================================================================
+const adapterImpl = {
+  // Batches & Questions
+  getExamBatches: BatchesQuestionsService.getExamBatches,
+  getQuestionsByBatch: BatchesQuestionsService.getQuestionsByBatch,
+  getQuestionsByIds: BatchesQuestionsService.getQuestionsByIds,
+  deleteExamBatch: BatchesQuestionsService.deleteExamBatch,
+  deleteMyBatch: BatchesQuestionsService.deleteMyBatch,
+  saveVirtualBatchToLibrary: BatchesQuestionsService.saveVirtualBatchToLibrary,
+  getFileBase64ForReview: BatchesQuestionsService.getFileBase64ForReview,
+  getFilePreview: BatchesQuestionsService.getFilePreview,
+  saveReviewedQuestions: BatchesQuestionsService.saveReviewedQuestions,
+  deleteSingleQuestion: BatchesQuestionsService.deleteSingleQuestion,
+  deleteMultipleQuestions: BatchesQuestionsService.deleteMultipleQuestions,
+  saveQuickEditedQuestions: BatchesQuestionsService.saveQuickEditedQuestions,
+  predictSubCategoryWithAi: BatchesQuestionsService.predictSubCategoryWithAi,
+  bulkSetBatchFolder: BatchesQuestionsService.bulkSetBatchFolder,
+  bulkVerifyBatches: BatchesQuestionsService.bulkVerifyBatches,
+  bulkDeleteBatches: BatchesQuestionsService.bulkDeleteBatches,
+  bulkDeleteUserAttempts: BatchesQuestionsService.bulkDeleteUserAttempts,
+  toggleBatchFlag: BatchesQuestionsService.toggleBatchFlag,
+  submitBatchRating: BatchesQuestionsService.submitBatchRating,
+
+  // Exam, Custom Quiz & Stats
+  recordExamAttempt: ExamStatsService.recordExamAttempt,
+  saveExamAttempt: ExamStatsService.saveExamAttempt,
+  deleteUserExamAttempt: ExamStatsService.deleteUserExamAttempt,
+  getUserDashboardStats: ExamStatsService.getUserDashboardStats,
+  getUserDashboardData: ExamStatsService.getUserDashboardData,
+  generateExplanation: ExamStatsService.generateExplanation,
+  getAvailableVerifiedCategories: ExamStatsService.getAvailableVerifiedCategories,
+  getCustomQuizCategories: ExamStatsService.getCustomQuizCategories,
+  getUserMasteryAnalytics: ExamStatsService.getUserMasteryAnalytics,
+  generateAdvancedRandomExam: ExamStatsService.generateAdvancedRandomExam,
+
+  // AI Upload Queue
+  enqueueUploadJob: UploadQueueService.enqueueUploadJob,
+  _processExtractionTask: UploadQueueService._processExtractionTask,
+  getJobQueueStatus: UploadQueueService.getJobQueueStatus,
+  getQueueStatus: UploadQueueService.getQueueStatus,
+
+  // Admin & Audit
+  getAdminConsoleStats: AdminAuditService.getAdminConsoleStats,
+  resetBatchStats: AdminAuditService.resetBatchStats,
+  setUserRole: AdminAuditService.setUserRole,
+  setUserQuota: AdminAuditService.setUserQuota,
+  getActivityLogs: AdminAuditService.getActivityLogs,
+  logActivity: AdminAuditService.logActivity,
+  reportQuestionIssue: AdminAuditService.reportQuestionIssue,
+  getFlaggedQuestions: AdminAuditService.getFlaggedQuestions,
+  resolveFlaggedQuestion: AdminAuditService.resolveFlaggedQuestion,
+  unhideBatch: AdminAuditService.unhideBatch,
+  getBatchFlags: AdminAuditService.getBatchFlags,
+  getGlobalAnnouncement: AdminAuditService.getGlobalAnnouncement,
+  saveGlobalAnnouncement: AdminAuditService.saveGlobalAnnouncement,
+  getCloudExamDrafts: AdminAuditService.getCloudExamDrafts,
+  saveCloudExamDraft: AdminAuditService.saveCloudExamDraft,
+  clearCloudExamDraft: AdminAuditService.clearCloudExamDraft,
+  getFooterConfig: AdminAuditService.getFooterConfig,
+  saveFooterConfig: AdminAuditService.saveFooterConfig
+};
+
+function createGoogleScriptRunner() {
+  let successFn = null;
+  let failureFn = null;
+
+  const proxy = new Proxy(
+    {},
+    {
+      get(_target, prop) {
+        if (prop === 'withSuccessHandler') {
+          return function (fn) {
+            successFn = fn;
+            return proxy;
+          };
+        }
+        if (prop === 'withFailureHandler') {
+          return function (fn) {
+            failureFn = fn;
+            return proxy;
+          };
+        }
+
+        return async function (...args) {
+          const ctx = Object.assign({}, adapterImpl, {
+            _successHandler: successFn,
+            _failureHandler: failureFn
+          });
+
+          if (typeof adapterImpl[prop] === 'function') {
+            try {
+              return await adapterImpl[prop].apply(ctx, args);
+            } catch (err) {
+              console.error(`Adapter method error [${String(prop)}]:`, err);
+              if (typeof failureFn === 'function') failureFn(err);
+            }
+          } else {
+            console.warn('Unhandled method on adapter:', prop, args);
+            if (typeof successFn === 'function') successFn({ success: true });
+          }
+        };
+      }
+    }
+  );
+
+  return proxy;
+}
+
+if (typeof window !== 'undefined') {
+  window.google = window.google || {};
+  window.google.script = window.google.script || {};
+  Object.defineProperty(window.google.script, 'run', {
+    configurable: true,
+    get() {
+      return createGoogleScriptRunner();
+    }
+  });
+}
