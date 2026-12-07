@@ -127,7 +127,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 07.12.21.41</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 07.12.21.58</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 dark:text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -2671,6 +2671,18 @@
             </span>
           </label>
 
+          <!-- Admin/Assistant Exclusive: ปุ่มแก้ไขข้อสอบด่วน (0 ms Slide-Over Drawer) -->
+          <button id="btn-exam-quick-edit" onclick="openExamQuickEditDrawer()" type="button" class="hidden px-3 py-1.5 text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 border border-amber-200 dark:border-amber-800/60 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs" title="แก้ไขโจทย์/ช้อยส์/เฉลย/หมวดหมู่ข้อนี้ทันที (ไม่ล้างคำตอบ)">
+            <i data-lucide="pencil" class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400"></i>
+            <span>แก้ข้อนี้</span>
+          </button>
+
+          <!-- Admin/Assistant Exclusive: ป้ายคิวรอบันทึกการแก้ไข -->
+          <button id="btn-exam-pending-edits" onclick="confirmAndFlushQuickEdits()" type="button" class="hidden px-3 py-1.5 text-emerald-800 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border border-emerald-300 dark:border-emerald-700 rounded-xl text-xs font-extrabold transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs" title="คลิกเพื่อตรวจสอบและบันทึกการแก้ไขทั้งหมดทันที">
+            <i data-lucide="save" class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400"></i>
+            <span id="btn-exam-pending-edits-label">รอบันทึก 0 ข้อ</span>
+          </button>
+
           <!-- Admin/Assistant Exclusive: ปุ่มเตรียมโปรโมท -->
           <button id="btn-exam-promo" onclick="togglePromoQueueFromExam()" class="hidden px-3 py-1.5 text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 border border-indigo-200 dark:border-indigo-800/60 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs" title="เพิ่มข้อนี้เข้าคิวเตรียมโปรโมท">
             <i data-lucide="pin" class="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400"></i>
@@ -2722,6 +2734,97 @@
       </div>
     </div>
 
+  </div>
+
+  <!-- Admin Quick Edit Slide-Over Drawer (0 ms, ไม่โหลดไฟล์ต้นฉบับ, ไม่ล้างคำตอบ) -->
+  <div id="exam-quick-edit-drawer" class="hidden fixed inset-y-0 right-0 z-50 w-full sm:w-[460px] lg:w-[500px] bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-700 shadow-2xl flex flex-col transition-colors">
+    <div class="px-4 py-3.5 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/95 flex items-center justify-between gap-2 shrink-0">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <span class="w-7 h-7 rounded-xl bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+          </span>
+          <h3 id="qe-drawer-title" class="text-sm font-extrabold text-slate-900 dark:text-white truncate">แก้ไขข้อสอบด่วน</h3>
+        </div>
+        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">แก้ได้ทันทีไม่ล้างคำตอบ • เก็บเข้าคิวแล้วยืนยันบันทึกทีเดียวตอนออกจากห้องสอบ</p>
+      </div>
+      <button type="button" onclick="closeExamQuickEditDrawer()" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0" title="ปิดแผงแก้ไข">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <div class="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-3.5 text-xs">
+      <!-- หมวดหลัก & หมวดย่อย -->
+      <div class="p-3 rounded-2xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-800/50 space-y-2.5">
+        <div>
+          <label class="block text-[11px] font-bold text-slate-700 dark:text-slate-200 mb-1">หมวดหลัก (6 หมวดมาตรฐาน)</label>
+          <select id="qe-cat" onchange="handleQuickEditCatChange()" class="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500/30"></select>
+        </div>
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <label class="text-[11px] font-bold text-slate-700 dark:text-slate-200">หมวดย่อย (Sub-category)</label>
+            <button id="btn-qe-ai-subcat" type="button" onclick="predictQuickEditSubCatNow()" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-bold bg-white dark:bg-slate-800 hover:bg-brand-50 dark:hover:bg-brand-900/40 text-brand-700 dark:text-brand-300 border border-brand-200 dark:border-brand-700 transition-colors cursor-pointer">
+              <i data-lucide="sparkles" class="w-3 h-3"></i>
+              <span>AI วิเคราะห์ให้</span>
+            </button>
+          </div>
+          <select id="qe-subcat" class="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500/30"></select>
+        </div>
+      </div>
+
+      <!-- โจทย์ -->
+      <div>
+        <label class="block text-[11px] font-bold text-slate-700 dark:text-slate-200 mb-1">ข้อความโจทย์ (ใช้ --- คั่นบทความด้านบนกับโจทย์ด้านล่างได้)</label>
+        <textarea id="qe-text" rows="4" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-slate-100 leading-relaxed focus:outline-none focus:ring-2 focus:ring-brand-500/30"></textarea>
+      </div>
+
+      <!-- ตัวเลือก ก-ง -->
+      <div class="space-y-2">
+        <label class="block text-[11px] font-bold text-slate-700 dark:text-slate-200">ตัวเลือกคำตอบ</label>
+        <div class="flex items-center gap-2"><span class="w-5 text-center font-extrabold text-brand-600 dark:text-brand-400">ก.</span><input id="qe-a" type="text" class="flex-1 px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-800 dark:text-slate-100"></div>
+        <div class="flex items-center gap-2"><span class="w-5 text-center font-extrabold text-brand-600 dark:text-brand-400">ข.</span><input id="qe-b" type="text" class="flex-1 px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-800 dark:text-slate-100"></div>
+        <div class="flex items-center gap-2"><span class="w-5 text-center font-extrabold text-brand-600 dark:text-brand-400">ค.</span><input id="qe-c" type="text" class="flex-1 px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-800 dark:text-slate-100"></div>
+        <div class="flex items-center gap-2"><span class="w-5 text-center font-extrabold text-brand-600 dark:text-brand-400">ง.</span><input id="qe-d" type="text" class="flex-1 px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-800 dark:text-slate-100"></div>
+        <div id="qe-extra-choices-wrap" class="hidden space-y-2 pt-1">
+          <div class="flex items-center gap-2"><span class="w-5 text-center font-extrabold text-slate-500">จ.</span><input id="qe-e" type="text" class="flex-1 px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-800 dark:text-slate-100"></div>
+          <div class="flex items-center gap-2"><span class="w-5 text-center font-extrabold text-slate-500">ฉ.</span><input id="qe-f" type="text" class="flex-1 px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-800 dark:text-slate-100"></div>
+          <div class="flex items-center gap-2"><span class="w-5 text-center font-extrabold text-slate-500">ช.</span><input id="qe-g" type="text" class="flex-1 px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-800 dark:text-slate-100"></div>
+          <div class="flex items-center gap-2"><span class="w-5 text-center font-extrabold text-slate-500">ซ.</span><input id="qe-h" type="text" class="flex-1 px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-800 dark:text-slate-100"></div>
+        </div>
+      </div>
+
+      <!-- เฉลย & ข้อฟรี -->
+      <div class="grid grid-cols-2 gap-3 items-center pt-1">
+        <div>
+          <label class="block text-[11px] font-bold text-slate-700 dark:text-slate-200 mb-1">เฉลยที่ถูกต้อง</label>
+          <select id="qe-answer" class="w-full px-3 py-2 bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-xl text-xs font-extrabold text-emerald-800 dark:text-emerald-300">
+            <option value="ก">ก</option><option value="ข">ข</option><option value="ค">ค</option><option value="ง">ง</option>
+            <option value="จ">จ</option><option value="ฉ">ฉ</option><option value="ช">ช</option><option value="ซ">ซ</option>
+            <option value="FREE">🎁 ข้อฟรี</option>
+          </select>
+        </div>
+        <label class="flex items-center gap-2 pt-4 cursor-pointer select-none text-xs font-bold text-slate-700 dark:text-slate-200">
+          <input id="qe-is-free" type="checkbox" class="w-4 h-4 rounded accent-emerald-600 cursor-pointer">
+          <span>🎁 กำหนดเป็นข้อฟรี</span>
+        </label>
+      </div>
+
+      <!-- คำอธิบายเฉลย -->
+      <div>
+        <label class="block text-[11px] font-bold text-slate-700 dark:text-slate-200 mb-1">คำอธิบายเฉลย (AI Tutor / เฉลยละเอียด)</label>
+        <textarea id="qe-explanation" rows="2" placeholder="เว้นว่างไว้ได้..." class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-slate-100 leading-relaxed focus:outline-none focus:ring-2 focus:ring-brand-500/30"></textarea>
+      </div>
+    </div>
+
+    <div class="px-4 py-3 border-t border-slate-200/80 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/95 flex items-center justify-between gap-2 shrink-0">
+      <button type="button" onclick="closeExamQuickEditDrawer()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-200/80 dark:bg-slate-800 hover:bg-slate-300/80 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer">
+        ยกเลิก
+      </button>
+      <button type="button" onclick="stageCurrentExamQuickEdit()" class="flex-1 py-2 px-4 rounded-xl text-xs font-extrabold bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1.5">
+        <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+        <span>เก็บเข้าคิวรอเซฟ (ใช้เฉลยใหม่ทันที)</span>
+      </button>
+    </div>
   </div>
 </section>
 
@@ -5477,6 +5580,8 @@ const sbClient = (() => {
 
 if (typeof window !== 'undefined') {
   window.sbClient = sbClient;
+  window.QUIZSILO_MAIN_CATEGORIES = MAIN_CATEGORIES_LIST;
+  window.QUIZSILO_SUB_CATEGORIES_MAP = SUB_CATEGORIES_MAP;
 }
 
 // ==============================================================================
@@ -6789,6 +6894,127 @@ const BatchesQuestionsService = {
       console.error('saveReviewedQuestions error:', err);
       const fail = { success: false, message: err?.message || String(err) };
       return notifyFailure(this, fail, fail);
+    }
+  },
+
+  async predictSubCategoryWithAi(mainCategory, questionText, choicesObj = null) {
+    try {
+      const allowed = SUB_CATEGORIES_MAP[mainCategory] || [];
+      if (allowed.length === 0) {
+        return notifySuccess(this, { success: true, subCategory: 'ทั่วไป' });
+      }
+      const choicesStr = choicesObj
+        ? ['a', 'b', 'c', 'd'].map((k, idx) => choicesObj[k] ? `${['ก', 'ข', 'ค', 'ง'][idx]}. ${choicesObj[k]}` : '').filter(Boolean).join('\n')
+        : '';
+      const prompt = [
+        `เลือก "หมวดย่อย" ที่ตรงกับข้อสอบนี้มากที่สุด 1 ชื่อ จากรายการต่อไปนี้เท่านั้น (ตอบเฉพาะชื่อหมวดย่อยตรงตัวอักษรทุกตัว ห้ามมีคำอธิบายเพิ่ม):`,
+        `หมวดหลัก: ${mainCategory}`,
+        `รายการหมวดย่อยที่อนุญาต: ${JSON.stringify(allowed)}`,
+        '',
+        `โจทย์: ${String(questionText || '').slice(0, 800)}`,
+        choicesStr
+      ].join('\n');
+
+      const resJson = await callOpenRouterApi(
+        {
+          model: CONFIG.MODEL_SOLVER,
+          messages: [{ role: 'user', content: prompt }],
+          temperature: 0,
+          max_tokens: 120,
+          reasoning: { enabled: false }
+        },
+        'QuizSilo Auto SubCategory'
+      );
+      const rawReply = String(resJson?.choices?.[0]?.message?.content || '').trim().replace(/^["'`]+|["'`]+$/g, '');
+      const exact = allowed.find((s) => s === rawReply || rawReply.includes(s));
+      const fallback = normalizeQuestionCategoryAndSub(mainCategory, rawReply, questionText || '').subCategory;
+      return notifySuccess(this, { success: true, subCategory: exact || fallback || allowed[0] });
+    } catch (err) {
+      console.warn('predictSubCategoryWithAi fallback:', err);
+      const fallback = normalizeQuestionCategoryAndSub(mainCategory, '', questionText || '').subCategory;
+      return notifySuccess(this, { success: true, subCategory: fallback });
+    }
+  },
+
+  async saveQuickEditedQuestions(items, userProfile = null) {
+    try {
+      const list = Array.isArray(items) ? items.map((x) => ({ ...x })) : [];
+      if (list.length === 0) {
+        return notifySuccess(this, { success: true, updatedCount: 0, resolvedItems: [] });
+      }
+
+      // 1. Batch AI classification for any items marked autoAiSubCategory === true (1 single API call!)
+      const autoItems = list
+        .map((it, idx) => ({ it, idx }))
+        .filter(({ it }) => it.autoAiSubCategory && Array.isArray(SUB_CATEGORIES_MAP[it.category]) && SUB_CATEGORIES_MAP[it.category].length > 0);
+
+      if (autoItems.length > 0) {
+        try {
+          const lines = autoItems.map(({ it }, i) => {
+            const allowed = SUB_CATEGORIES_MAP[it.category] || [];
+            const qSnippet = String(it.text || '').replace(/\s+/g, ' ').slice(0, 350);
+            return `[${i}] หมวดหลัก: ${it.category} | ตัวเลือกหมวดย่อย: ${JSON.stringify(allowed)} | โจทย์: ${qSnippet}`;
+          }).join('\n');
+
+          const prompt = [
+            'จัดหมวดย่อย (sub_category) ให้ข้อสอบแต่ละข้อด้านล่าง โดยเลือกชื่อที่ตรงตัวอักษร 100% จาก "ตัวเลือกหมวดย่อย" ของข้อนั้นเท่านั้น',
+            'ตอบกลับเป็น JSON Array ของสตริงเรียงตามลำดับดัชนี [0..N-1] เท่านั้น ห้ามมีข้อความอื่น:',
+            '',
+            lines
+          ].join('\n');
+
+          const resJson = await callOpenRouterApi(
+            {
+              model: CONFIG.MODEL_SOLVER,
+              messages: [{ role: 'user', content: prompt }],
+              temperature: 0,
+              max_tokens: 1024,
+              reasoning: { enabled: false }
+            },
+            'QuizSilo Batch Auto SubCategory'
+          );
+          const rawTxt = String(resJson?.choices?.[0]?.message?.content || '').trim();
+          const m = rawTxt.match(/\[[\s\S]*\]/);
+          const parsed = m ? JSON.parse(m[0]) : null;
+          if (Array.isArray(parsed)) {
+            autoItems.forEach(({ it }, i) => {
+              const allowed = SUB_CATEGORIES_MAP[it.category] || [];
+              const aiVal = String(parsed[i] || '').trim();
+              const exact = allowed.find((s) => s === aiVal || aiVal.includes(s));
+              it.subCategory = exact || normalizeQuestionCategoryAndSub(it.category, aiVal, it.text || '').subCategory;
+            });
+          }
+        } catch (aiErr) {
+          console.warn('Batch AI subCategory fallback to keyword rules:', aiErr);
+        }
+
+        // Guarantee every auto item has a valid canonical subCategory
+        autoItems.forEach(({ it }) => {
+          const allowed = SUB_CATEGORIES_MAP[it.category] || [];
+          if (!allowed.includes(it.subCategory)) {
+            it.subCategory = normalizeQuestionCategoryAndSub(it.category, it.subCategory || '', it.text || '').subCategory;
+          }
+        });
+      }
+
+      // 2. Single batch PATCH request via /api/batch-flag -> bulk_update_questions
+      const activeProfile = getActiveProfile(userProfile);
+      const apiRes = await fetchJsonApi('/api/batch-flag', {
+        method: 'POST',
+        body: {
+          flag: 'bulk_update_questions',
+          items: list,
+          userProfile: activeProfile
+        }
+      });
+
+      if (apiRes && apiRes.success) {
+        return notifySuccess(this, { ...apiRes, resolvedItems: list });
+      }
+      throw new Error(apiRes?.error || 'บันทึกการแก้ไขไม่สำเร็จ');
+    } catch (err) {
+      console.error('saveQuickEditedQuestions error:', err);
+      return notifyFailure(this, err);
     }
   },
 
@@ -9067,6 +9293,8 @@ const adapterImpl = {
   saveReviewedQuestions: BatchesQuestionsService.saveReviewedQuestions,
   deleteSingleQuestion: BatchesQuestionsService.deleteSingleQuestion,
   deleteMultipleQuestions: BatchesQuestionsService.deleteMultipleQuestions,
+  saveQuickEditedQuestions: BatchesQuestionsService.saveQuickEditedQuestions,
+  predictSubCategoryWithAi: BatchesQuestionsService.predictSubCategoryWithAi,
   bulkSetBatchFolder: BatchesQuestionsService.bulkSetBatchFolder,
   bulkVerifyBatches: BatchesQuestionsService.bulkVerifyBatches,
   bulkDeleteBatches: BatchesQuestionsService.bulkDeleteBatches,
@@ -14740,11 +14968,14 @@ if (typeof window !== 'undefined') {
   function stopExamTimer() { if (examTimerInterval) { clearInterval(examTimerInterval); examTimerInterval = null; } }
 
   function goToMasteryAfterExam() {
-    stopExamTimer();
-    switchPage('dashboard');
-    if (typeof switchDashboardSubTab === 'function') {
-      switchDashboardSubTab('mastery');
-    }
+    guardExitWithPendingQuickEdits(() => {
+      closeExamQuickEditDrawer();
+      stopExamTimer();
+      switchPage('dashboard');
+      if (typeof switchDashboardSubTab === 'function') {
+        switchDashboardSubTab('mastery');
+      }
+    });
   }
 
   // [แก้ข้อ 7] แยกฟังก์ชันพักสอบ
@@ -14753,19 +14984,22 @@ if (typeof window !== 'undefined') {
       goToMasteryAfterExam();
       return;
     }
-    if (currentExamBatch) {
-      const draftPayload = buildCurrentExamDraftPayload();
-      if (draftPayload) {
-        saveProfileDraft(currentExamBatch.batchId, draftPayload, true);
+    guardExitWithPendingQuickEdits(() => {
+      closeExamQuickEditDrawer();
+      if (currentExamBatch) {
+        const draftPayload = buildCurrentExamDraftPayload();
+        if (draftPayload) {
+          saveProfileDraft(currentExamBatch.batchId, draftPayload, true);
+        }
       }
-    }
-    stopExamTimer();
-    showToast('info', '⏸️ พักการทำข้อสอบและซิงค์ขึ้นเซิร์ฟเวอร์แล้ว ทำต่อได้จากหน้าแดชบอร์ดครับ');
-    switchPage('dashboard');
-    if (typeof renderInProgressExams === 'function') renderInProgressExams();
-    if (currentExamBatch && !currentExamBatch.isVirtual) {
-      loadBatches(false);
-    }
+      stopExamTimer();
+      showToast('info', '⏸️ พักการทำข้อสอบและซิงค์ขึ้นเซิร์ฟเวอร์แล้ว ทำต่อได้จากหน้าแดชบอร์ดครับ');
+      switchPage('dashboard');
+      if (typeof renderInProgressExams === 'function') renderInProgressExams();
+      if (currentExamBatch && !currentExamBatch.isVirtual) {
+        loadBatches(false);
+      }
+    });
   }
 
   // [แก้ข้อ 7] แยกฟังก์ชันออกและล้างข้อมูล
@@ -14784,18 +15018,21 @@ if (typeof window !== 'undefined') {
       cancelButtonText: 'ยกเลิก'
     }).then(res => {
       if (res.isConfirmed) {
-        stopExamTimer();
-        if (currentExamBatch && currentExamBatch.batchId) {
-          clearProfileDraft(currentExamBatch.batchId);
-        }
-        userAnswers = {};
-        revealedQuestions = {};
-        markedQuestions = new Set();
-        currentQuestions = [];
-        examSecondsElapsed = 0;
-        currentExamBatch = null;
-        switchPage('library');
-        loadBatches(true);
+        guardExitWithPendingQuickEdits(() => {
+          closeExamQuickEditDrawer();
+          stopExamTimer();
+          if (currentExamBatch && currentExamBatch.batchId) {
+            clearProfileDraft(currentExamBatch.batchId);
+          }
+          userAnswers = {};
+          revealedQuestions = {};
+          markedQuestions = new Set();
+          currentQuestions = [];
+          examSecondsElapsed = 0;
+          currentExamBatch = null;
+          switchPage('library');
+          loadBatches(true);
+        });
       }
     });
   }
@@ -15521,9 +15758,19 @@ if (typeof window !== 'undefined') {
       }
     }
 
-    // Admin / Assistant Exclusive: ปุ่มเตรียมโปรโมทในห้องสอบ
+    // Admin / Assistant Exclusive: ปุ่มเตรียมโปรโมท & ปุ่มแก้ไขข้อสอบด่วน (0 ms Drawer)
     const isAdminOrAssistant = currentUserProfile && 
       (currentUserProfile.role === 'admin' || currentUserProfile.role === 'assistant_admin');
+    const quickEditBtn = document.getElementById('btn-exam-quick-edit');
+    if (quickEditBtn) {
+      quickEditBtn.classList.toggle('hidden', !isAdminOrAssistant);
+    }
+    if (typeof syncPendingQuickEditsBadge === 'function') syncPendingQuickEditsBadge();
+    const drawerEl = document.getElementById('exam-quick-edit-drawer');
+    if (drawerEl && !drawerEl.classList.contains('hidden') && typeof populateExamQuickEditDrawer === 'function') {
+      populateExamQuickEditDrawer(currentQuestionIndex);
+    }
+
     const examPromoBtn = document.getElementById('btn-exam-promo');
     const examPromoLabel = document.getElementById('btn-exam-promo-label');
     if (examPromoBtn) {
@@ -15941,6 +16188,331 @@ if (typeof window !== 'undefined') {
         Swal.fire('ไม่สามารถขอคำอธิบายได้', err?.message || 'เกิดข้อผิดพลาดในการเชื่อมต่อ AI', 'error');
       })
       .generateExplanation(q.row || 0, q);
+  }
+
+  // =========================================================================
+  // Admin Quick Edit Slide-Over Drawer (0 ms, Staged Queue + Batch Confirm on Exit)
+  // =========================================================================
+  const PENDING_QUICK_EDITS_SS_KEY = 'quizsilo_pending_quick_edits_v1';
+  let pendingAdminQuickEdits = (() => {
+    try {
+      const raw = sessionStorage.getItem(PENDING_QUICK_EDITS_SS_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return (parsed && typeof parsed === 'object') ? parsed : {};
+    } catch (_) {
+      return {};
+    }
+  })();
+
+  function _savePendingQuickEditsToSession() {
+    try {
+      sessionStorage.setItem(PENDING_QUICK_EDITS_SS_KEY, JSON.stringify(pendingAdminQuickEdits));
+    } catch (_) {}
+    syncPendingQuickEditsBadge();
+  }
+
+  function syncPendingQuickEditsBadge() {
+    const btn = document.getElementById('btn-exam-pending-edits');
+    const lbl = document.getElementById('btn-exam-pending-edits-label');
+    const isAdminOrAssistant = currentUserProfile && (currentUserProfile.role === 'admin' || currentUserProfile.role === 'assistant_admin');
+    const count = Object.keys(pendingAdminQuickEdits || {}).length;
+    if (!btn) return;
+    if (isAdminOrAssistant && count > 0) {
+      btn.classList.remove('hidden');
+      if (lbl) lbl.textContent = `รอบันทึก ${count} ข้อ`;
+    } else {
+      btn.classList.add('hidden');
+    }
+  }
+
+  function _populateQuickEditSubCatOptions(mainCat, selectedSub, questionTextForGuess = '') {
+    const subSel = document.getElementById('qe-subcat');
+    if (!subSel) return;
+    const subMap = (typeof window !== 'undefined' && window.QUIZSILO_SUB_CATEGORIES_MAP) || {};
+    const list = subMap[mainCat] || [];
+
+    let html = `<option value="__AUTO_AI__">✨ ให้ AI วิเคราะห์หมวดย่อยอัตโนมัติ (ตอนบันทึก)</option>`;
+    list.forEach(s => {
+      html += `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`;
+    });
+    if (list.length === 0) {
+      html += `<option value="ทั่วไป">ทั่วไป</option>`;
+    }
+    subSel.innerHTML = html;
+
+    if (selectedSub === '__AUTO_AI__') {
+      subSel.value = '__AUTO_AI__';
+    } else if (selectedSub && list.includes(selectedSub)) {
+      subSel.value = selectedSub;
+    } else if (typeof normalizeQuestionCategoryAndSub === 'function' && questionTextForGuess) {
+      const guessed = normalizeQuestionCategoryAndSub(mainCat, '', questionTextForGuess).subCategory;
+      subSel.value = list.includes(guessed) ? guessed : '__AUTO_AI__';
+    } else {
+      subSel.value = '__AUTO_AI__';
+    }
+  }
+
+  function populateExamQuickEditDrawer(idx) {
+    const q = currentQuestions && currentQuestions[idx];
+    if (!q) return;
+
+    const titleEl = document.getElementById('qe-drawer-title');
+    if (titleEl) {
+      const origTxt = (currentExamBatch && currentExamBatch.isVirtual && q.origQNo) ? ` • ต้นฉบับ #${q.origQNo}` : '';
+      titleEl.textContent = `แก้ไขข้อที่ ${idx + 1}/${currentQuestions.length}${origTxt}`;
+    }
+
+    const catSel = document.getElementById('qe-cat');
+    const mainCats = (typeof window !== 'undefined' && window.QUIZSILO_MAIN_CATEGORIES) || [
+      'ความสามารถในการคิดวิเคราะห์',
+      'ทักษะภาษาอังกฤษ',
+      'ความรู้และลักษณะการเป็นข้าราชการที่ดี',
+      'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน',
+      'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)',
+      'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา'
+    ];
+    if (catSel) {
+      const sixCats = mainCats.slice(0, 6);
+      catSel.innerHTML = sixCats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+      const curCat = (q.category || '').split('|')[0].trim();
+      catSel.value = sixCats.includes(curCat) ? curCat : sixCats[0];
+    }
+
+    const editKey = q.id || `${(currentExamBatch && currentExamBatch.batchId) || 'B'}#${q.origQNo || q.row || idx}`;
+    const existingStaged = pendingAdminQuickEdits[editKey];
+    const targetSub = existingStaged && existingStaged.autoAiSubCategory ? '__AUTO_AI__' : (q.subCategory || '');
+    _populateQuickEditSubCatOptions(catSel ? catSel.value : q.category, targetSub, q.text || '');
+
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
+    setVal('qe-text', q.text || '');
+    setVal('qe-a', q.a || '');
+    setVal('qe-b', q.b || '');
+    setVal('qe-c', q.c || '');
+    setVal('qe-d', q.d || '');
+    setVal('qe-e', q.e || '');
+    setVal('qe-f', q.f || '');
+    setVal('qe-g', q.g || '');
+    setVal('qe-h', q.h || '');
+    setVal('qe-explanation', (q.explanation && q.explanation !== 'ไม่มีคำอธิบายเพิ่มเติม') ? q.explanation : '');
+
+    const extraWrap = document.getElementById('qe-extra-choices-wrap');
+    if (extraWrap) {
+      const hasExtra = Boolean(q.e || q.f || q.g || q.h || ['จ', 'ฉ', 'ช', 'ซ'].includes(String(q.answer || '').trim()));
+      extraWrap.classList.toggle('hidden', !hasExtra);
+    }
+
+    const ansSel = document.getElementById('qe-answer');
+    const freeCb = document.getElementById('qe-is-free');
+    const isFree = Boolean(q.isFreeQuestion || q.answer === 'FREE');
+    if (ansSel) ansSel.value = isFree ? 'FREE' : (q.answer || 'ก');
+    if (freeCb) freeCb.checked = isFree;
+
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+  }
+
+  function openExamQuickEditDrawer() {
+    const isAdminOrAssistant = currentUserProfile && (currentUserProfile.role === 'admin' || currentUserProfile.role === 'assistant_admin');
+    if (!isAdminOrAssistant) return;
+    const drawer = document.getElementById('exam-quick-edit-drawer');
+    if (!drawer) return;
+    populateExamQuickEditDrawer(currentQuestionIndex);
+    drawer.classList.remove('hidden');
+  }
+
+  function closeExamQuickEditDrawer() {
+    const drawer = document.getElementById('exam-quick-edit-drawer');
+    if (drawer) drawer.classList.add('hidden');
+  }
+
+  function handleQuickEditCatChange() {
+    const catSel = document.getElementById('qe-cat');
+    const textEl = document.getElementById('qe-text');
+    if (!catSel) return;
+    // 0 ms instant keyword-based guess (falls back to __AUTO_AI__ if unsure)
+    _populateQuickEditSubCatOptions(catSel.value, '', textEl ? textEl.value : '');
+  }
+
+  function predictQuickEditSubCatNow() {
+    const catSel = document.getElementById('qe-cat');
+    const subSel = document.getElementById('qe-subcat');
+    const textEl = document.getElementById('qe-text');
+    const btn = document.getElementById('btn-qe-ai-subcat');
+    if (!catSel || !subSel || !btn) return;
+
+    btn.disabled = true;
+    btn.innerHTML = `<i data-lucide="loader-2" class="w-3 h-3 animate-spin"></i><span>กำลังวิเคราะห์...</span>`;
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+
+    google.script.run
+      .withSuccessHandler(res => {
+        btn.disabled = false;
+        btn.innerHTML = `<i data-lucide="sparkles" class="w-3 h-3"></i><span>AI วิเคราะห์ให้</span>`;
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+        if (res && res.success && res.subCategory) {
+          const opts = Array.from(subSel.options).map(o => o.value);
+          if (opts.includes(res.subCategory)) {
+            subSel.value = res.subCategory;
+            showToast('success', `✨ AI แนะนำ: ${res.subCategory}`);
+          }
+        }
+      })
+      .withFailureHandler(() => {
+        btn.disabled = false;
+        btn.innerHTML = `<i data-lucide="sparkles" class="w-3 h-3"></i><span>AI วิเคราะห์ให้</span>`;
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+      })
+      .predictSubCategoryWithAi(catSel.value, textEl ? textEl.value : '', {
+        a: document.getElementById('qe-a')?.value || '',
+        b: document.getElementById('qe-b')?.value || '',
+        c: document.getElementById('qe-c')?.value || '',
+        d: document.getElementById('qe-d')?.value || ''
+      });
+  }
+
+  function stageCurrentExamQuickEdit() {
+    const q = currentQuestions && currentQuestions[currentQuestionIndex];
+    if (!q) return;
+
+    const getVal = (id) => (document.getElementById(id)?.value ?? '');
+    const newCat = getVal('qe-cat').trim() || q.category || 'ทั่วไป';
+    const rawSub = getVal('qe-subcat').trim();
+    const isAutoAiSub = rawSub === '__AUTO_AI__';
+    const newSub = isAutoAiSub
+      ? (typeof normalizeQuestionCategoryAndSub === 'function' ? normalizeQuestionCategoryAndSub(newCat, '', getVal('qe-text')).subCategory : (q.subCategory || 'ทั่วไป'))
+      : rawSub;
+    const newText = getVal('qe-text').trim();
+    const newA = getVal('qe-a').trim();
+    const newB = getVal('qe-b').trim();
+    const newC = getVal('qe-c').trim();
+    const newD = getVal('qe-d').trim();
+    const newE = getVal('qe-e').trim();
+    const newF = getVal('qe-f').trim();
+    const newG = getVal('qe-g').trim();
+    const newH = getVal('qe-h').trim();
+    const isFree = Boolean(document.getElementById('qe-is-free')?.checked) || getVal('qe-answer') === 'FREE';
+    const newAns = isFree ? 'FREE' : (getVal('qe-answer') || 'ก');
+    const newExp = getVal('qe-explanation').trim();
+
+    const changedFields = [];
+    if (newCat !== (q.category || '')) changedFields.push(`หมวดหลัก → ${newCat}`);
+    if (isAutoAiSub) changedFields.push('หมวดย่อย → ✨ AI วิเคราะห์ตอนบันทึก');
+    else if (newSub !== (q.subCategory || '')) changedFields.push(`หมวดย่อย → ${newSub}`);
+    if (newText !== (q.text || '')) changedFields.push('โจทย์');
+    if (newA !== (q.a || '') || newB !== (q.b || '') || newC !== (q.c || '') || newD !== (q.d || '') || newE !== (q.e || '') || newF !== (q.f || '') || newG !== (q.g || '') || newH !== (q.h || '')) {
+      changedFields.push('ตัวเลือก');
+    }
+    if (newAns !== (q.answer || '') || isFree !== Boolean(q.isFreeQuestion)) {
+      changedFields.push(`เฉลย ${q.answer || '-'} → ${newAns}`);
+    }
+    if (newExp !== (q.explanation || '')) changedFields.push('คำอธิบาย');
+
+    if (changedFields.length === 0) {
+      closeExamQuickEditDrawer();
+      showToast('info', 'ไม่มีการเปลี่ยนแปลงในข้อนี้');
+      return;
+    }
+
+    // Mutate current question in RAM immediately (zero answer wipe, live grading uses new answer immediately!)
+    q.category = newCat;
+    q.subCategory = newSub;
+    q.text = newText;
+    q.a = newA; q.b = newB; q.c = newC; q.d = newD;
+    q.e = newE; q.f = newF; q.g = newG; q.h = newH;
+    q.answer = newAns;
+    q.isFreeQuestion = isFree;
+    q.explanation = newExp;
+
+    // Also update matching item in originalExamQuestions if present
+    if (Array.isArray(originalExamQuestions)) {
+      const origQ = originalExamQuestions.find(oq => (q.id && oq.id === q.id) || (oq.row === q.row));
+      if (origQ) Object.assign(origQ, { category: newCat, subCategory: newSub, text: newText, a: newA, b: newB, c: newC, d: newD, e: newE, f: newF, g: newG, h: newH, answer: newAns, isFreeQuestion: isFree, explanation: newExp });
+    }
+
+    const editKey = q.id || `${(currentExamBatch && currentExamBatch.batchId) || 'B'}#${q.origQNo || q.row || currentQuestionIndex}`;
+    pendingAdminQuickEdits[editKey] = {
+      id: q.id || null,
+      batchId: q.originBatchId || q.batchId || (currentExamBatch && !currentExamBatch.isVirtual ? currentExamBatch.batchId : null),
+      questionNo: q.origQNo || q.row || (currentQuestionIndex + 1),
+      displaySeq: currentQuestionIndex + 1,
+      category: newCat,
+      subCategory: newSub,
+      autoAiSubCategory: isAutoAiSub,
+      text: newText,
+      a: newA, b: newB, c: newC, d: newD, e: newE, f: newF, g: newG, h: newH,
+      answer: newAns,
+      explanation: newExp,
+      isFreeQuestion: isFree,
+      summaryChanges: changedFields
+    };
+    _savePendingQuickEditsToSession();
+
+    // Live refresh current question UI (keeps userAnswers & timer untouched!)
+    closeExamQuickEditDrawer();
+    renderCurrentQuestion();
+    updateExamSidebar();
+    showToast('success', `✅ เก็บข้อ #${currentQuestionIndex + 1} เข้าคิวรอบันทึกแล้ว (${Object.keys(pendingAdminQuickEdits).length} ข้อ)`);
+  }
+
+  function guardExitWithPendingQuickEdits(proceedFn) {
+    const items = Object.values(pendingAdminQuickEdits || {});
+    if (items.length === 0) {
+      if (typeof proceedFn === 'function') proceedFn();
+      return;
+    }
+
+    const listHtml = items.map(it => `
+      <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-left text-xs space-y-0.5">
+        <div class="font-extrabold text-slate-800">ข้อที่ ${it.displaySeq || it.questionNo}${it.id ? ` <span class="text-[10px] font-mono text-slate-400">(${escapeHtml(String(it.id).slice(-12))})</span>` : ''}</div>
+        <div class="text-[11px] text-brand-700 font-semibold">${(it.summaryChanges || []).map(c => escapeHtml(c)).join(' • ')}</div>
+      </div>
+    `).join('');
+
+    Swal.fire({
+      title: `ยืนยันบันทึกการแก้ไข ${items.length} ข้อ?`,
+      html: `
+        <div class="space-y-2 max-h-64 overflow-y-auto custom-scrollbar pr-1">${listHtml}</div>
+        <p class="text-[11px] text-slate-500 mt-3">หากยืนยัน ระบบจะบันทึกการแก้ไขทั้งหมดลงฐานข้อมูลรวดเดียวใน 1 ครั้ง</p>
+      `,
+      icon: 'question',
+      showCancelButton: true,
+      showDenyButton: true,
+      confirmButtonText: `💾 บันทึกทั้งหมด (${items.length} ข้อ)`,
+      denyButtonText: 'ไม่บันทึกแล้วออก',
+      cancelButtonText: 'อยู่หน้านี้ต่อ',
+      confirmButtonColor: '#4f46e5',
+      denyButtonColor: '#ef4444',
+      customClass: { popup: 'rounded-3xl' }
+    }).then(res => {
+      if (res.isConfirmed) {
+        Swal.fire({ title: `กำลังบันทึกการแก้ไข ${items.length} ข้อ...`, allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+        google.script.run
+          .withSuccessHandler(saveRes => {
+            Swal.close();
+            if (saveRes && saveRes.success) {
+              pendingAdminQuickEdits = {};
+              _savePendingQuickEditsToSession();
+              if (typeof _masteryAnalyticsCache !== 'undefined') _masteryAnalyticsCache = null;
+              showToast('success', `💾 บันทึกการแก้ไข ${saveRes.updatedCount || items.length} ข้อลงฐานข้อมูลเรียบร้อยแล้ว!`);
+              if (typeof proceedFn === 'function') proceedFn();
+            } else {
+              Swal.fire('บันทึกไม่สำเร็จ', saveRes?.error || 'กรุณาลองใหม่อีกครั้ง', 'error');
+            }
+          })
+          .withFailureHandler(err => {
+            Swal.close();
+            Swal.fire('เกิดข้อผิดพลาด', err?.message || String(err), 'error');
+          })
+          .saveQuickEditedQuestions(items, currentUserProfile);
+      } else if (res.isDenied) {
+        pendingAdminQuickEdits = {};
+        _savePendingQuickEditsToSession();
+        if (typeof proceedFn === 'function') proceedFn();
+      }
+    });
+  }
+
+  function confirmAndFlushQuickEdits() {
+    guardExitWithPendingQuickEdits(() => {});
   }
 
 
@@ -21154,6 +21726,12 @@ if (typeof window !== 'undefined') {
   window.toggleUserPracticeCat = toggleUserPracticeCat;
   window.showUserPracticeTooltip = showUserPracticeTooltip;
   window.hideUserPracticeTooltip = hideUserPracticeTooltip;
+  window.openExamQuickEditDrawer = openExamQuickEditDrawer;
+  window.closeExamQuickEditDrawer = closeExamQuickEditDrawer;
+  window.handleQuickEditCatChange = handleQuickEditCatChange;
+  window.predictQuickEditSubCatNow = predictQuickEditSubCatNow;
+  window.stageCurrentExamQuickEdit = stageCurrentExamQuickEdit;
+  window.confirmAndFlushQuickEdits = confirmAndFlushQuickEdits;
 
   // ==========================================
   // PWA Install (Add to Home Screen)

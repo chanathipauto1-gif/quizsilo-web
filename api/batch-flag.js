@@ -306,6 +306,60 @@ module.exports = async function handler(req, res) {
     }
 
     // -------------------------------------------------------------
+    // Branch 1.46: Admin Quick Edit Bulk Save from Exam Room
+    // -------------------------------------------------------------
+    if (flag === 'bulk_update_questions') {
+      const items = Array.isArray(body.items) ? body.items : [];
+      if (items.length === 0) return res.status(400).json({ error: 'Missing items to update' });
+
+      let updatedCount = 0;
+      const errors = [];
+      for (const it of items) {
+        if (!it) continue;
+        const patch = {};
+        if (it.category !== undefined) patch.category = String(it.category || '').trim();
+        if (it.subCategory !== undefined) patch.sub_category = String(it.subCategory || '').trim();
+        if (it.text !== undefined) patch.question_text = String(it.text || '');
+        if (it.a !== undefined) patch.choice_a = String(it.a || '');
+        if (it.b !== undefined) patch.choice_b = String(it.b || '');
+        if (it.c !== undefined) patch.choice_c = String(it.c || '');
+        if (it.d !== undefined) patch.choice_d = String(it.d || '');
+        if (it.e !== undefined) patch.choice_e = String(it.e || '');
+        if (it.f !== undefined) patch.choice_f = String(it.f || '');
+        if (it.g !== undefined) patch.choice_g = String(it.g || '');
+        if (it.h !== undefined) patch.choice_h = String(it.h || '');
+        if (it.answer !== undefined) patch.answer = String(it.answer || 'ก').trim();
+        if (it.explanation !== undefined) patch.explanation = String(it.explanation || '');
+        if (it.isFreeQuestion !== undefined) patch.is_free_question = Boolean(it.isFreeQuestion);
+
+        const qUrl = it.id
+          ? `${SUPABASE_URL}/rest/v1/questions?id=eq.${encodeURIComponent(it.id)}`
+          : (it.batchId && it.questionNo != null
+              ? `${SUPABASE_URL}/rest/v1/questions?batch_id=eq.${encodeURIComponent(it.batchId)}&question_no=eq.${parseInt(it.questionNo, 10)}`
+              : null);
+        if (!qUrl) continue;
+
+        const upRes = await fetch(qUrl, {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify(patch)
+        });
+        if (upRes.ok) {
+          updatedCount++;
+        } else {
+          errors.push({ id: it.id || it.questionNo, error: await upRes.text().catch(() => 'PATCH failed') });
+        }
+      }
+
+      return res.status(200).json({
+        success: true,
+        updatedCount,
+        totalRequested: items.length,
+        errors
+      });
+    }
+
+    // -------------------------------------------------------------
     // Branch 1.5: Get flagged questions for a specific batch (Review & Edit mode)
     // -------------------------------------------------------------
     if (flag === 'get_batch_flags') {
