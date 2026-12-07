@@ -127,7 +127,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 07.12.23.01</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 07.12.23.09</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 dark:text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -3095,57 +3095,44 @@
     </div>
   </div>
 
-  <!-- Unified Homepage Welcome & Tier Banner -->
-  <div id="dash-welcome-card" class="bg-gradient-to-br from-brand-600 via-indigo-600 to-indigo-700 rounded-2xl sm:rounded-3xl p-4 sm:p-7 text-white shadow-lg shadow-indigo-950/10 relative overflow-hidden border border-indigo-400/20">
-    <div class="absolute -right-10 -top-10 w-52 h-52 bg-white/10 rounded-full blur-3xl pointer-events-none"></div>
-    <div class="absolute -left-10 -bottom-12 w-44 h-44 bg-purple-400/15 rounded-full blur-2xl pointer-events-none"></div>
-    <div class="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 sm:gap-6 relative z-10">
-      
-      <!-- User Greeting & Info -->
-      <div class="flex items-start sm:items-center gap-3.5 sm:gap-5 flex-1 min-w-0 w-full">
-        <div id="dash-hero-avatar-wrap" class="w-12 h-12 sm:w-16 sm:h-16 bg-white/15 backdrop-blur-md rounded-2xl flex items-center justify-center border border-white/35 shadow-inner shrink-0 overflow-hidden transition-transform duration-200 hover:scale-105">
-          <img id="dash-hero-avatar-img" src="" class="w-full h-full object-cover hidden" alt="Avatar">
-          <span id="dash-hero-avatar-fallback" class="text-xl sm:text-3xl">👤</span>
-        </div>
-        <div class="min-w-0 flex-1">
-          <div class="flex items-center gap-2 flex-wrap">
-            <h1 class="text-base sm:text-xl md:text-2xl font-extrabold tracking-tight leading-snug">
-              สวัสดี <span id="dash-hero-name" class="text-amber-200">ผู้ฝึกซ้อม</span>
-            </h1>
-            <span id="dash-hero-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-white/15 border border-white/25 tracking-wide uppercase backdrop-blur-xs">ผู้ฝึกซ้อม</span>
-          </div>
-          <p class="hidden sm:block text-sm text-indigo-100/95 mt-1 font-medium leading-relaxed">
-            ยินดีต้อนรับสู่ <span class="font-bold text-white">QuizSilo</span> คลังข้อสอบอัจฉริยะสำหรับคนเตรียมสอบ
-          </p>
-
-          <!-- Merged Tier & Quota Bar inside Welcome Banner -->
-          <div class="mt-2 sm:mt-3 pt-2 sm:pt-3 border-t border-white/15 max-w-xl">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs text-indigo-100 font-semibold mb-1.5">
-              <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                <span id="dash-tier-icon-wrap" class="w-5 h-5 rounded-lg bg-white/20 flex items-center justify-center text-xs">👑</span>
-                <span class="text-indigo-100 font-normal">ระดับ:</span>
-                <span id="dash-tier-name-badge" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-white/20 border border-white/30 text-white">Super Admin</span>
-                <span id="dash-quota-summary-text" class="text-amber-200 font-bold ml-0.5">โควต้า: ไม่จำกัด (Unlimited 🚀)</span>
-              </div>
-              <div id="dash-quota-numbers-wrap" class="flex items-center gap-2 text-[11px] font-semibold text-white/95 hidden">
-                <span id="dash-quota-files-text">ไฟล์คงเหลือ: 10/10 ไฟล์</span>
-                <span class="text-white/40">•</span>
-                <span id="dash-quota-questions-text">ข้อคงเหลือ: 500/500 ข้อ</span>
-              </div>
-            </div>
-            <div id="dash-quota-progress-container" class="w-full h-2 bg-black/25 rounded-full overflow-hidden border border-white/20 hidden">
-              <div id="dash-quota-progress-bar" class="h-full bg-gradient-to-r from-emerald-400 to-amber-300 transition-all duration-500 rounded-full" style="width: 0%"></div>
-            </div>
-          </div>
-        </div>
+  <!-- Unified Homepage Welcome & Tier Banner (Ultra-Slim) -->
+  <div id="dash-welcome-card" class="bg-gradient-to-br from-brand-600 via-indigo-600 to-indigo-700 rounded-2xl sm:rounded-3xl px-3.5 py-3 sm:px-6 sm:py-4 text-white shadow-lg shadow-indigo-950/10 relative overflow-hidden border border-indigo-400/20">
+    <div class="absolute -right-10 -top-10 w-44 h-44 bg-white/10 rounded-full blur-3xl pointer-events-none"></div>
+    <div class="absolute -left-10 -bottom-12 w-36 h-36 bg-purple-400/15 rounded-full blur-2xl pointer-events-none"></div>
+    <div class="flex items-center gap-3 sm:gap-4 relative z-10">
+      <!-- Avatar -->
+      <div id="dash-hero-avatar-wrap" class="w-11 h-11 sm:w-14 sm:h-14 bg-white/15 backdrop-blur-md rounded-xl sm:rounded-2xl flex items-center justify-center border border-white/35 shadow-inner shrink-0 overflow-hidden transition-transform duration-200 hover:scale-105">
+        <img id="dash-hero-avatar-img" src="" class="w-full h-full object-cover hidden" alt="Avatar">
+        <span id="dash-hero-avatar-fallback" class="text-lg sm:text-2xl">👤</span>
       </div>
 
-      <!-- Compact Refresh Button Only (ตัดปุ่มสุ่มและนำเข้าไฟล์ออกเพื่อให้การ์ดบางลง) -->
-      <div class="flex items-center shrink-0 self-end lg:self-center">
-        <button onclick="loadUserDashboard(true)" class="min-h-[38px] min-w-[38px] sm:min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-white/15 hover:bg-white/25 active:scale-[0.98] border border-white/30 rounded-xl text-xs font-bold text-white transition-all shadow-xs cursor-pointer shrink-0 backdrop-blur-xs" title="รีเฟรชสถิติ" aria-label="รีเฟรชสถิติ">
-          <i data-lucide="refresh-cw" id="dash-refresh-icon" class="w-4 h-4"></i>
-          <span class="hidden sm:inline">รีเฟรช</span>
-        </button>
+      <!-- Greeting + Inline Refresh + Single-Row Badge & Quota -->
+      <div class="min-w-0 flex-1">
+        <div class="flex items-center justify-between gap-2">
+          <h1 class="text-sm sm:text-xl font-extrabold tracking-tight leading-snug truncate">
+            สวัสดี <span id="dash-hero-name" class="text-amber-200">ผู้ฝึกซ้อม</span>
+          </h1>
+          <button onclick="loadUserDashboard(true)" class="h-8 w-8 sm:h-9 sm:w-auto sm:px-3 inline-flex items-center justify-center gap-1.5 bg-white/15 hover:bg-white/25 active:scale-[0.97] border border-white/30 rounded-lg sm:rounded-xl text-xs font-bold text-white transition-all shadow-xs cursor-pointer shrink-0 backdrop-blur-xs" title="รีเฟรชสถิติ" aria-label="รีเฟรชสถิติ">
+            <i data-lucide="refresh-cw" id="dash-refresh-icon" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i>
+            <span class="hidden sm:inline">รีเฟรช</span>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap mt-1">
+          <span id="dash-hero-badge" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-white/15 border border-white/25 tracking-wide uppercase backdrop-blur-xs shrink-0">ผู้ฝึกซ้อม</span>
+          <span class="text-white/40 text-[11px]">•</span>
+          <span id="dash-quota-summary-text" class="text-[11px] sm:text-xs text-amber-200 font-bold">โควต้า ไม่จำกัด</span>
+        </div>
+
+        <!-- Member Quota Progress (Hidden for Unlimited & Guest) -->
+        <div id="dash-quota-numbers-wrap" class="flex items-center gap-2 text-[10px] sm:text-[11px] font-semibold text-white/90 mt-1 hidden">
+          <span id="dash-quota-files-text">ไฟล์คงเหลือ: 10/10 ไฟล์</span>
+          <span class="text-white/40">•</span>
+          <span id="dash-quota-questions-text">ข้อคงเหลือ: 500/500 ข้อ</span>
+        </div>
+        <div id="dash-quota-progress-container" class="w-full max-w-md h-1.5 bg-black/25 rounded-full overflow-hidden border border-white/20 mt-1 hidden">
+          <div id="dash-quota-progress-bar" class="h-full bg-gradient-to-r from-emerald-400 to-amber-300 transition-all duration-500 rounded-full" style="width: 0%"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -14362,11 +14349,11 @@ if (typeof window !== 'undefined') {
     }
 
     if (tier.isUnlimited) {
-      if (quotaSummaryText) quotaSummaryText.textContent = 'โควต้า: ไม่จำกัด (Unlimited 🚀)';
+      if (quotaSummaryText) quotaSummaryText.textContent = 'โควต้า ไม่จำกัด';
       if (progressContainer) progressContainer.classList.add('hidden');
       if (quotaNumbersWrap) quotaNumbersWrap.classList.add('hidden');
     } else if (prof && prof.isGuest) {
-      if (quotaSummaryText) quotaSummaryText.textContent = 'โควต้าแปลงข้อสอบ: เข้าสู่ระบบ Google ฟรีเพื่อรับ 10 ไฟล์ (500 ข้อ)';
+      if (quotaSummaryText) quotaSummaryText.textContent = 'ล็อกอิน Google ฟรีรับ 10 ไฟล์ (500 ข้อ)';
       if (progressContainer) progressContainer.classList.add('hidden');
       if (quotaNumbersWrap) quotaNumbersWrap.classList.add('hidden');
     } else {
