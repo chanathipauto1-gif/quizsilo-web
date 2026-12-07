@@ -745,14 +745,23 @@ module.exports = async function handler(req, res) {
     }
 
     // -------------------------------------------------------------
-    // Branch 1.9: Cross-Device Paused Exam Drafts Sync
+    // Branch 1.9: Cross-Device Paused Exam Drafts Sync (Members + Guests, Normal + Virtual via questionIds)
     // -------------------------------------------------------------
+    const isUuidStr = (val) => typeof val === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val);
+    const buildDraftQueryUrl = (uid, limit = 50) => {
+      if (isUuidStr(uid)) {
+        return `${SUPABASE_URL}/rest/v1/scan_ledger?user_id=eq.${encodeURIComponent(uid)}&status=like.EXAM_DRAFT:*&select=id,batch_id,status,created_at&order=created_at.desc&limit=${limit}`;
+      }
+      const safeNeedle = encodeURIComponent(`"ownerId":"${String(uid)}"`);
+      return `${SUPABASE_URL}/rest/v1/scan_ledger?user_id=is.null&status=like.EXAM_DRAFT:*${safeNeedle}*&select=id,batch_id,status,created_at&order=created_at.desc&limit=${limit}`;
+    };
+
     if (flag === 'get_exam_drafts') {
       const { userId } = body;
-      if (!userId || String(userId).startsWith('guest_')) {
+      if (!userId) {
         return res.status(200).json({ success: true, drafts: [] });
       }
-      const dRes = await fetch(`${SUPABASE_URL}/rest/v1/scan_ledger?user_id=eq.${encodeURIComponent(userId)}&status=like.EXAM_DRAFT:*&select=id,batch_id,status,created_at&order=created_at.desc&limit=50`, { headers });
+      const dRes = await fetch(buildDraftQueryUrl(userId, 50), { headers });
       if (!dRes.ok) {
         return res.status(200).json({ success: true, drafts: [] });
       }
@@ -764,6 +773,7 @@ module.exports = async function handler(req, res) {
           const parsed = JSON.parse(String(r.status || '').replace('EXAM_DRAFT:', ''));
           const bId = parsed.batchId || r.batch_id;
           if (!bId || seenBatches.has(bId)) return;
+          if (parsed.ownerId && String(parsed.ownerId) !== String(userId)) return;
           seenBatches.add(bId);
           drafts.push(parsed);
         } catch (e) {}
@@ -772,17 +782,16 @@ module.exports = async function handler(req, res) {
     }
 
     const deleteMatchingCloudDrafts = async (uid, targetBId) => {
-      const listRes = await fetch(`${SUPABASE_URL}/rest/v1/scan_ledger?user_id=eq.${encodeURIComponent(uid)}&status=like.EXAM_DRAFT:*&select=id,batch_id,status&limit=100`, { headers });
+      const listRes = await fetch(buildDraftQueryUrl(uid, 100), { headers });
       if (!listRes.ok) return 0;
       const rows = await listRes.json().catch(() => []);
       const idsToDelete = (Array.isArray(rows) ? rows : []).filter(r => {
-        if (r.batch_id === targetBId) return true;
         try {
           const parsed = JSON.parse(String(r.status || '').replace('EXAM_DRAFT:', ''));
-          return parsed?.batchId === targetBId;
-        } catch (_) {
-          return false;
-        }
+          if (parsed?.ownerId && String(parsed.ownerId) !== String(uid)) return false;
+          if (parsed?.batchId === targetBId) return true;
+        } catch (_) {}
+        return r.batch_id === targetBId;
       }).map(r => r.id).filter(Boolean);
       if (idsToDelete.length === 0) return 0;
       const delRes = await fetch(`${SUPABASE_URL}/rest/v1/scan_ledger?id=in.(${idsToDelete.map(id => encodeURIComponent(id)).join(',')})`, {
@@ -795,15 +804,22 @@ module.exports = async function handler(req, res) {
     if (flag === 'save_exam_draft') {
       const { userId, draftData } = body;
       const targetBatchId = batchId || draftData?.batchId;
-      if (!userId || String(userId).startsWith('guest_') || !targetBatchId || !draftData) {
+      if (!userId || !targetBatchId || !draftData) {
         return res.status(400).json({ error: 'Missing userId, batchId, or draftData' });
       }
       // Replace any previous draft row for this user + batch so scan_ledger stays 1 row per paused batch
       await deleteMatchingCloudDrafts(userId, targetBatchId);
+      const isVirt = Boolean(draftData.isVirtual || String(targetBatchId).startsWith('VIRTUAL-'));
+      const qIds = isVirt && Array.isArray(draftData.questionIds) ? draftData.questionIds.filter(Boolean) : undefined;
       const payload = {
+        ownerId: String(userId),
         batchId: targetBatchId,
         batchName: draftData.batchName || '',
-        totalQuestions: Number(draftData.totalQuestions || 0),
+        batchCategory: isVirt ? (draftData.batchCategory || 'รวมทุกวิชา') : (draftData.batchCategory || ''),
+        sourceSummary: isVirt ? (draftData.sourceSummary || '') : '',
+        isVirtual: isVirt,
+        questionIds: qIds,
+        totalQuestions: Number(draftData.totalQuestions || (qIds ? qIds.length : 0)),
         answers: draftData.answers || {},
         seconds: Number(draftData.seconds || 0),
         currentIndex: Number(draftData.currentIndex || 0),
@@ -814,8 +830,8 @@ module.exports = async function handler(req, res) {
         method: 'POST',
         headers,
         body: JSON.stringify({
-          user_id: userId,
-          batch_id: targetBatchId,
+          user_id: isUuidStr(userId) ? userId : null,
+          batch_id: isVirt ? null : targetBatchId,
           questions_scanned: 0,
           status: 'EXAM_DRAFT:' + JSON.stringify(payload)
         })
@@ -829,7 +845,7 @@ module.exports = async function handler(req, res) {
 
     if (flag === 'clear_exam_draft') {
       const { userId } = body;
-      if (!userId || String(userId).startsWith('guest_') || !batchId) {
+      if (!userId || !batchId) {
         return res.status(200).json({ success: true, deletedCount: 0 });
       }
       const deletedCount = await deleteMatchingCloudDrafts(userId, batchId);

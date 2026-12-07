@@ -127,7 +127,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 05.12.09.10</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 07.12.21.41</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 dark:text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -6439,6 +6439,84 @@ const BatchesQuestionsService = {
     }
   },
 
+  async getQuestionsByIds(questionIds) {
+    try {
+      const ids = Array.isArray(questionIds) ? questionIds.filter(Boolean) : [];
+      if (ids.length === 0) return notifySuccess(this, []);
+      const client = requireSupabaseClient();
+
+      // Fetch questions in chunks of 100 to avoid URL length limits
+      const fetched = [];
+      for (let i = 0; i < ids.length; i += 100) {
+        const slice = ids.slice(i, i + 100);
+        const { data, error } = await client
+          .from('questions')
+          .select('*')
+          .in('id', slice);
+        if (error) throw error;
+        if (Array.isArray(data)) fetched.push(...data);
+      }
+
+      const byId = Object.create(null);
+      const batchIdSet = new Set();
+      fetched.forEach((q) => {
+        byId[q.id] = q;
+        if (q.batch_id) batchIdSet.add(q.batch_id);
+      });
+
+      const batchNameMap = Object.create(null);
+      if (batchIdSet.size > 0) {
+        const { data: bRows } = await client
+          .from('batches')
+          .select('id, batch_name, batch_category')
+          .in('id', [...batchIdSet]);
+        (bRows || []).forEach((b) => {
+          batchNameMap[b.id] = {
+            batch_name: b.batch_name || 'ชุดข้อสอบ',
+            cleanCat: (b.batch_category || 'ทั่วไป').split('|')[0].trim() || 'ทั่วไป'
+          };
+        });
+      }
+
+      const ordered = ids
+        .map((id) => byId[id])
+        .filter(Boolean)
+        .map((q, idx) => {
+          const bInfo = batchNameMap[q.batch_id] || {};
+          return {
+            row: idx + 1,
+            id: q.id,
+            qNo: String(idx + 1),
+            origQNo: String(q.question_no || idx + 1),
+            batchId: q.batch_id,
+            originBatchId: q.batch_id,
+            originBatchName: bInfo.batch_name || 'ชุดข้อสอบ',
+            category: q.category || bInfo.cleanCat || 'ทั่วไป',
+            subCategory: q.sub_category || '',
+            text: q.question_text,
+            a: q.choice_a || '',
+            b: q.choice_b || '',
+            c: q.choice_c || '',
+            d: q.choice_d || '',
+            e: q.choice_e || '',
+            f: q.choice_f || '',
+            g: q.choice_g || '',
+            h: q.choice_h || '',
+            answer: q.answer || 'ก',
+            sourceType: q.source_type || 'เฉลยไฟล์',
+            explanation: q.explanation || '',
+            isVerified: true,
+            isFreeQuestion: Boolean(q.is_free_question)
+          };
+        });
+
+      return notifySuccess(this, ordered);
+    } catch (err) {
+      console.error('getQuestionsByIds error:', err);
+      return notifyFailure(this, err, []);
+    }
+  },
+
   async getQuestionsByBatch(batchId) {
     try {
       const client = requireSupabaseClient();
@@ -8980,6 +9058,7 @@ const adapterImpl = {
   // Batches & Questions
   getExamBatches: BatchesQuestionsService.getExamBatches,
   getQuestionsByBatch: BatchesQuestionsService.getQuestionsByBatch,
+  getQuestionsByIds: BatchesQuestionsService.getQuestionsByIds,
   deleteExamBatch: BatchesQuestionsService.deleteExamBatch,
   deleteMyBatch: BatchesQuestionsService.deleteMyBatch,
   saveVirtualBatchToLibrary: BatchesQuestionsService.saveVirtualBatchToLibrary,
@@ -9299,12 +9378,7 @@ if (typeof window !== 'undefined') {
   let _lastCloudDraftSyncAt = 0;
 
   function isCloudSyncEligibleUser() {
-    return Boolean(
-      currentUserProfile &&
-      currentUserProfile.uuid &&
-      !currentUserProfile.isGuest &&
-      !String(currentUserProfile.uuid).startsWith('guest_')
-    );
+    return Boolean(currentUserProfile && currentUserProfile.uuid);
   }
 
   function getProfileDraft(batchId) {
@@ -10209,9 +10283,10 @@ if (typeof window !== 'undefined') {
           const batchId = key.replace(prefix, '');
           const ansKeys = Object.keys(data.answers || {});
           const isVirtDraft = Boolean(data.isVirtual || String(batchId).startsWith('VIRTUAL-'));
-          if (ansKeys.length > 0 || (isVirtDraft && Array.isArray(data.questions) && data.questions.length > 0)) {
+          const hasVirtQuestions = (Array.isArray(data.questionIds) && data.questionIds.length > 0) || (Array.isArray(data.questions) && data.questions.length > 0);
+          if (ansKeys.length > 0 || (isVirtDraft && hasVirtQuestions)) {
             const batch = (allBatches || []).find(b => b.batchId === batchId);
-            const totalQ = (batch && batch.totalQuestions) || data.totalQuestions || (Array.isArray(data.questions) ? data.questions.length : 0);
+            const totalQ = (batch && batch.totalQuestions) || data.totalQuestions || (Array.isArray(data.questionIds) ? data.questionIds.length : (Array.isArray(data.questions) ? data.questions.length : 0));
             const bName = (batch && batch.batchName) || data.batchName || `ชุดข้อสอบ #${batchId.slice(-4)}`;
             const remaining = Math.max(0, totalQ - ansKeys.length);
 
@@ -10250,7 +10325,7 @@ if (typeof window !== 'undefined') {
         '<div class="space-y-1.5 flex-1">' +
           '<div class="flex items-center gap-2 flex-wrap">' +
             '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500 text-white tracking-wide">ทำค้างไว้</span>' +
-            (d.isVirtual ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700">ชุดจัดฝึกทำ • เก็บในเครื่อง</span>' : '') +
+            (d.isVirtual ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700">ชุดจัดฝึกทำ • ซิงค์คลาวด์</span>' : '') +
             '<h4 class="text-sm sm:text-base font-bold text-slate-900">' + escapeHtml(d.batchName) + '</h4>' +
           '</div>' +
           '<div class="flex flex-wrap items-center gap-3 text-xs text-slate-500">' +
@@ -14446,52 +14521,100 @@ if (typeof window !== 'undefined') {
   /* ------------------------------------------------------------
    * ระบบห้องสอบ & สัญลักษณ์ Flag ⚠️
    * ---------------------------------------------------------- */
+  function buildCurrentExamDraftPayload() {
+    if (!currentExamBatch) return null;
+    const isVirt = Boolean(currentExamBatch.isVirtual || String(currentExamBatch.batchId || '').startsWith('VIRTUAL-'));
+    const base = {
+      batchName: currentExamBatch.batchName || 'ชุดข้อสอบ',
+      batchCategory: currentExamBatch.batchCategory || 'ทั่วไป',
+      totalQuestions: currentQuestions.length,
+      answers: userAnswers,
+      seconds: examSecondsElapsed,
+      currentIndex: currentQuestionIndex,
+      revealed: revealedQuestions,
+      shufflePlan: examShufflePlan
+    };
+    if (isVirt) {
+      base.isVirtual = true;
+      base.sourceSummary = currentExamBatch.sourceSummary || '';
+      base.questionIds = currentQuestions.map(q => q && q.id).filter(Boolean);
+    }
+    return base;
+  }
+
+  function restoreVirtualExamFromDraft(batchId, draft, questionsList) {
+    currentExamBatch = {
+      batchId: batchId,
+      batchName: draft.batchName || 'ชุดฝึกทำแบบกำหนดเอง',
+      batchCategory: draft.batchCategory || 'รวมทุกวิชา',
+      sourceSummary: draft.sourceSummary || '',
+      totalQuestions: questionsList.length,
+      isVirtual: true,
+      savedState: ''
+    };
+    originalExamQuestions = cloneExamQuestionsList(questionsList);
+    isShuffleQuestions = false;
+    isShuffleChoices = false;
+    examShufflePlan = null;
+    currentQuestions = cloneExamQuestionsList(originalExamQuestions);
+    userAnswers = draft.answers || {};
+    revealedQuestions = draft.revealed || {};
+    examSecondsElapsed = Number(draft.seconds) || 0;
+    currentQuestionIndex = Math.min(Math.max(0, Number(draft.currentIndex) || 0), currentQuestions.length - 1);
+    markedQuestions = new Set();
+    isExamSubmitted = false;
+    isReviewMode = false;
+
+    document.getElementById('exam-batch-title').textContent = currentExamBatch.batchName;
+    document.getElementById('exam-sub-info').textContent = `${currentExamBatch.batchCategory} • ${currentQuestions.length} ข้อ (ชุดสุ่มฝึกซ้อม)`;
+    document.getElementById('exam-score-banner').classList.add('hidden');
+    document.getElementById('btn-submit-exam').classList.remove('hidden');
+    const pauseBtn = document.getElementById('btn-pause-exam');
+    if (pauseBtn) pauseBtn.classList.remove('hidden');
+    const pauseBtnMobile = document.getElementById('btn-pause-exam-mobile');
+    if (pauseBtnMobile) pauseBtnMobile.classList.remove('hidden');
+
+    const m = String(Math.floor(examSecondsElapsed / 60)).padStart(2, '0');
+    const s = String(examSecondsElapsed % 60).padStart(2, '0');
+    const timerEl = document.getElementById('exam-timer-display');
+    if (timerEl) timerEl.textContent = `${m}:${s}`;
+
+    startExamTimer();
+    updateExamSidebar();
+    renderCurrentQuestion();
+    switchPage('exam');
+    showToast('info', `โหลดชุดฝึกทำที่ค้างไว้แล้ว (${Object.keys(userAnswers).length}/${currentQuestions.length} ข้อ)`);
+  }
+
   function startExam(batchId, isRetake = false) {
-    // รองรับการเปิดทำต่อสำหรับชุดจัดฝึกทำแบบสุ่ม (Virtual Draft เก็บใน localStorage)
+    // รองรับการเปิดทำต่อสำหรับชุดจัดฝึกทำแบบสุ่ม (Cloud + Local Draft โดยเก็บเฉพาะ questionIds)
     const localDraftCheck = !isRetake ? getProfileDraft(batchId) : null;
-    if (localDraftCheck && (localDraftCheck.isVirtual || String(batchId).startsWith('VIRTUAL-')) && Array.isArray(localDraftCheck.questions) && localDraftCheck.questions.length > 0) {
-      currentExamBatch = {
-        batchId: batchId,
-        batchName: localDraftCheck.batchName || 'ชุดฝึกทำแบบกำหนดเอง',
-        batchCategory: localDraftCheck.batchCategory || 'รวมทุกวิชา',
-        sourceSummary: localDraftCheck.sourceSummary || '',
-        totalQuestions: localDraftCheck.questions.length,
-        isVirtual: true,
-        savedState: ''
-      };
-      originalExamQuestions = cloneExamQuestionsList(localDraftCheck.questions);
-      isShuffleQuestions = false;
-      isShuffleChoices = false;
-      examShufflePlan = null;
-      currentQuestions = cloneExamQuestionsList(originalExamQuestions);
-      userAnswers = localDraftCheck.answers || {};
-      revealedQuestions = localDraftCheck.revealed || {};
-      examSecondsElapsed = Number(localDraftCheck.seconds) || 0;
-      currentQuestionIndex = Math.min(Math.max(0, Number(localDraftCheck.currentIndex) || 0), currentQuestions.length - 1);
-      markedQuestions = new Set();
-      isExamSubmitted = false;
-      isReviewMode = false;
-
-      document.getElementById('exam-batch-title').textContent = currentExamBatch.batchName;
-      document.getElementById('exam-sub-info').textContent = `${currentExamBatch.batchCategory} • ${currentQuestions.length} ข้อ (ชุดสุ่มฝึกซ้อม)`;
-      document.getElementById('exam-score-banner').classList.add('hidden');
-      document.getElementById('btn-submit-exam').classList.remove('hidden');
-      const pauseBtn = document.getElementById('btn-pause-exam');
-      if (pauseBtn) pauseBtn.classList.remove('hidden');
-      const pauseBtnMobile = document.getElementById('btn-pause-exam-mobile');
-      if (pauseBtnMobile) pauseBtnMobile.classList.remove('hidden');
-
-      const m = String(Math.floor(examSecondsElapsed / 60)).padStart(2, '0');
-      const s = String(examSecondsElapsed % 60).padStart(2, '0');
-      const timerEl = document.getElementById('exam-timer-display');
-      if (timerEl) timerEl.textContent = `${m}:${s}`;
-
-      startExamTimer();
-      updateExamSidebar();
-      renderCurrentQuestion();
-      switchPage('exam');
-      showToast('info', `โหลดชุดฝึกทำที่ค้างไว้แล้ว (${Object.keys(userAnswers).length}/${currentQuestions.length} ข้อ)`);
-      return;
+    const isVirtualId = Boolean((localDraftCheck && localDraftCheck.isVirtual) || String(batchId).startsWith('VIRTUAL-'));
+    if (localDraftCheck && isVirtualId) {
+      if (Array.isArray(localDraftCheck.questionIds) && localDraftCheck.questionIds.length > 0) {
+        Swal.fire({ title: 'กำลังโหลดชุดฝึกทำที่ค้างไว้...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+        google.script.run
+          .withSuccessHandler(questions => {
+            Swal.close();
+            if (!questions || questions.length === 0) {
+              Swal.fire('ไม่พบข้อสอบเดิม', 'ข้อสอบในชุดนี้อาจถูกลบออกจากคลังแล้ว', 'warning');
+              clearProfileDraft(batchId);
+              if (typeof renderInProgressExams === 'function') renderInProgressExams();
+              return;
+            }
+            restoreVirtualExamFromDraft(batchId, localDraftCheck, questions);
+          })
+          .withFailureHandler(err => {
+            Swal.close();
+            Swal.fire('โหลดข้อสอบไม่สำเร็จ', err?.message || String(err), 'error');
+          })
+          .getQuestionsByIds(localDraftCheck.questionIds);
+        return;
+      }
+      if (Array.isArray(localDraftCheck.questions) && localDraftCheck.questions.length > 0) {
+        restoreVirtualExamFromDraft(batchId, localDraftCheck, localDraftCheck.questions);
+        return;
+      }
     }
 
     const batch = allBatches.find(b => b.batchId === batchId);
@@ -14630,41 +14753,19 @@ if (typeof window !== 'undefined') {
       goToMasteryAfterExam();
       return;
     }
-    if (currentExamBatch && currentExamBatch.isVirtual) {
-      saveProfileDraft(currentExamBatch.batchId, {
-        isVirtual: true,
-        batchName: currentExamBatch.batchName || 'ชุดฝึกทำแบบกำหนดเอง',
-        batchCategory: currentExamBatch.batchCategory || 'รวมทุกวิชา',
-        sourceSummary: currentExamBatch.sourceSummary || '',
-        totalQuestions: currentQuestions.length,
-        questions: currentQuestions,
-        answers: userAnswers,
-        seconds: examSecondsElapsed,
-        currentIndex: currentQuestionIndex,
-        revealed: revealedQuestions,
-        shufflePlan: examShufflePlan
-      }, false);
-      stopExamTimer();
-      showToast('info', '⏸️ พักชุดฝึกทำไว้ในเครื่องนี้แล้ว ทำต่อได้จากหน้าแดชบอร์ดครับ');
-      switchPage('dashboard');
-      if (typeof renderInProgressExams === 'function') renderInProgressExams();
-      return;
-    }
-    if (currentExamBatch && !currentExamBatch.isVirtual) {
-      saveProfileDraft(currentExamBatch.batchId, {
-        batchName: currentExamBatch.batchName,
-        totalQuestions: currentQuestions.length,
-        answers: userAnswers,
-        seconds: examSecondsElapsed,
-        currentIndex: currentQuestionIndex,
-        revealed: revealedQuestions,
-        shufflePlan: examShufflePlan
-      }, true);
+    if (currentExamBatch) {
+      const draftPayload = buildCurrentExamDraftPayload();
+      if (draftPayload) {
+        saveProfileDraft(currentExamBatch.batchId, draftPayload, true);
+      }
     }
     stopExamTimer();
-    showToast('info', '⏸️ พักการทำข้อสอบแล้ว คุณสามารถทำต่อจากหน้าแดชบอร์ดได้ตลอดเวลา');
+    showToast('info', '⏸️ พักการทำข้อสอบและซิงค์ขึ้นเซิร์ฟเวอร์แล้ว ทำต่อได้จากหน้าแดชบอร์ดครับ');
     switchPage('dashboard');
-    loadBatches(false);
+    if (typeof renderInProgressExams === 'function') renderInProgressExams();
+    if (currentExamBatch && !currentExamBatch.isVirtual) {
+      loadBatches(false);
+    }
   }
 
   // [แก้ข้อ 7] แยกฟังก์ชันออกและล้างข้อมูล
@@ -15587,16 +15688,9 @@ if (typeof window !== 'undefined') {
       revealedQuestions[idx] = true;
     }
 
-    if (currentExamBatch && !currentExamBatch.isVirtual) {
-      saveProfileDraft(currentExamBatch.batchId, {
-        batchName: currentExamBatch.batchName,
-        totalQuestions: currentQuestions.length,
-        answers: userAnswers,
-        seconds: examSecondsElapsed,
-        currentIndex: currentQuestionIndex,
-        revealed: revealedQuestions,
-        shufflePlan: examShufflePlan
-      });
+    if (currentExamBatch) {
+      const draftPayload = buildCurrentExamDraftPayload();
+      if (draftPayload) saveProfileDraft(currentExamBatch.batchId, draftPayload);
     }
     
     updateExamSidebar();
@@ -15622,16 +15716,9 @@ if (typeof window !== 'undefined') {
     }
     revealedQuestions[currentQuestionIndex] = true;
     
-    if (currentExamBatch && !currentExamBatch.isVirtual) {
-      saveProfileDraft(currentExamBatch.batchId, {
-        batchName: currentExamBatch.batchName,
-        totalQuestions: currentQuestions.length,
-        answers: userAnswers,
-        seconds: examSecondsElapsed,
-        currentIndex: currentQuestionIndex,
-        revealed: revealedQuestions,
-        shufflePlan: examShufflePlan
-      });
+    if (currentExamBatch) {
+      const draftPayload = buildCurrentExamDraftPayload();
+      if (draftPayload) saveProfileDraft(currentExamBatch.batchId, draftPayload);
     }
 
     updateExamSidebar();
