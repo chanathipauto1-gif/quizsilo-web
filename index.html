@@ -127,7 +127,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 07.12.21.58</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 07.12.22.11</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 dark:text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -10838,6 +10838,7 @@ if (typeof window !== 'undefined') {
   let _lastMasteryRadarCats = [];
   let _prevMasteryAxesMap = null;
   let _prevMasterySummary = null;
+  let _prevMasteryUserId = null;
   let _radarAnimRafId = null;
   let _radarDeltaClearTimer = null;
 
@@ -11096,6 +11097,7 @@ if (typeof window !== 'undefined') {
       _radarDeltaClearTimer = null;
     }
 
+    const currentUid = (currentUserProfile && !currentUserProfile.isGuest && currentUserProfile.uuid) ? currentUserProfile.uuid : 'guest';
     const targetAxes = buildMasteryRadarAxes(cats);
     const ariaLabel = _masteryRadarMode === 'layers3'
       ? 'กราฟใยแมงมุม 3 ชั้น ภาพรวมคลัง ทำแล้ว และตอบถูก'
@@ -11103,22 +11105,32 @@ if (typeof window !== 'undefined') {
           ? 'กราฟใยแมงมุมความครอบคลุมคลังข้อสอบ 6 ด้าน'
           : 'กราฟใยแมงมุมความแม่นยำ 6 ด้าน');
 
+    const examDeltaInfo = window._pendingMasteryExamDelta;
+    const isRecentExam = Boolean(examDeltaInfo && (Date.now() - examDeltaInfo.ts) < 5 * 60 * 1000);
+    const maxPlausibleDelta = isRecentExam ? Math.max((examDeltaInfo.count || 20) + 10, 30) : 0;
+
     let hasChange = false;
+    let totalPosDelta = 0;
     const deltas = {};
-    if (animateFromPrev && _prevMasteryAxesMap) {
+    if (animateFromPrev && isRecentExam && _prevMasteryAxesMap && _prevMasteryUserId === currentUid && currentUid !== 'guest') {
       targetAxes.forEach(ax => {
         const prev = _prevMasteryAxesMap[ax.label];
         if (prev && (prev.seen !== ax.seen || prev.correct !== ax.correct)) {
+          const dSeen = ax.seen - prev.seen;
+          const dCorrect = ax.correct - prev.correct;
+          if (dSeen > 0) totalPosDelta += dSeen;
           hasChange = true;
-          deltas[ax.label] = {
-            dSeen: ax.seen - prev.seen,
-            dCorrect: ax.correct - prev.correct
-          };
+          deltas[ax.label] = { dSeen, dCorrect };
         }
       });
+      // Sanity guard: never show bogus huge deltas (e.g. from stale/pre-auth snapshot)
+      if (totalPosDelta > maxPlausibleDelta) {
+        hasChange = false;
+      }
     }
 
     const saveSnapshot = () => {
+      if (currentUid === 'guest') return;
       const snap = Object.create(null);
       targetAxes.forEach(ax => {
         snap[ax.label] = {
@@ -11130,6 +11142,7 @@ if (typeof window !== 'undefined') {
         };
       });
       _prevMasteryAxesMap = snap;
+      _prevMasteryUserId = currentUid;
     };
 
     if (hasChange && typeof requestAnimationFrame === 'function') {
@@ -11592,9 +11605,15 @@ if (typeof window !== 'undefined') {
     const elWrongBtn = document.getElementById('btn-mastery-drill-all-wrong');
     const listEl = document.getElementById('mastery-categories-list');
 
-    const prevSum = _prevMasterySummary;
-    const sumChanged = Boolean(prevSum && (prevSum.uniqueSeen !== s.uniqueSeen || prevSum.wrongCount !== s.wrongCount || prevSum.latestAccuracyPct !== s.latestAccuracyPct));
+    const currentUid = (currentUserProfile && !currentUserProfile.isGuest && currentUserProfile.uuid) ? currentUserProfile.uuid : 'guest';
+    const examDeltaInfo = window._pendingMasteryExamDelta;
+    const isRecentExam = Boolean(examDeltaInfo && (Date.now() - examDeltaInfo.ts) < 5 * 60 * 1000);
+    const maxPlausibleDelta = isRecentExam ? Math.max((examDeltaInfo.count || 20) + 10, 30) : 0;
+
+    const prevSum = (_prevMasterySummary && _prevMasterySummary.userId === currentUid && currentUid !== 'guest') ? _prevMasterySummary : null;
     const dSeenTotal = prevSum ? (s.uniqueSeen - prevSum.uniqueSeen) : 0;
+    const isPlausibleSumDelta = dSeenTotal >= 0 && dSeenTotal <= maxPlausibleDelta;
+    const sumChanged = Boolean(isRecentExam && prevSum && isPlausibleSumDelta && (prevSum.uniqueSeen !== s.uniqueSeen || prevSum.wrongCount !== s.wrongCount || prevSum.latestAccuracyPct !== s.latestAccuracyPct));
 
     if (sumChanged && typeof requestAnimationFrame === 'function') {
       const t0 = performance.now();
@@ -11624,12 +11643,18 @@ if (typeof window !== 'undefined') {
       if (elWrong) elWrong.innerHTML = `${s.wrongCount.toLocaleString()} <span class="text-xs font-semibold">ข้อ</span>`;
       if (elBar) elBar.style.width = Math.min(100, s.coveragePct) + '%';
     }
-    _prevMasterySummary = {
-      uniqueSeen: s.uniqueSeen,
-      coveragePct: s.coveragePct,
-      latestAccuracyPct: s.latestAccuracyPct,
-      wrongCount: s.wrongCount
-    };
+    if (currentUid !== 'guest') {
+      _prevMasterySummary = {
+        userId: currentUid,
+        uniqueSeen: s.uniqueSeen,
+        coveragePct: s.coveragePct,
+        latestAccuracyPct: s.latestAccuracyPct,
+        wrongCount: s.wrongCount
+      };
+    }
+    if (isRecentExam) {
+      window._pendingMasteryExamDelta = null;
+    }
 
     if (elWrongLbl) elWrongLbl.textContent = `ซ่อมข้อผิดทั้งหมด (${s.wrongCount})`;
     if (elWrongBtn) elWrongBtn.disabled = s.wrongCount === 0;
@@ -16120,6 +16145,7 @@ if (typeof window !== 'undefined') {
     
     if (currentExamBatch) {
       if (typeof _masteryAnalyticsCache !== 'undefined') _masteryAnalyticsCache = null;
+      window._pendingMasteryExamDelta = { count: total, ts: Date.now() };
       google.script.run
         .withSuccessHandler(() => {
           if (typeof _masteryAnalyticsCache !== 'undefined') _masteryAnalyticsCache = null;
