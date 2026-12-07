@@ -3714,40 +3714,40 @@
       const safeCat = escapeHtml(c.name).replace(/'/g, "\\'");
       const covPct = c.total > 0 ? Math.round((c.seen / c.total) * 100) : 0;
       const hasAcc = !isGuest && c.seen >= 10 && c.accuracyPct !== null;
-      const accBadge = hasAcc
-        ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${c.accuracyPct < 70 ? 'bg-rose-100 text-rose-700' : (c.accuracyPct >= 80 ? 'bg-emerald-100 text-emerald-700' : 'bg-indigo-100 text-indigo-700')}">แม่นยำ ${c.accuracyPct}%</span>`
-        : '';
+      const accTextCls = hasAcc
+        ? (c.accuracyPct < 70 ? 'text-rose-600' : (c.accuracyPct >= 80 ? 'text-emerald-600' : 'text-brand-600'))
+        : 'text-slate-700';
 
       const subsHtml = (c.subCategories || []).map(sc => {
         const safeSub = escapeHtml(sc.name).replace(/'/g, "\\'");
         const subCov = sc.total > 0 ? Math.round((sc.seen / sc.total) * 100) : 0;
         const subHasAcc = !isGuest && sc.seen >= 5 && sc.accuracyPct !== null;
+        const subHasWrong = !isGuest && sc.wrong > 0;
         return `
-          <div class="p-3 rounded-xl bg-slate-50/90 hover:bg-white border border-slate-200/80 hover:border-brand-300 transition-all flex items-center justify-between gap-2.5">
+          <div class="p-2.5 sm:p-3 rounded-xl bg-white border border-slate-200/75 hover:border-brand-300 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div class="min-w-0 flex-1 space-y-1">
-              <div class="text-xs font-bold text-slate-800 truncate" title="${escapeHtml(sc.name)}">${escapeHtml(sc.name)}</div>
-              <div class="flex items-center gap-2 flex-wrap text-[11px] text-slate-500">
+              <div class="text-xs font-bold text-slate-800 leading-snug line-clamp-2 sm:truncate" title="${escapeHtml(sc.name)}">${escapeHtml(sc.name)}</div>
+              <div class="flex items-center gap-2 flex-wrap text-[11px] text-slate-500 tabular-nums">
                 ${isGuest
                   ? `<span>ทั้งหมด <b class="text-slate-700">${sc.total.toLocaleString()}</b> ข้อ</span>`
                   : `<span>ทำแล้ว <b class="text-slate-700">${sc.seen}/${sc.total}</b> (${subCov}%)</span>`}
-                ${subHasAcc ? `<span class="font-bold ${sc.accuracyPct < 70 ? 'text-rose-600' : (sc.accuracyPct >= 80 ? 'text-emerald-600' : 'text-indigo-600')}">• แม่นยำ ${Math.round(sc.accuracyPct)}%</span>` : ''}
-                ${!isGuest && sc.wrong > 0 ? `<span class="font-bold text-rose-600">• ผิด ${sc.wrong}</span>` : ''}
+                ${subHasAcc ? `<span class="font-bold ${sc.accuracyPct < 70 ? 'text-rose-600' : (sc.accuracyPct >= 80 ? 'text-emerald-600' : 'text-brand-600')}">• แม่นยำ ${Math.round(sc.accuracyPct)}%</span>` : ''}
               </div>
-              ${!isGuest ? `<div class="h-1.5 w-full rounded-full bg-slate-200/80 overflow-hidden"><div class="h-full rounded-full ${fTheme.bar}" style="width:${subCov}%"></div></div>` : ''}
+              ${!isGuest ? `<div class="h-1 w-full rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full ${subCov >= 100 ? 'bg-emerald-500' : 'bg-brand-500/80'}" style="width:${subCov}%"></div></div>` : ''}
             </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              ${!isGuest && sc.wrong > 0 ? `
+            <div class="${subHasWrong ? 'grid grid-cols-2' : 'flex'} sm:flex items-center gap-1.5 shrink-0">
+              ${subHasWrong ? `
                 <button type="button" onclick="openCustomQuizModal('wrong', ['${safeSub}'], ${Math.min(20, sc.wrong)})"
-                  class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 cursor-pointer transition-colors">
+                  class="min-h-[34px] sm:min-h-0 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-rose-50 hover:bg-rose-600 hover:text-white text-rose-600 border border-rose-200/80 cursor-pointer transition-colors inline-flex items-center justify-center">
                   ซ่อม ${sc.wrong}
                 </button>` : ''}
               ${sc.unseen > 0 ? `
                 <button type="button" onclick="openCustomQuizModal('${isGuest ? 'all' : 'unseen'}', ['${safeSub}'], ${Math.min(20, sc.unseen)})"
-                  class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white hover:bg-brand-50 text-brand-700 border border-brand-200 cursor-pointer transition-colors">
+                  class="min-h-[34px] sm:min-h-0 ${subHasWrong ? '' : 'w-full sm:w-auto '}px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-brand-50/70 hover:bg-brand-600 hover:text-white text-brand-700 border border-brand-200/80 cursor-pointer transition-colors inline-flex items-center justify-center">
                   ${isGuest ? `ฝึกทำ (${sc.total})` : `เก็บใหม่ ${sc.unseen}`}
                 </button>` : `
                 <button type="button" onclick="openCustomQuizModal('all', ['${safeSub}'], ${Math.min(20, sc.total)})"
-                  class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 cursor-pointer transition-colors">
+                  class="min-h-[34px] sm:min-h-0 ${subHasWrong ? '' : 'w-full sm:w-auto '}px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-50/80 hover:bg-emerald-600 hover:text-white text-emerald-700 border border-emerald-200/80 cursor-pointer transition-colors inline-flex items-center justify-center">
                   ทบทวน
                 </button>`}
             </div>
@@ -3756,91 +3756,74 @@
       }).join('');
 
       const hasWrongBtn = !isGuest && c.wrong > 0;
+      const subCount = (c.subCategories || []).length;
       return `
-        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden relative">
-          <div class="absolute top-0 left-0 right-0 h-1 ${fTheme.bar}"></div>
-          <div class="p-3.5 sm:p-5 space-y-2.5 sm:space-y-3">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
-              <div class="space-y-2 sm:space-y-1 min-w-0 flex-1">
-                <div class="flex items-start sm:items-center justify-between sm:justify-start gap-2 flex-wrap">
-                  <h3 class="text-sm sm:text-base font-extrabold text-slate-900 leading-snug">${escapeHtml(c.name)}</h3>
-                  <div class="flex items-center gap-1.5 shrink-0">
-                    <span class="px-2 py-0.5 rounded-full text-[10.5px] sm:text-[11px] font-bold bg-slate-100 text-slate-600">${c.total.toLocaleString()} ข้อ</span>
-                    ${accBadge}
-                  </div>
-                </div>
-                ${isGuest ? `
-                  <div class="text-xs text-slate-500">${(c.subCategories || []).length} หมวดย่อย • กดเลือกฝึกทำได้ทันที</div>
-                ` : `
-                  <!-- Mobile: 3-column mini-stat strip (ไม่ตัดบรรทัดมีจุด • ห้อย) -->
-                  <div class="sm:hidden grid grid-cols-3 gap-1.5 bg-slate-50/90 rounded-xl p-2 border border-slate-100 text-center tabular-nums">
-                    <div>
-                      <div class="text-[10px] text-slate-400 font-semibold">ทำแล้ว (${covPct}%)</div>
-                      <div class="text-xs font-extrabold text-slate-800">${c.seen.toLocaleString()}/${c.total.toLocaleString()}</div>
-                    </div>
-                    <div class="border-x border-slate-200/70">
-                      <div class="text-[10px] text-slate-400 font-semibold">เหลือข้อใหม่</div>
-                      <div class="text-xs font-extrabold text-brand-700">${c.unseen.toLocaleString()}</div>
-                    </div>
-                    <div>
-                      <div class="text-[10px] text-slate-400 font-semibold">ผิดค้าง</div>
-                      <div class="text-xs font-extrabold ${c.wrong > 0 ? 'text-rose-600' : 'text-emerald-600'}">${c.wrong > 0 ? `${c.wrong} ข้อ` : '0 ข้อ'}</div>
-                    </div>
-                  </div>
-                  <!-- Desktop: คงเดิม -->
-                  <div class="hidden sm:flex text-xs text-slate-500 items-center gap-2.5 flex-wrap">
-                    <span>ทำแล้ว <b class="text-slate-800">${c.seen.toLocaleString()} / ${c.total.toLocaleString()} ข้อ</b> (${covPct}%)</span>
-                    <span>• เหลือข้อใหม่ <b class="text-brand-700">${c.unseen.toLocaleString()}</b></span>
-                    ${c.wrong > 0 ? `<span class="text-rose-600 font-bold">• ผิดค้าง ${c.wrong} ข้อ</span>` : ''}
-                  </div>
-                  <div class="sm:hidden h-2 w-full rounded-full bg-slate-100 overflow-hidden">
-                    <div class="h-full rounded-full ${fTheme.bar} transition-all duration-500" style="width:${covPct}%"></div>
-                  </div>
-                `}
+        <div class="bg-white rounded-2xl border border-slate-200/85 hover:border-slate-300 shadow-2xs transition-colors overflow-hidden flex flex-col">
+          <div class="p-3.5 sm:p-4 space-y-3">
+            <!-- Row 1: Category Dot + Title + Clean Right Metric -->
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-start gap-2.5 min-w-0 flex-1">
+                <span class="w-2.5 h-2.5 rounded-full ${fTheme.bar} shrink-0 mt-1.5"></span>
+                <h3 class="text-sm sm:text-[15px] font-extrabold text-slate-900 leading-snug">${escapeHtml(c.name)}</h3>
               </div>
-
-              <div class="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:flex-wrap shrink-0">
-                ${c.unseen > 0 ? `
-                  <button type="button" onclick="openCustomQuizModal('${isGuest ? 'all' : 'unseen'}', ['${safeCat}'], ${Math.min(20, c.unseen)})"
-                    class="${hasWrongBtn ? '' : 'col-span-2 '}min-h-[40px] sm:min-h-0 px-3 py-2 rounded-xl text-xs font-extrabold bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5">
-                    <i data-lucide="sparkles" class="w-3.5 h-3.5 shrink-0"></i>
-                    <span class="truncate">${isGuest ? `เริ่มฝึกทำ` : `เก็บข้อใหม่ (${c.unseen})`}</span>
-                  </button>` : `
-                  <button type="button" onclick="openCustomQuizModal('all', ['${safeCat}'], ${Math.min(20, c.total)})"
-                    class="${hasWrongBtn ? '' : 'col-span-2 '}min-h-[40px] sm:min-h-0 px-3 py-2 rounded-xl text-xs font-extrabold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5">
-                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 shrink-0"></i>
-                    <span class="truncate">ทบทวนหมวดนี้</span>
-                  </button>`}
-                ${hasWrongBtn ? `
-                  <button type="button" onclick="openCustomQuizModal('wrong', ['${safeCat}'], ${Math.min(20, c.wrong)})"
-                    class="min-h-[40px] sm:min-h-0 px-3 py-2 rounded-xl text-xs font-extrabold bg-rose-600 hover:bg-rose-700 text-white shadow-2xs transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5">
-                    <i data-lucide="wrench" class="w-3.5 h-3.5 shrink-0"></i>
-                    <span class="truncate">ซ่อมข้อผิด (${c.wrong})</span>
-                  </button>` : ''}
-                ${(c.subCategories || []).length > 0 ? `
-                  <button type="button" onclick="togglePublicPoolSubList(${idx})"
-                    class="col-span-2 sm:col-span-1 min-h-[38px] sm:min-h-0 px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer inline-flex items-center justify-center gap-1">
-                    <span>ดูหมวดย่อย (${c.subCategories.length})</span>
-                    <i id="lib-pool-chev-${idx}" data-lucide="chevron-down" class="w-3.5 h-3.5 transition-transform duration-200"></i>
-                  </button>` : ''}
+              <div class="shrink-0 text-right tabular-nums">
+                ${hasAcc
+                  ? `<div class="text-base sm:text-lg font-extrabold leading-none ${accTextCls}">${c.accuracyPct}%</div><div class="text-[10px] font-semibold text-slate-400 mt-1">แม่นยำ</div>`
+                  : `<div class="text-sm sm:text-base font-extrabold leading-none text-slate-700">${c.total.toLocaleString()}</div><div class="text-[10px] font-semibold text-slate-400 mt-1">${isGuest ? 'ข้อทั้งหมด' : 'รอประเมิน'}</div>`}
               </div>
             </div>
 
-            ${!isGuest ? `
-              <div class="hidden sm:block h-2 w-full rounded-full bg-slate-100 overflow-hidden">
-                <div class="h-full rounded-full ${fTheme.bar} transition-all duration-500" style="width:${covPct}%"></div>
-              </div>` : ''}
+            <!-- Row 2: Single Clean Progress Block (No Duplicate Stats) -->
+            ${isGuest ? `
+              <div class="text-xs text-slate-500">${subCount} หมวดย่อย • กดเลือกฝึกทำได้ทันที</div>
+            ` : `
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between text-[11px] sm:text-xs tabular-nums">
+                  <span class="text-slate-500">ทำแล้ว <b class="text-slate-800">${c.seen.toLocaleString()}</b> / ${c.total.toLocaleString()} ข้อ</span>
+                  <span class="font-bold text-slate-600">${covPct}%</span>
+                </div>
+                <div class="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                  <div class="h-full rounded-full ${covPct >= 100 ? 'bg-emerald-500' : 'bg-brand-500'} transition-all duration-500" style="width:${covPct}%"></div>
+                </div>
+              </div>
+            `}
 
-            ${(c.subCategories || []).length > 0 ? `
-              <div id="lib-pool-sub-${idx}" class="hidden pt-3 border-t border-slate-100 grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                ${subsHtml}
-              </div>` : ''}
+            <!-- Row 3: Clean 50/50 Primary Action Buttons -->
+            <div class="grid grid-cols-2 gap-2">
+              ${c.unseen > 0 ? `
+                <button type="button" onclick="openCustomQuizModal('${isGuest ? 'all' : 'unseen'}', ['${safeCat}'], ${Math.min(20, c.unseen)})"
+                  class="${hasWrongBtn ? '' : 'col-span-2 '}min-h-[40px] px-3 py-2 rounded-xl text-xs font-extrabold bg-brand-50/90 hover:bg-brand-600 hover:text-white text-brand-700 border border-brand-200/80 transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5">
+                  <i data-lucide="sparkles" class="w-3.5 h-3.5 shrink-0"></i>
+                  <span class="truncate">${isGuest ? 'เริ่มฝึกทำ' : `เก็บข้อใหม่ (${c.unseen})`}</span>
+                </button>` : `
+                <button type="button" onclick="openCustomQuizModal('all', ['${safeCat}'], ${Math.min(20, c.total)})"
+                  class="${hasWrongBtn ? '' : 'col-span-2 '}min-h-[40px] px-3 py-2 rounded-xl text-xs font-extrabold bg-emerald-50/90 hover:bg-emerald-600 hover:text-white text-emerald-700 border border-emerald-200/80 transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5">
+                  <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 shrink-0"></i>
+                  <span class="truncate">ทบทวนหมวดนี้</span>
+                </button>`}
+              ${hasWrongBtn ? `
+                <button type="button" onclick="openCustomQuizModal('wrong', ['${safeCat}'], ${Math.min(20, c.wrong)})"
+                  class="min-h-[40px] px-3 py-2 rounded-xl text-xs font-extrabold bg-rose-50/90 hover:bg-rose-600 hover:text-white text-rose-600 border border-rose-200/80 transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5">
+                  <i data-lucide="wrench" class="w-3.5 h-3.5 shrink-0"></i>
+                  <span class="truncate">ซ่อมข้อผิด (${c.wrong})</span>
+                </button>` : ''}
+            </div>
           </div>
+
+          ${subCount > 0 ? `
+            <button type="button" onclick="togglePublicPoolSubList(${idx})"
+              class="w-full min-h-[38px] px-4 py-2 bg-slate-50/70 hover:bg-slate-100/90 border-t border-slate-100 text-[11.5px] sm:text-xs font-bold text-slate-500 hover:text-slate-800 transition-colors cursor-pointer flex items-center justify-center gap-1.5">
+              <span>ดูหมวดย่อย (${subCount})</span>
+              <i id="lib-pool-chev-${idx}" data-lucide="chevron-down" class="w-3.5 h-3.5 transition-transform duration-200"></i>
+            </button>
+            <div id="lib-pool-sub-${idx}" class="hidden border-t border-slate-100 bg-slate-50/50 p-3 space-y-2">
+              ${subsHtml}
+            </div>` : ''}
         </div>
       `;
     }).join('');
 
-    container.innerHTML = summaryBarHtml + `<div class="space-y-3">${cardsHtml}</div>`;
+    container.innerHTML = summaryBarHtml + `<div class="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4 items-start">${cardsHtml}</div>`;
     if (typeof lucide !== 'undefined') lucide.createIcons();
   }
 
