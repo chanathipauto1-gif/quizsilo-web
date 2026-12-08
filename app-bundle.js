@@ -6420,7 +6420,7 @@
 
   function formatQuestionTextToHtml(q, dispNo) {
     const { imageUrls, passageText, bodyText } = parseQuestionRichContent(q?.text || '');
-    let effectiveBody = bodyText || (passageText ? '' : (q?.text || ''));
+    let effectiveBody = bodyText || ((passageText || imageUrls.length > 0) ? '' : (q?.text || ''));
     let highlightNo = dispNo;
 
     // Detect broken cloze stem where Choice A was accidentally copied into the question text (e.g. "7. a. Where are you going?")
@@ -6447,7 +6447,8 @@
     let html = '';
 
     if (imageUrls.length > 0) {
-      html += '<div class="mb-3 space-y-2">' +
+      const imgWrapMargin = (passageText || effectiveBody.trim()) ? 'mb-3 ' : '';
+      html += `<div class="${imgWrapMargin}space-y-2">` +
         imageUrls.map(u =>
           `<div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 p-2 inline-block max-w-full shadow-2xs">` +
           `<img src="${escapeHtml(u)}" alt="ภาพประกอบข้อสอบ" onclick="previewQuestionImage('${escapeHtml(u)}')" class="max-h-60 sm:max-h-72 w-auto mx-auto rounded-lg object-contain cursor-zoom-in" loading="lazy">` +
