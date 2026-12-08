@@ -19,6 +19,83 @@
   let isReviewMode = false;
   let previousCompletedBatchIds = new Set();
   let isInitialQueueLoad = true;
+
+  // ==========================================
+  // Unified High-Contrast 6-Category Palette (Single Source of Truth)
+  // ลำดับ [0..5] ตรงกับ SIX_CATS ใน admin-stats.js และ supabase_adapter.js
+  // ==========================================
+  const QUIZSILO_CANONICAL_CAT_META = [
+    {
+      key: 'ความสามารถในการคิดวิเคราะห์',
+      short: 'คิดวิเคราะห์',
+      color: '#f59e0b',
+      bar: 'bg-amber-500',
+      iconBg: 'bg-amber-50 text-amber-600 group-hover:bg-amber-500 group-hover:text-white',
+      border: 'hover:border-amber-400'
+    },
+    {
+      key: 'ทักษะภาษาอังกฤษ',
+      short: 'ภาษาอังกฤษ',
+      color: '#06b6d4',
+      bar: 'bg-cyan-500',
+      iconBg: 'bg-cyan-50 text-cyan-600 group-hover:bg-cyan-500 group-hover:text-white',
+      border: 'hover:border-cyan-400'
+    },
+    {
+      key: 'ความรู้และลักษณะการเป็นข้าราชการที่ดี',
+      short: 'ข้าราชการที่ดี',
+      color: '#dc2626',
+      bar: 'bg-red-600',
+      iconBg: 'bg-red-50 text-red-600 group-hover:bg-red-600 group-hover:text-white',
+      border: 'hover:border-red-400'
+    },
+    {
+      key: 'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน',
+      short: 'การสอน',
+      color: '#1e40af',
+      bar: 'bg-blue-800',
+      iconBg: 'bg-blue-50 text-blue-800 group-hover:bg-blue-800 group-hover:text-white',
+      border: 'hover:border-blue-400'
+    },
+    {
+      key: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)',
+      short: 'วิชาเอก',
+      color: '#16a34a',
+      bar: 'bg-green-600',
+      iconBg: 'bg-green-50 text-green-600 group-hover:bg-green-600 group-hover:text-white',
+      border: 'hover:border-green-400'
+    },
+    {
+      key: 'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา',
+      short: 'กฎหมายฯ',
+      color: '#9333ea',
+      bar: 'bg-purple-600',
+      iconBg: 'bg-purple-50 text-purple-600 group-hover:bg-purple-600 group-hover:text-white',
+      border: 'hover:border-purple-400'
+    }
+  ];
+
+  const QUIZSILO_CAT_THEME_MAP = (() => {
+    const map = {};
+    QUIZSILO_CANONICAL_CAT_META.forEach(c => {
+      map[c.key] = { color: c.color, bar: c.bar, iconBg: c.iconBg, border: c.border };
+    });
+    map['ข้อสอบรวมหลายหมวด'] = {
+      color: '#64748b',
+      bar: 'bg-slate-500',
+      iconBg: 'bg-slate-100 text-slate-600 group-hover:bg-slate-600 group-hover:text-white',
+      border: 'hover:border-slate-400'
+    };
+    return map;
+  })();
+
+  function getQuizSiloCatColorHex(name) {
+    return (QUIZSILO_CAT_THEME_MAP[name] && QUIZSILO_CAT_THEME_MAP[name].color) || '#64748b';
+  }
+
+  function getQuizSiloCatBarClass(name) {
+    return (QUIZSILO_CAT_THEME_MAP[name] && QUIZSILO_CAT_THEME_MAP[name].bar) || 'bg-slate-500';
+  }
   function getSubmittedBatchIds() {
     try {
       const raw = sessionStorage.getItem('quizsilo_submitted_batches');
@@ -1297,6 +1374,8 @@
   }
 
   let _masteryAnalyticsCache = null;
+  let _masteryAnalyticsInFlight = false;
+  let _masteryAnalyticsReqSeq = 0;
 
   function switchDashboardSubTab(subTab) {
     const viewBatches = document.getElementById('dash-subview-my-batches');
@@ -1337,6 +1416,12 @@
       renderUserMasteryAnalytics(_masteryAnalyticsCache.data);
       return;
     }
+    if (!forceRefresh && _masteryAnalyticsInFlight) {
+      return;
+    }
+
+    const reqSeq = ++_masteryAnalyticsReqSeq;
+    _masteryAnalyticsInFlight = true;
 
     listEl.innerHTML = `
       <div class="bg-white rounded-3xl border border-slate-200/90 p-10 text-center text-slate-500 text-xs">
@@ -1347,6 +1432,8 @@
 
     google.script.run
       .withSuccessHandler(res => {
+        if (reqSeq === _masteryAnalyticsReqSeq) _masteryAnalyticsInFlight = false;
+        if (reqSeq !== _masteryAnalyticsReqSeq) return;
         if (!res || !res.success) {
           listEl.innerHTML = `<div class="bg-white rounded-3xl border border-rose-200 p-8 text-center text-rose-600 text-xs font-bold">โหลดข้อมูลไม่สำเร็จ: ${escapeHtml(res?.message || 'ลองใหม่อีกครั้ง')}</div>`;
           return;
@@ -1355,6 +1442,8 @@
         renderUserMasteryAnalytics(res);
       })
       .withFailureHandler(err => {
+        if (reqSeq === _masteryAnalyticsReqSeq) _masteryAnalyticsInFlight = false;
+        if (reqSeq !== _masteryAnalyticsReqSeq) return;
         listEl.innerHTML = `<div class="bg-white rounded-3xl border border-rose-200 p-8 text-center text-rose-600 text-xs font-bold">เกิดข้อผิดพลาด: ${escapeHtml(err?.message || err)}</div>`;
       })
       .getUserMasteryAnalytics(currentUserProfile, 'public');
@@ -1438,6 +1527,10 @@
   let _prevMasteryUserId = null;
   let _radarAnimRafId = null;
   let _radarDeltaClearTimer = null;
+  let _activeMasteryRadarDeltas = null;  // { userId, deltas, expiresAt }
+  let _activeMasterySummaryDelta = null; // { userId, dSeenTotal, expiresAt }
+  let _summaryDeltaClearTimer = null;
+  const MASTERY_DELTA_HOLD_MS = 25000;   // ค้างแสดง (+N) 25 วินาที
 
   function buildGenericRadarSvg(axesList, { mode = 'accuracy', minSample = 10, maxR = 88, cx = 180, cy = 136, viewW = 360, viewH = 272, expanded = false, deltas = null, ariaLabel = 'Radar Chart' } = {}) {
     const n = axesList.length;
@@ -1520,7 +1613,7 @@
           : `<tspan fill="#059669">${v.correct}</tspan><tspan fill="#94a3b8">/</tspan><tspan fill="#0284c7">${v.seen}</tspan><tspan fill="#94a3b8">/</tspan><tspan fill="#64748b">${v.total}</tspan>`;
         const dInfo = deltas && deltas[v.label];
         const deltaTag = dInfo && dInfo.dSeen > 0
-          ? ` <tspan fill="#059669" font-weight="900" font-size="${expanded ? '11.5' : '9.8'}">(+${dInfo.dSeen})</tspan>`
+          ? ` <tspan fill="#059669" font-weight="900" font-size="${expanded ? '12.5' : '10.8'}">(+${dInfo.dSeen})</tspan>`
           : '';
         return `
           <text x="${lx.toFixed(1)}" y="${(ly + dy).toFixed(1)}" text-anchor="${anchor}" font-size="${titleFs}" font-weight="800" fill="#1e293b">${escapeHtml(v.label)}${deltaTag}</text>
@@ -1683,7 +1776,7 @@
     _lastMasteryRadarCats = cats || [];
     const container = document.getElementById('mastery-radar-container');
     const captionEl = document.getElementById('mastery-radar-caption');
-    if (!container) return;
+    if (!container) return false;
 
     if (_radarAnimRafId) {
       cancelAnimationFrame(_radarAnimRafId);
@@ -1701,6 +1794,33 @@
       : (_masteryRadarMode === 'coverage'
           ? 'กราฟใยแมงมุมความครอบคลุมคลังข้อสอบ 6 ด้าน'
           : 'กราฟใยแมงมุมความแม่นยำ 6 ด้าน');
+
+    const getActiveRadarDeltas = () => (
+      _activeMasteryRadarDeltas &&
+      _activeMasteryRadarDeltas.userId === currentUid &&
+      Date.now() < _activeMasteryRadarDeltas.expiresAt
+    ) ? _activeMasteryRadarDeltas.deltas : null;
+
+    const armRadarDeltaClearTimer = () => {
+      if (_radarDeltaClearTimer) {
+        clearTimeout(_radarDeltaClearTimer);
+        _radarDeltaClearTimer = null;
+      }
+      if (!_activeMasteryRadarDeltas || _activeMasteryRadarDeltas.userId !== currentUid) return;
+      const waitMs = Math.max(1000, _activeMasteryRadarDeltas.expiresAt - Date.now());
+      _radarDeltaClearTimer = setTimeout(() => {
+        _radarDeltaClearTimer = null;
+        _activeMasteryRadarDeltas = null;
+        const cEl = document.getElementById('mastery-radar-container');
+        if (cEl && _lastMasteryRadarCats) {
+          cEl.innerHTML = buildGenericRadarSvg(buildMasteryRadarAxes(_lastMasteryRadarCats), {
+            mode: _masteryRadarMode,
+            minSample: 10,
+            ariaLabel
+          });
+        }
+      }, waitMs);
+    };
 
     const examDeltaInfo = window._pendingMasteryExamDelta;
     const isRecentExam = Boolean(examDeltaInfo && (Date.now() - examDeltaInfo.ts) < 5 * 60 * 1000);
@@ -1743,8 +1863,9 @@
     };
 
     if (hasChange && typeof requestAnimationFrame === 'function') {
+      _activeMasteryRadarDeltas = { userId: currentUid, deltas, expiresAt: Date.now() + MASTERY_DELTA_HOLD_MS };
       const startMap = _prevMasteryAxesMap;
-      const durationMs = 750;
+      const durationMs = 1000;
       const startTime = performance.now();
 
       const tick = (now) => {
@@ -1780,37 +1901,40 @@
         } else {
           _radarAnimRafId = null;
           saveSnapshot();
-          _radarDeltaClearTimer = setTimeout(() => {
-            if (document.getElementById('mastery-radar-container')) {
-              container.innerHTML = buildGenericRadarSvg(targetAxes, {
-                mode: _masteryRadarMode,
-                minSample: 10,
-                ariaLabel
-              });
-            }
-          }, 4500);
+          armRadarDeltaClearTimer();
         }
       };
 
       _radarAnimRafId = requestAnimationFrame(tick);
     } else {
+      const activeDeltas = getActiveRadarDeltas();
       container.innerHTML = buildGenericRadarSvg(targetAxes, {
         mode: _masteryRadarMode,
         minSample: 10,
+        deltas: activeDeltas,
         ariaLabel
       });
+      if (activeDeltas) armRadarDeltaClearTimer();
       saveSnapshot();
     }
 
     if (captionEl) captionEl.innerHTML = getMasteryRadarLegendHtml(_masteryRadarMode);
+    return hasChange;
   }
 
   function openMasteryRadarFullscreen() {
+    const currentUid = (currentUserProfile && !currentUserProfile.isGuest && currentUserProfile.uuid) ? currentUserProfile.uuid : 'guest';
+    const activeDeltas = (
+      _activeMasteryRadarDeltas &&
+      _activeMasteryRadarDeltas.userId === currentUid &&
+      Date.now() < _activeMasteryRadarDeltas.expiresAt
+    ) ? _activeMasteryRadarDeltas.deltas : null;
     const axesData = buildMasteryRadarAxes(_lastMasteryRadarCats);
     const svgHtml = buildGenericRadarSvg(axesData, {
       mode: _masteryRadarMode,
       minSample: 10,
       expanded: true,
+      deltas: activeDeltas,
       ariaLabel: 'กราฟใยแมงมุมแบบขยายเต็มจอ'
     });
 
@@ -1875,14 +1999,7 @@
   // ==========================================
   // Personal 6-Category Practice Trend Chart (Point A: Top of History Tab)
   // ==========================================
-  const USER_PRACTICE_CAT_META = [
-    { short: 'คิดวิเคราะห์', color: '#4f46e5' },
-    { short: 'ภาษาอังกฤษ', color: '#0284c7' },
-    { short: 'ข้าราชการที่ดี', color: '#f59e0b' },
-    { short: 'การสอน', color: '#10b981' },
-    { short: 'วิชาเอก', color: '#e11d48' },
-    { short: 'กฎหมายฯ', color: '#8b5cf6' }
-  ];
+  const USER_PRACTICE_CAT_META = QUIZSILO_CANONICAL_CAT_META.map(c => ({ short: c.short, color: c.color }));
   let _userPracticeTrendData = null;
   let _userPracticeDays = 14;
   let _userPracticeMode = 'daily';
@@ -2188,7 +2305,7 @@
       return b.total - a.total;
     });
 
-    renderMasteryRadarChart(cats, true);
+    const radarHadChange = renderMasteryRadarChart(cats, true);
     if (res.practiceTrend) {
       renderUserPracticeTrendChart(res.practiceTrend);
     }
@@ -2212,9 +2329,36 @@
     const isPlausibleSumDelta = dSeenTotal >= 0 && dSeenTotal <= maxPlausibleDelta;
     const sumChanged = Boolean(isRecentExam && prevSum && isPlausibleSumDelta && (prevSum.uniqueSeen !== s.uniqueSeen || prevSum.wrongCount !== s.wrongCount || prevSum.latestAccuracyPct !== s.latestAccuracyPct));
 
+    const formatSummaryDeltaPill = (d) => d > 0
+      ? ` <span class="inline-flex items-center px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-xs font-extrabold align-middle ml-1">+${d}</span>`
+      : '';
+
+    const armSummaryDeltaClearTimer = () => {
+      if (_summaryDeltaClearTimer) {
+        clearTimeout(_summaryDeltaClearTimer);
+        _summaryDeltaClearTimer = null;
+      }
+      if (!_activeMasterySummaryDelta || _activeMasterySummaryDelta.userId !== currentUid) return;
+      const waitMs = Math.max(1000, _activeMasterySummaryDelta.expiresAt - Date.now());
+      const finalSeenText = `${s.uniqueSeen.toLocaleString()} <span class="text-xs font-semibold text-slate-400">/ ${s.totalPool.toLocaleString()} ข้อ</span>`;
+      _summaryDeltaClearTimer = setTimeout(() => {
+        _summaryDeltaClearTimer = null;
+        _activeMasterySummaryDelta = null;
+        const sEl = document.getElementById('mastery-stat-seen');
+        if (sEl) sEl.innerHTML = finalSeenText;
+      }, waitMs);
+    };
+
     if (sumChanged && typeof requestAnimationFrame === 'function') {
+      if (_summaryDeltaClearTimer) {
+        clearTimeout(_summaryDeltaClearTimer);
+        _summaryDeltaClearTimer = null;
+      }
+      if (dSeenTotal > 0) {
+        _activeMasterySummaryDelta = { userId: currentUid, dSeenTotal, expiresAt: Date.now() + MASTERY_DELTA_HOLD_MS };
+      }
       const t0 = performance.now();
-      const dur = 680;
+      const dur = 950;
       const stepSum = (now) => {
         const rawT = Math.min(1, (now - t0) / dur);
         const ease = 1 - Math.pow(1 - rawT, 3);
@@ -2223,22 +2367,33 @@
         const curAcc = Number((prevSum.latestAccuracyPct + (s.latestAccuracyPct - prevSum.latestAccuracyPct) * ease).toFixed(1));
         const curWrong = Math.round(prevSum.wrongCount + (s.wrongCount - prevSum.wrongCount) * ease);
 
-        const deltaPill = dSeenTotal > 0 ? ` <span class="text-xs font-extrabold text-emerald-600">+${dSeenTotal}</span>` : '';
+        const deltaPill = formatSummaryDeltaPill(dSeenTotal);
         if (elSeen) elSeen.innerHTML = `${curSeen.toLocaleString()}${deltaPill} <span class="text-xs font-semibold text-slate-400">/ ${s.totalPool.toLocaleString()} ข้อ</span>`;
         if (elCov) elCov.textContent = `${curCov}%`;
         if (elAcc) elAcc.textContent = s.uniqueSeen > 0 ? `${curAcc}%` : '-';
         if (elWrong) elWrong.innerHTML = `${curWrong.toLocaleString()} <span class="text-xs font-semibold">ข้อ</span>`;
         if (elBar) elBar.style.width = Math.min(100, curCov) + '%';
 
-        if (rawT < 1) requestAnimationFrame(stepSum);
+        if (rawT < 1) {
+          requestAnimationFrame(stepSum);
+        } else if (dSeenTotal > 0) {
+          armSummaryDeltaClearTimer();
+        }
       };
       requestAnimationFrame(stepSum);
     } else {
-      if (elSeen) elSeen.innerHTML = `${s.uniqueSeen.toLocaleString()} <span class="text-xs font-semibold text-slate-400">/ ${s.totalPool.toLocaleString()} ข้อ</span>`;
+      const activeSumDelta = (
+        _activeMasterySummaryDelta &&
+        _activeMasterySummaryDelta.userId === currentUid &&
+        Date.now() < _activeMasterySummaryDelta.expiresAt
+      ) ? _activeMasterySummaryDelta.dSeenTotal : 0;
+      const deltaPill = formatSummaryDeltaPill(activeSumDelta);
+      if (elSeen) elSeen.innerHTML = `${s.uniqueSeen.toLocaleString()}${deltaPill} <span class="text-xs font-semibold text-slate-400">/ ${s.totalPool.toLocaleString()} ข้อ</span>`;
       if (elCov) elCov.textContent = `${s.coveragePct}%`;
       if (elAcc) elAcc.textContent = s.uniqueSeen > 0 ? `${s.latestAccuracyPct}%` : '-';
       if (elWrong) elWrong.innerHTML = `${s.wrongCount.toLocaleString()} <span class="text-xs font-semibold">ข้อ</span>`;
       if (elBar) elBar.style.width = Math.min(100, s.coveragePct) + '%';
+      if (activeSumDelta > 0) armSummaryDeltaClearTimer();
     }
     if (currentUid !== 'guest') {
       _prevMasterySummary = {
@@ -2249,7 +2404,7 @@
         wrongCount: s.wrongCount
       };
     }
-    if (isRecentExam) {
+    if (isRecentExam && (radarHadChange || sumChanged)) {
       window._pendingMasteryExamDelta = null;
     }
 
@@ -2312,6 +2467,7 @@
           <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3">
             <div class="space-y-2 sm:space-y-1.5 flex-1 min-w-0">
               <div class="flex items-center gap-2 flex-wrap">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${getQuizSiloCatColorHex(cat.name)}"></span>
                 ${badgeHtml}
                 <h3 class="text-sm sm:text-base font-extrabold text-slate-900 leading-snug">${escapeHtml(cat.name)}</h3>
               </div>
@@ -3321,22 +3477,12 @@
       elSummary.textContent = `ครอบคลุม ${sortedCats.length} หมวดหมู่วิชา`;
     }
 
-    const subjectColors = {
-      'ความสามารถในการคิดวิเคราะห์': 'bg-amber-500',
-      'ทักษะภาษาอังกฤษ': 'bg-sky-500',
-      'ความรู้และลักษณะการเป็นข้าราชการที่ดี': 'bg-rose-500',
-      'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน': 'bg-indigo-600',
-      'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา': 'bg-teal-500',
-      'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)': 'bg-emerald-500',
-      'ข้อสอบรวมหลายหมวด': 'bg-purple-600'
-    };
-
     const palette = [
-      'bg-indigo-600', 'bg-violet-500', 'bg-sky-500', 'bg-emerald-500', 
-      'bg-amber-500', 'bg-rose-500', 'bg-teal-500', 'bg-fuchsia-500', 'bg-slate-400'
+      'bg-amber-500', 'bg-cyan-500', 'bg-red-600', 'bg-blue-800',
+      'bg-green-600', 'bg-purple-600', 'bg-slate-500', 'bg-pink-500'
     ];
 
-    const getCatColor = (name, idx) => subjectColors[name] || palette[idx % palette.length];
+    const getCatColor = (name, idx) => (QUIZSILO_CAT_THEME_MAP[name] && QUIZSILO_CAT_THEME_MAP[name].bar) || palette[idx % palette.length];
 
     let barHtml = '';
     const topCats = sortedCats.slice(0, 5);
@@ -3560,26 +3706,17 @@
     try { localStorage.setItem(CUSTOM_PUBLIC_FOLDERS_KEY, JSON.stringify([...new Set(list.filter(Boolean))])); } catch(e) {}
   }
 
-  const CATEGORY_FOLDER_THEMES = {
-    'ความสามารถในการคิดวิเคราะห์': { bar: 'bg-amber-500', iconBg: 'bg-amber-50 text-amber-600 group-hover:bg-amber-500 group-hover:text-white', border: 'hover:border-amber-400' },
-    'ทักษะภาษาอังกฤษ': { bar: 'bg-sky-500', iconBg: 'bg-sky-50 text-sky-600 group-hover:bg-sky-500 group-hover:text-white', border: 'hover:border-sky-400' },
-    'ความรู้และลักษณะการเป็นข้าราชการที่ดี': { bar: 'bg-rose-500', iconBg: 'bg-rose-50 text-rose-600 group-hover:bg-rose-500 group-hover:text-white', border: 'hover:border-rose-400' },
-    'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน': { bar: 'bg-indigo-600', iconBg: 'bg-indigo-50 text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white', border: 'hover:border-indigo-400' },
-    'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา': { bar: 'bg-teal-500', iconBg: 'bg-teal-50 text-teal-600 group-hover:bg-teal-500 group-hover:text-white', border: 'hover:border-teal-400' },
-    'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)': { bar: 'bg-emerald-500', iconBg: 'bg-emerald-50 text-emerald-600 group-hover:bg-emerald-500 group-hover:text-white', border: 'hover:border-emerald-400' },
-    'ข้อสอบรวมหลายหมวด': { bar: 'bg-purple-600', iconBg: 'bg-purple-50 text-purple-600 group-hover:bg-purple-600 group-hover:text-white', border: 'hover:border-purple-400' }
-  };
   const FALLBACK_FOLDER_THEMES = [
-    { bar: 'bg-indigo-600', iconBg: 'bg-indigo-50 text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white', border: 'hover:border-indigo-400' },
-    { bar: 'bg-violet-500', iconBg: 'bg-violet-50 text-violet-600 group-hover:bg-violet-500 group-hover:text-white', border: 'hover:border-violet-400' },
-    { bar: 'bg-sky-500', iconBg: 'bg-sky-50 text-sky-600 group-hover:bg-sky-500 group-hover:text-white', border: 'hover:border-sky-400' },
-    { bar: 'bg-emerald-500', iconBg: 'bg-emerald-50 text-emerald-600 group-hover:bg-emerald-500 group-hover:text-white', border: 'hover:border-emerald-400' },
     { bar: 'bg-amber-500', iconBg: 'bg-amber-50 text-amber-600 group-hover:bg-amber-500 group-hover:text-white', border: 'hover:border-amber-400' },
-    { bar: 'bg-rose-500', iconBg: 'bg-rose-50 text-rose-600 group-hover:bg-rose-500 group-hover:text-white', border: 'hover:border-rose-400' },
-    { bar: 'bg-teal-500', iconBg: 'bg-teal-50 text-teal-600 group-hover:bg-teal-500 group-hover:text-white', border: 'hover:border-teal-400' }
+    { bar: 'bg-cyan-500', iconBg: 'bg-cyan-50 text-cyan-600 group-hover:bg-cyan-500 group-hover:text-white', border: 'hover:border-cyan-400' },
+    { bar: 'bg-red-600', iconBg: 'bg-red-50 text-red-600 group-hover:bg-red-600 group-hover:text-white', border: 'hover:border-red-400' },
+    { bar: 'bg-blue-800', iconBg: 'bg-blue-50 text-blue-800 group-hover:bg-blue-800 group-hover:text-white', border: 'hover:border-blue-400' },
+    { bar: 'bg-green-600', iconBg: 'bg-green-50 text-green-600 group-hover:bg-green-600 group-hover:text-white', border: 'hover:border-green-400' },
+    { bar: 'bg-purple-600', iconBg: 'bg-purple-50 text-purple-600 group-hover:bg-purple-600 group-hover:text-white', border: 'hover:border-purple-400' },
+    { bar: 'bg-slate-500', iconBg: 'bg-slate-100 text-slate-600 group-hover:bg-slate-600 group-hover:text-white', border: 'hover:border-slate-400' }
   ];
   function getFolderColorTheme(name, idx = 0) {
-    return CATEGORY_FOLDER_THEMES[name] || FALLBACK_FOLDER_THEMES[idx % FALLBACK_FOLDER_THEMES.length];
+    return QUIZSILO_CAT_THEME_MAP[name] || FALLBACK_FOLDER_THEMES[idx % FALLBACK_FOLDER_THEMES.length];
   }
 
   function getEffectivePublicFolder(b) {
@@ -9048,14 +9185,7 @@
   // ==========================================
   // Admin Upload Trend Chart (6 Canonical Categories, Pure Inline SVG)
   // ==========================================
-  const ADMIN_UPLOAD_CAT_META = [
-    { short: 'คิดวิเคราะห์', color: '#4f46e5' },
-    { short: 'ภาษาอังกฤษ', color: '#0284c7' },
-    { short: 'ข้าราชการที่ดี', color: '#f59e0b' },
-    { short: 'การสอน', color: '#10b981' },
-    { short: 'วิชาเอก', color: '#e11d48' },
-    { short: 'กฎหมายฯ', color: '#8b5cf6' }
-  ];
+  const ADMIN_UPLOAD_CAT_META = QUIZSILO_CANONICAL_CAT_META.map(c => ({ short: c.short, color: c.color }));
   let _adminUploadTrendData = null;
   let _adminUploadDays = 14;
   let _adminUploadMode = 'daily'; // 'daily' | 'cumulative'
