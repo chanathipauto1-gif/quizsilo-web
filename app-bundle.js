@@ -6195,20 +6195,6 @@
       `</table></div>`;
   }
 
-  function splitLeadInAndQuestion(paragraph) {
-    const trimmed = String(paragraph || '').trim();
-    if (!trimmed) return { leadIn: '', question: '' };
-    const qTriggerRx = /\s+(?=(?:ข้อความนี้|จากข้อความ|จากข้อมูล|จากบทความ|จากสถานการณ์|จากเหตุการณ์|กรณีนี้|เหตุการณ์นี้|สถานการณ์นี้|คำกล่าวนี้|ข้อใด|จังหวัดใด|บุคคลใด|สิ่งใด|เหตุใด|ถามว่า|อยากทราบว่า))/;
-    const match = qTriggerRx.exec(trimmed);
-    if (match && match.index >= 60) {
-      return {
-        leadIn: trimmed.slice(0, match.index).trim(),
-        question: trimmed.slice(match.index).trim()
-      };
-    }
-    return { leadIn: '', question: trimmed };
-  }
-
   function formatQuestionBodyHtml(bodyText) {
     const raw = String(bodyText || '').trim();
     if (!raw) return '';
@@ -6236,25 +6222,9 @@
       }
     }
 
-    const hasTable = blocks.some(b => b.type === 'table');
-    const textBlocksCount = blocks.filter(b => b.type === 'text').length;
-
-    return blocks.map((b, idx) => {
+    return blocks.map(b => {
       if (b.type === 'table') return b.html;
-      const isLast = idx === blocks.length - 1;
-      const { leadIn, question } = splitLeadInAndQuestion(b.text);
-
-      if (leadIn && question) {
-        return `<p class="font-normal text-slate-700 dark:text-slate-200 leading-relaxed">${formatMathAndTextHtml(leadIn)}</p>` +
-               `<p class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 font-bold text-slate-900 dark:text-white leading-relaxed">${formatMathAndTextHtml(question)}</p>`;
-      }
-      if (isLast && (hasTable || textBlocksCount > 1)) {
-        return `<p class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 font-bold text-slate-900 dark:text-white leading-relaxed">${formatMathAndTextHtml(b.text)}</p>`;
-      }
-      if (!hasTable && textBlocksCount === 1) {
-        return `<p class="font-semibold text-slate-900 dark:text-white leading-relaxed">${formatMathAndTextHtml(b.text)}</p>`;
-      }
-      return `<p class="font-normal text-slate-700 dark:text-slate-200 leading-relaxed">${formatMathAndTextHtml(b.text)}</p>`;
+      return `<p class="font-medium text-slate-900 dark:text-slate-100 leading-relaxed">${formatMathAndTextHtml(b.text)}</p>`;
     }).join('');
   }
 
