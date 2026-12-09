@@ -3600,6 +3600,7 @@
         allBatches = batches || [];
         populateCategoryFilter();
         renderLibraryAnalyticsChart();
+        if (typeof renderFlagshipHeroSlot === 'function') renderFlagshipHeroSlot();
         filterBatches();
         renderMyBatches();
         if (typeof renderDashboardCategoryInsights === 'function' && Array.isArray(currentAttemptsData) && currentAttemptsData.length > 0) {
@@ -3864,36 +3865,6 @@
       return;
     }
 
-    const hasGlobalWrong = !isGuest && s.wrongCount > 0;
-    const summaryBarHtml = `
-      <div class="bg-gradient-to-r from-indigo-50/90 via-white to-sky-50/80 rounded-2xl border border-indigo-200/70 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
-        <div class="flex items-center gap-3 min-w-0">
-          <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-xs shrink-0">
-            <i data-lucide="layers" class="w-5 h-5"></i>
-          </div>
-          <div class="min-w-0">
-            <div class="text-xs sm:text-sm font-extrabold text-slate-800 leading-snug">
-              คลังข้อสอบพร้อมฝึกทำ <span class="text-brand-700">${(s.totalPool || 0).toLocaleString()} ข้อ</span>
-              <span class="text-slate-400 font-semibold">• ${cats.length} หมวดหลัก</span>
-            </div>
-            <div class="text-[11px] text-slate-500 mt-0.5 leading-snug">
-              ${isGuest
-                ? 'เลือกหมวดหมู่หรือหมวดย่อยที่ต้องการฝึกทำได้ทันที — เข้าสู่ระบบเพื่อบันทึกความคืบหน้าและซ่อมข้อผิด'
-                : `ทำไปแล้ว <b class="text-slate-800">${(s.uniqueSeen || 0).toLocaleString()}</b> / ${(s.totalPool || 0).toLocaleString()} ข้อ (${s.coveragePct || 0}%) • เหลือข้อใหม่ <b class="text-brand-700">${(s.unseenCount || 0).toLocaleString()}</b> ข้อ`}
-            </div>
-          </div>
-        </div>
-        ${hasGlobalWrong ? `
-          <div class="flex items-center gap-2 w-full sm:w-auto shrink-0">
-            <button type="button" onclick="openCustomQuizModal('wrong', null, ${Math.min(20, s.wrongCount)})"
-              class="w-full sm:w-auto min-h-[40px] sm:min-h-0 px-3.5 py-2 rounded-xl text-xs font-extrabold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5">
-              <i data-lucide="wrench" class="w-3.5 h-3.5 shrink-0"></i>
-              <span class="truncate">ซ่อมข้อผิด (${s.wrongCount})</span>
-            </button>
-          </div>` : ''}
-      </div>
-    `;
-
     const cardsHtml = cats.map((c, idx) => {
       const fTheme = getFolderColorTheme(c.name, idx);
       const safeCat = escapeHtml(c.name).replace(/'/g, "\\'");
@@ -4008,8 +3979,8 @@
       `;
     }).join('');
 
-    const flagshipHeroHtml = typeof getFlagshipHeroCardHtml === 'function' ? getFlagshipHeroCardHtml() : '';
-    container.innerHTML = flagshipHeroHtml + summaryBarHtml + `<div class="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4 items-start">${cardsHtml}</div>`;
+    if (typeof renderFlagshipHeroSlot === 'function') renderFlagshipHeroSlot();
+    container.innerHTML = `<div class="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4 items-start">${cardsHtml}</div>`;
     if (typeof lucide !== 'undefined') lucide.createIcons();
   }
 
@@ -4995,15 +4966,15 @@ const QUIZSILO_FLAGSHIP_MANIFESTS = {
     id: 'FLAGSHIP-2568-30',
     size: 30,
     badge: '⭐ แนะนำ',
-    headline: '30 ข้อ • เช็กจุดอ่อนไว',
-    recommendText: 'รู้จุดอ่อน อ่านเพิ่มตรงจุด ทำจบไวใน ~20 นาที (เวลาห้องสอบ 43 นาที)',
+    headline: 'เช็กจุดอ่อนไว • 43 นาที',
+    recommendText: '',
     estMinutes: 20,
     partAMinutes: 23,
     partBMinutes: 20,
     timeLimitSeconds: 43 * 60, // 43 นาที (ภาค ก 23 นาที + ภาค ข 20 นาที)
     title: 'Flagship Mock Exam — ข้อสอบเสมือนจริง สพฐ. ครูผู้ช่วย 2568',
     shortTitle: 'Flagship สพฐ. 2568 • ชุด 30 ข้อ',
-    subtitle: 'ชุดขนาดกระชับสำหรับประเมินจุดอ่อน-จุดแข็งครบทั้ง 6 หมวด • ไม่มีบทความผูกหลายข้อ',
+    subtitle: 'วัดระดับความพร้อมตามสัดส่วนสอบจริงครบ 6 หมวด • วิเคราะห์จุดอ่อนแยกภาค ก และ ภาค ข ทันที',
     defaultMajor: 'สังคมศึกษา',
     sectionBlueprint: [
       { part: 'A', cat: 'ความสามารถในการคิดวิเคราะห์', short: 'คิดวิเคราะห์', count: 7, range: '1–7', minutes: 11 },
@@ -5069,15 +5040,15 @@ const QUIZSILO_FLAGSHIP_MANIFESTS = {
     id: 'FLAGSHIP-2568-60',
     size: 60,
     badge: 'สมดุล',
-    headline: '60 ข้อ • วัดผลแม่นยำ',
-    recommendText: 'ครอบคลุมครบทุก พ.ร.บ. และหมวดย่อยอย่างสมดุล ทำจริง ~45 นาที (เวลาห้องสอบ 86 นาที)',
+    headline: 'วัดผลแม่นยำ • 86 นาที',
+    recommendText: '',
     estMinutes: 45,
     partAMinutes: 45,
     partBMinutes: 41,
     timeLimitSeconds: 86 * 60, // 86 นาที (ภาค ก 45 นาที + ภาค ข 41 นาที)
     title: 'Flagship Mock Exam — ข้อสอบเสมือนจริง สพฐ. ครูผู้ช่วย 2568',
     shortTitle: 'Flagship สพฐ. 2568 • ชุด 60 ข้อ',
-    subtitle: 'ชุดขนาดกลางครอบคลุมครบทุกหมวดย่อยตามสัดส่วน สพฐ. 2568 • ไม่ซ้ำกับชุด 30 และ 80 ข้อ',
+    subtitle: 'วัดระดับความพร้อมตามสัดส่วนสอบจริงครบ 6 หมวด • วิเคราะห์จุดอ่อนแยกภาค ก และ ภาค ข ทันที',
     defaultMajor: 'สังคมศึกษา',
     sectionBlueprint: [
       { part: 'A', cat: 'ความสามารถในการคิดวิเคราะห์', short: 'คิดวิเคราะห์', count: 15, range: '1–15', minutes: 22 },
@@ -5147,15 +5118,15 @@ const QUIZSILO_FLAGSHIP_MANIFESTS = {
     id: 'FLAGSHIP-2568-80',
     size: 80,
     badge: 'เต็มพิกัด',
-    headline: '80 ข้อ • จำลองสนามจริง',
-    recommendText: 'อัตราส่วนเต็ม 4:2:2:4:3:1 ฝึกความอึดและบริหารเวลาจริง (เวลาห้องสอบ 114 นาที)',
+    headline: 'จำลองสนามจริง • 114 นาที',
+    recommendText: '',
     estMinutes: 114,
     partAMinutes: 60,
     partBMinutes: 54,
     timeLimitSeconds: 114 * 60, // 114 นาที (ภาค ก 60 นาที + ภาค ข 54 นาที)
     title: 'Flagship Mock Exam — ข้อสอบเสมือนจริง สพฐ. ครูผู้ช่วย 2568',
     shortTitle: 'Flagship สพฐ. 2568 • ชุด 80 ข้อ',
-    subtitle: 'ชุดเต็มพิกัดอัตราส่วนจริง 4:2:2:4:3:1 • ไม่ซ้ำกับชุด 30 และ 60 ข้อ',
+    subtitle: 'วัดระดับความพร้อมตามสัดส่วนสอบจริงครบ 6 หมวด • วิเคราะห์จุดอ่อนแยกภาค ก และ ภาค ข ทันที',
     defaultMajor: 'สังคมศึกษา',
     sectionBlueprint: [
       { part: 'A', cat: 'ความสามารถในการคิดวิเคราะห์', short: 'คิดวิเคราะห์', count: 20, range: '1–20', minutes: 30 },
@@ -5395,8 +5366,15 @@ function findActiveFlagshipDraft(majorKey) {
 }
 
 // ============================================================================
-// 1. PUBLIC LIBRARY HERO CARD (CLEAN, NO RAINBOW CLASH, NO FIXED COUNT IN TITLE)
+// 1. PUBLIC LIBRARY HERO BANNER (ATTRACTIVE GRADIENT BANNER UNDER ANALYTICS CARD)
 // ============================================================================
+function renderFlagshipHeroSlot() {
+  const slot = document.getElementById('lib-flagship-hero-slot');
+  if (!slot) return;
+  slot.innerHTML = getFlagshipHeroCardHtml();
+  if (typeof lucide !== 'undefined') lucide.createIcons({ root: slot });
+}
+
 function getFlagshipHeroCardHtml() {
   const majorKey = getPreferredFlagshipMajor(FLAGSHIP_DEFAULT_ID);
   const activeDraftInfo = findActiveFlagshipDraft(majorKey);
@@ -5419,29 +5397,29 @@ function getFlagshipHeroCardHtml() {
     const timeLabel = remSec >= 0 ? `เหลือ ${Math.ceil(remSec / 60)} นาที` : `เกินเวลา ${Math.ceil((-remSec) / 60)} นาที`;
 
     ctaBoxHtml = `
-      <div class="space-y-2.5">
+      <div class="w-full lg:w-72 shrink-0 bg-white/12 backdrop-blur-xs border border-white/25 rounded-2xl p-3 space-y-2">
         <div class="flex items-center justify-between text-xs font-extrabold">
-          <span class="text-amber-700 inline-flex items-center gap-1">
+          <span class="text-amber-200 inline-flex items-center gap-1">
             <i data-lucide="pause-circle" class="w-3.5 h-3.5"></i>
-            <span>กำลังทำค้างไว้ (ชุด ${totalQ} ข้อ)</span>
+            <span>ทำค้างไว้ (ชุด ${totalQ} ข้อ)</span>
           </span>
-          <span class="text-slate-800 tabular-nums">${draftAnswered} / ${totalQ} ข้อ</span>
+          <span class="text-white tabular-nums">${draftAnswered}/${totalQ} ข้อ</span>
         </div>
-        <div class="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
-          <div class="h-full bg-amber-500 rounded-full" style="width:${draftPct}%"></div>
+        <div class="w-full h-1.5 rounded-full bg-black/25 overflow-hidden">
+          <div class="h-full bg-amber-300 rounded-full" style="width:${draftPct}%"></div>
         </div>
-        <div class="text-[11px] text-slate-500 flex items-center justify-between">
-          <span>วิชาเอก: <b class="text-slate-700">${escapeHtml(majorKey)}</b></span>
-          <span class="font-semibold text-amber-700">${timeLabel}</span>
+        <div class="text-[11px] text-indigo-100 flex items-center justify-between">
+          <span>เอก: <b class="text-white">${escapeHtml(majorKey)}</b></span>
+          <span class="font-bold text-amber-200">${timeLabel}</span>
         </div>
-        <div class="grid grid-cols-3 gap-1.5">
+        <div class="grid grid-cols-3 gap-1.5 pt-0.5">
           <button type="button" onclick="startFlagshipExam('${flagshipId}', '${escapeHtml(majorKey)}')"
-            class="col-span-2 py-2.5 px-3 rounded-xl text-xs font-extrabold bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white shadow-xs transition-all cursor-pointer inline-flex items-center justify-center gap-1">
-            <i data-lucide="play" class="w-3.5 h-3.5 fill-white"></i>
+            class="col-span-2 py-2.5 px-3 rounded-xl text-xs font-extrabold bg-gradient-to-r from-amber-300 via-amber-400 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-slate-950 shadow-md transition-all cursor-pointer inline-flex items-center justify-center gap-1">
+            <i data-lucide="play" class="w-3.5 h-3.5 fill-slate-950"></i>
             <span>ทำต่อเลย</span>
           </button>
           <button type="button" onclick="openFlagshipExamModal('${FLAGSHIP_DEFAULT_ID}')"
-            class="py-2.5 px-2 rounded-xl text-xs font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors cursor-pointer">
+            class="py-2.5 px-2 rounded-xl text-xs font-bold bg-white/15 hover:bg-white/25 text-white border border-white/25 transition-colors cursor-pointer">
             เลือกชุด
           </button>
         </div>
@@ -5456,30 +5434,30 @@ function getFlagshipHeroCardHtml() {
     const attId = latestAtt?.id || cachedSummary?.id || '';
     const partBadges = (!latestAtt && cachedSummary && typeof cachedSummary.partAPass === 'boolean')
       ? `<div class="flex items-center gap-1.5 text-[10.5px] font-bold">
-          <span class="px-2 py-0.5 rounded-full ${cachedSummary.partAPass ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'}">ภาค ก ${cachedSummary.partACorrect}/${cachedSummary.partATotal}</span>
-          <span class="px-2 py-0.5 rounded-full ${cachedSummary.partBPass ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'}">ภาค ข ${cachedSummary.partBCorrect}/${cachedSummary.partBTotal}</span>
+          <span class="px-2 py-0.5 rounded-full bg-white/15 text-white border border-white/20">ภาค ก ${cachedSummary.partACorrect}/${cachedSummary.partATotal}</span>
+          <span class="px-2 py-0.5 rounded-full bg-white/15 text-white border border-white/20">ภาค ข ${cachedSummary.partBCorrect}/${cachedSummary.partBTotal}</span>
         </div>`
-      : `<div class="text-[11px] text-slate-500">เลือกทดสอบขนาด 30 / 60 / 80 ข้อได้</div>`;
+      : `<div class="text-[11px] text-indigo-100">คลิกดูจุดอ่อน-จุดแข็งหรือลองขนาดใหม่ได้</div>`;
 
     const diagAction = attId
       ? `openFlagshipDiagnosticFromHistory('${attId}', '${escapeHtml(JSON.stringify(allFlagshipIds))}')`
       : `openLatestFlagshipDiagnosticReport()`;
 
     ctaBoxHtml = `
-      <div class="space-y-2.5">
+      <div class="w-full lg:w-72 shrink-0 bg-white/12 backdrop-blur-xs border border-white/25 rounded-2xl p-3 space-y-2">
         <div class="flex items-center justify-between text-xs font-extrabold">
-          <span class="text-slate-500">ผลล่าสุด (ชุด ${total} ข้อ)</span>
-          <span class="${pct >= 60 ? 'text-emerald-600' : 'text-rose-600'} tabular-nums">${score} / ${total} (${pct.toFixed(1)}%)</span>
+          <span class="text-indigo-100">ผลล่าสุด (ชุด ${total} ข้อ)</span>
+          <span class="${pct >= 60 ? 'text-emerald-300' : 'text-amber-200'} tabular-nums">${score}/${total} (${pct.toFixed(1)}%)</span>
         </div>
         ${partBadges}
-        <div class="grid grid-cols-2 gap-1.5">
+        <div class="grid grid-cols-2 gap-1.5 pt-0.5">
           <button type="button" onclick="${diagAction}"
-            class="py-2.5 px-2.5 rounded-xl text-xs font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition-colors cursor-pointer inline-flex items-center justify-center gap-1">
+            class="py-2.5 px-2.5 rounded-xl text-xs font-extrabold bg-white hover:bg-indigo-50 text-indigo-700 shadow-sm transition-colors cursor-pointer inline-flex items-center justify-center gap-1">
             <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>
             <span>วิเคราะห์ผล</span>
           </button>
           <button type="button" onclick="openFlagshipExamModal('${FLAGSHIP_DEFAULT_ID}')"
-            class="py-2.5 px-2.5 rounded-xl text-xs font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors cursor-pointer">
+            class="py-2.5 px-2.5 rounded-xl text-xs font-extrabold bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-sm transition-colors cursor-pointer">
             จำลองสอบใหม่
           </button>
         </div>
@@ -5487,45 +5465,57 @@ function getFlagshipHeroCardHtml() {
     `;
   } else {
     ctaBoxHtml = `
-      <div class="space-y-2">
-        <div class="flex items-center justify-between text-[11px] font-bold">
-          <span class="text-slate-500">ชุดแนะนำเริ่มต้น</span>
-          <span class="text-indigo-600">30 ข้อ • ~20 นาที</span>
-        </div>
+      <div class="w-full lg:w-auto shrink-0 flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end gap-2">
         <button type="button" onclick="openFlagshipExamModal('${FLAGSHIP_DEFAULT_ID}')"
-          class="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-gradient-to-r from-indigo-600 to-brand-600 hover:from-indigo-700 hover:to-brand-700 text-white shadow-sm shadow-indigo-500/20 transition-all cursor-pointer inline-flex items-center justify-center gap-1.5">
-          <i data-lucide="award" class="w-4 h-4"></i>
+          class="px-5 py-3 rounded-2xl text-xs sm:text-sm font-extrabold bg-gradient-to-r from-amber-300 via-amber-400 to-amber-500 hover:from-amber-200 hover:to-amber-400 active:scale-[0.98] text-slate-950 shadow-lg shadow-amber-950/25 transition-all cursor-pointer inline-flex items-center justify-center gap-2 whitespace-nowrap">
+          <i data-lucide="rocket" class="w-4 h-4"></i>
           <span>เริ่มจำลองสอบจริง</span>
+          <i data-lucide="arrow-right" class="w-4 h-4"></i>
         </button>
+        <div class="text-[11px] text-amber-200/95 font-bold text-center lg:text-right">
+          ⭐ แนะนำเริ่มที่ 30 ข้อ • ใช้เวลาแค่ ~20 นาที
+        </div>
       </div>
     `;
   }
 
   return `
-    <div class="bg-white rounded-2xl border border-indigo-200/90 p-4 sm:p-5 shadow-xs">
-      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div class="min-w-0 flex-1 space-y-1.5">
-          <div class="flex items-center gap-2 flex-wrap">
-            <span class="px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold bg-indigo-50 text-indigo-700 border border-indigo-200/80 inline-flex items-center gap-1">
-              <i data-lucide="award" class="w-3 h-3"></i>
-              <span>แนะนำ • สัดส่วนสอบจริง สพฐ.</span>
-            </span>
+    <div class="bg-gradient-to-r from-indigo-700 via-brand-600 to-violet-700 text-white rounded-2xl p-4 sm:p-5 shadow-md shadow-indigo-900/15 border border-indigo-400/30 relative overflow-hidden">
+      <div class="absolute -right-12 -top-12 w-44 h-44 bg-white/10 rounded-full blur-3xl pointer-events-none"></div>
+      <div class="absolute -left-10 -bottom-14 w-36 h-36 bg-amber-300/15 rounded-full blur-2xl pointer-events-none"></div>
+
+      <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="flex items-start gap-3.5 min-w-0 flex-1">
+          <div class="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl bg-white/15 backdrop-blur-xs border border-white/30 flex items-center justify-center shrink-0 shadow-inner mt-0.5">
+            <i data-lucide="trophy" class="w-5 h-5 sm:w-7 sm:h-7 text-amber-300"></i>
           </div>
+          <div class="min-w-0 space-y-1.5">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold bg-amber-400/20 text-amber-200 border border-amber-300/40 inline-flex items-center gap-1">
+                <span>🎯 วัดระดับก่อนลงสนามจริง • สัดส่วน สพฐ.</span>
+              </span>
+            </div>
 
-          <h2 class="text-sm sm:text-lg font-extrabold text-slate-900 leading-snug">
-            Flagship Mock Exam — ข้อสอบเสมือนจริง สพฐ. ครูผู้ช่วย 2568
-          </h2>
-          <p class="text-[11.5px] sm:text-xs text-slate-600 leading-relaxed">
-            เช็กความพร้อมครบทั้ง ภาค ก และ ภาค ข เพื่อรู้จุดอ่อนและอ่านเพิ่มได้ตรงจุด • เลือกขนาดชุดสอบ <b>30</b>, <b>60</b> หรือ <b>80 ข้อ</b> ได้ตามเวลาที่มี
-          </p>
+            <h2 class="text-sm sm:text-lg font-extrabold text-white leading-snug tracking-tight">
+              Flagship Mock Exam — ข้อสอบเสมือนจริง สพฐ. ครูผู้ช่วย 2568
+            </h2>
+
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] sm:text-xs text-indigo-100 font-medium">
+              <span class="inline-flex items-center gap-1"><i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-300 shrink-0"></i>ครบทั้ง ภาค ก &amp; ภาค ข</span>
+              <span class="inline-flex items-center gap-1"><i data-lucide="target" class="w-3.5 h-3.5 text-amber-300 shrink-0"></i>กราฟวิเคราะห์จุดอ่อนรายหมวด</span>
+              <span class="inline-flex items-center gap-1"><i data-lucide="clock" class="w-3.5 h-3.5 text-sky-300 shrink-0"></i>เลือกขนาด 30 / 60 / 80 ข้อได้</span>
+            </div>
+          </div>
         </div>
 
-        <div class="w-full lg:w-64 shrink-0 bg-slate-50/90 border border-slate-200/90 rounded-2xl p-3">
-          ${ctaBoxHtml}
-        </div>
+        ${ctaBoxHtml}
       </div>
     </div>
   `;
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('DOMContentLoaded', renderFlagshipHeroSlot);
 }
 
 // ============================================================================
@@ -5599,8 +5589,7 @@ function openFlagshipExamModal(flagshipId = FLAGSHIP_DEFAULT_ID) {
             ${smDraftAns > 0 ? `ค้างไว้ ${smDraftAns}/${sm.size}` : escapeHtml(sm.badge)}
           </span>
         </div>
-        <div class="text-[11px] font-bold ${active ? 'text-indigo-700' : 'text-slate-700'}">${escapeHtml(sm.headline)}</div>
-        <div class="text-[10.5px] text-slate-500 leading-snug">${escapeHtml(sm.recommendText)}</div>
+        <div class="text-[11px] font-semibold ${active ? 'text-indigo-700' : 'text-slate-600'}">${escapeHtml(sm.headline)}</div>
       </button>
     `;
   }).join('');
@@ -5667,8 +5656,8 @@ function openFlagshipExamModal(flagshipId = FLAGSHIP_DEFAULT_ID) {
         <!-- 1. Select Size (30 Default / 60 / 80) -->
         <div class="space-y-2">
           <div class="flex items-center justify-between gap-2">
-            <label class="text-xs font-extrabold text-slate-800">1. เลือกขนาดชุดข้อสอบที่ต้องการ (ไม่ซ้ำข้อกันทั้ง 3 ชุด)</label>
-            <span class="text-[11px] text-indigo-600 font-bold">แนะนำ 30 ข้อ</span>
+            <label class="text-xs font-extrabold text-slate-800">1. เลือกขนาดชุดข้อสอบ</label>
+            <span class="text-[11px] text-indigo-600 font-bold">ข้อสอบไม่ซ้ำกันทั้ง 3 ชุด</span>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
             ${sizeCardsHtml}
@@ -6482,6 +6471,7 @@ function openFlagshipDiagnosticModal(attemptObj, allAttemptIds = []) {
   if (window.lucide) lucide.createIcons();
 }
 
+window.renderFlagshipHeroSlot = renderFlagshipHeroSlot;
 window.getFlagshipHeroCardHtml = getFlagshipHeroCardHtml;
 window.getFlagshipTimeLimitByBatchId = getFlagshipTimeLimitByBatchId;
 window.openFlagshipExamModal = openFlagshipExamModal;
