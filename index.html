@@ -136,7 +136,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 09.12.13.49</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 09.12.14.23</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 dark:text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -5297,19 +5297,22 @@
 
         <!-- ส่วนที่ 1: เลือกหมวดหมู่วิชา (Multi-select Categories & Subcategories) -->
         <div class="space-y-2">
-          <div class="flex items-center justify-between">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
             <label class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
               <i data-lucide="layers" class="w-4 h-4 text-brand-600"></i>
               <span>1. เลือกหมวดหมู่ / หัวข้อย่อย (เลือกได้หลายหัวข้อ)</span>
+              <span id="custom-quiz-selected-pill" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand-50 text-brand-700 border border-brand-200/70"></span>
             </label>
-            <div class="flex items-center gap-2 text-[11px]">
+            <div class="flex items-center gap-2 text-[11px] ml-auto">
+              <button type="button" id="btn-toggle-expand-quiz-cats" onclick="toggleExpandAllQuizCategories()" class="text-slate-500 hover:text-slate-700 font-semibold hover:underline">ขยายทั้งหมด</button>
+              <span class="text-slate-300">|</span>
               <button type="button" onclick="toggleSelectAllQuizCategories(true)" class="text-brand-600 hover:text-brand-700 font-bold hover:underline">เลือกทั้งหมด</button>
               <span class="text-slate-300">|</span>
               <button type="button" onclick="toggleSelectAllQuizCategories(false)" class="text-slate-400 hover:text-slate-600 font-medium hover:underline">ล้างการเลือก</button>
             </div>
           </div>
 
-          <div id="custom-quiz-category-container" class="max-h-72 overflow-y-auto custom-scrollbar border border-slate-200 rounded-2xl p-2.5 space-y-2 bg-slate-50/50">
+          <div id="custom-quiz-category-container" class="max-h-80 overflow-y-auto custom-scrollbar border border-slate-200 rounded-2xl p-2 space-y-1.5 bg-slate-50/50">
             <div class="py-4 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
               <i data-lucide="loader-2" class="w-4 h-4 animate-spin text-brand-500"></i>
               <span>กำลังโหลดหมวดหมู่และหัวข้อย่อย...</span>
@@ -5543,8 +5546,8 @@
 
   <!-- รวมไฟล์ JavaScript -->
   
-  <script src="/supabase-adapter.js?v=09.12.13.49"></script>
-  <script src="/app-bundle.js?v=09.12.13.49"></script>
+  <script src="/supabase-adapter.js?v=09.12.14.23"></script>
+  <script src="/app-bundle.js?v=09.12.14.23"></script>
 
 
 </body>

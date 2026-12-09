@@ -10635,59 +10635,160 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         const preTargets = pendingPreselectQuizTargets;
         pendingPreselectQuizTargets = null;
 
-        // Render accordion tree with main categories and child subcategories
+        const getMajorFromSub = (subName) => {
+          const s = String(subName || '').trim();
+          if (typeof window !== 'undefined' && typeof window.extractMajorFromSubCategory === 'function') {
+            return window.extractMajorFromSubCategory(s) || 'อื่นๆ';
+          }
+          return s.includes(' : ') ? s.split(' : ')[0].trim() : 'อื่นๆ';
+        };
+        const getDotColor = (catName) => (typeof getCategoryColor === 'function' ? getCategoryColor(catName) : '#6366f1');
+        const pendingIndeterminateMajor = [];
+        const pendingIndeterminateMain = [];
+
+        // Render accordion tree with main categories, optional 3-layer Major groups, and child subcategories
         container.innerHTML = res.categories.map((cat, cIdx) => {
           const hasSubs = Array.isArray(cat.subCategories) && cat.subCategories.length > 0;
           const catLower = String(cat.name || '').trim().toLowerCase();
           const isCatTargeted = !preTargets || preTargets.has(catLower);
+          const isMajorCat = cat.name === 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)' ||
+            (hasSubs && cat.subCategories.some(s => String(s.name || '').includes(' : ')));
 
           let checkedSubCount = 0;
-          const subStates = hasSubs ? cat.subCategories.map(sub => {
-            const subLower = String(sub.name || '').trim().toLowerCase();
-            const isSubChecked = !preTargets || isCatTargeted || preTargets.has(subLower);
-            if (isSubChecked) {
-              checkedSubCount++;
-              selectedQuizCategories.add(sub.name);
-            }
-            return { sub, isSubChecked };
-          }) : [];
+          let totalSubsCount = hasSubs ? cat.subCategories.length : 0;
+          let subCatsHtml = '';
+
+          if (hasSubs && isMajorCat) {
+            const majorGroupsMap = new Map();
+            cat.subCategories.forEach(sub => {
+              const majorName = getMajorFromSub(sub.name);
+              if (!majorGroupsMap.has(majorName)) {
+                majorGroupsMap.set(majorName, { majorName, totalCount: 0, checkedCount: 0, subs: [] });
+              }
+              const grp = majorGroupsMap.get(majorName);
+              const majorLower = majorName.toLowerCase();
+              const subLower = String(sub.name || '').trim().toLowerCase();
+              const isSubChecked = !preTargets || isCatTargeted || preTargets.has(subLower) || preTargets.has(majorLower);
+              if (isSubChecked) {
+                checkedSubCount++;
+                grp.checkedCount++;
+                selectedQuizCategories.add(sub.name);
+              }
+              grp.totalCount += Number(sub.count || 0);
+              grp.subs.push({ sub, isSubChecked });
+            });
+
+            const majorGroups = Array.from(majorGroupsMap.values())
+              .sort((a, b) => b.totalCount - a.totalCount)
+              .map(g => ({
+                ...g,
+                subs: g.subs.sort((a, b) => Number(b.sub.count || 0) - Number(a.sub.count || 0))
+              }));
+
+            subCatsHtml = `
+              <div id="quiz-subcat-group-${cIdx}" class="${(preTargets && checkedSubCount > 0) ? '' : 'hidden '}ml-4 pl-2.5 border-l-2 border-brand-200/80 space-y-1.5 mt-2 pt-0.5 pb-0.5">
+                ${majorGroups.map((grp, mIdx) => {
+                  const isMajorChecked = grp.checkedCount > 0;
+                  const isMajorPartial = grp.checkedCount > 0 && grp.checkedCount < grp.subs.length;
+                  if (isMajorPartial) pendingIndeterminateMajor.push([cIdx, mIdx]);
+
+                  const majorTargetedByStrand = Boolean(preTargets) && grp.subs.some(x => preTargets.has(String(x.sub.name || '').trim().toLowerCase()));
+                  const isMajorExpanded = Boolean(preTargets) && grp.checkedCount > 0 && (grp.checkedCount < grp.subs.length || majorTargetedByStrand || preTargets.has(grp.majorName.toLowerCase()));
+                  const majorTitle = grp.majorName === 'อื่นๆ' ? 'วิชาเอกอื่นๆ' : `วิชาเอก${grp.majorName}`;
+
+                  return `
+                    <div class="bg-slate-50/80 rounded-lg border border-slate-200/80 p-2">
+                      <div class="flex items-center justify-between gap-1.5">
+                        <label class="flex items-center gap-2 flex-1 min-w-0 cursor-pointer">
+                          <input type="checkbox" data-cidx="${cIdx}" data-midx="${mIdx}" ${isMajorChecked ? 'checked' : ''}
+                                 onchange="handleMajorGroupToggle(${cIdx}, ${mIdx}, this)"
+                                 class="quiz-major-cat-cb quiz-major-cat-cb-${cIdx} w-3.5 h-3.5 text-brand-600 rounded border-slate-300 focus:ring-brand-500 shrink-0">
+                          <span class="font-bold text-xs text-slate-800 truncate">${escapeHtml(majorTitle)}</span>
+                          <span class="text-[10px] font-semibold text-slate-500 bg-white px-1.5 py-0.5 rounded border border-slate-200/80 shrink-0">${grp.subs.length} สาระ</span>
+                        </label>
+                        <div class="flex items-center gap-1 shrink-0">
+                          <span class="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded-full border border-indigo-200/60">${grp.totalCount} ข้อ</span>
+                          <button type="button" onclick="toggleQuizMajorAccordion(${cIdx}, ${mIdx})" title="ย่อ/ขยายสาระย่อยของ${escapeHtml(majorTitle)}"
+                                  class="p-0.5 text-slate-400 hover:text-slate-600 rounded hover:bg-slate-200/60 transition-colors cursor-pointer">
+                            <i data-lucide="chevron-down" id="quiz-major-chevron-${cIdx}-${mIdx}" class="w-3.5 h-3.5 transition-transform duration-200" style="transform: rotate(${isMajorExpanded ? '0deg' : '-90deg'})"></i>
+                          </button>
+                        </div>
+                      </div>
+                      <div id="quiz-major-group-${cIdx}-${mIdx}" class="${isMajorExpanded ? '' : 'hidden '}ml-4 pl-2.5 border-l-2 border-emerald-200 space-y-0.5 mt-1.5">
+                        ${grp.subs.map(({ sub, isSubChecked }) => {
+                          const shortStrand = String(sub.name || '').includes(' : ')
+                            ? String(sub.name).split(' : ').slice(1).join(' : ').trim()
+                            : sub.name;
+                          return `
+                            <label class="flex items-center justify-between p-1.5 rounded-lg hover:bg-white border border-transparent hover:border-slate-200 transition-colors cursor-pointer text-xs" title="${escapeHtml(sub.name)}">
+                              <div class="flex items-center gap-2 min-w-0">
+                                <input type="checkbox" data-cidx="${cIdx}" data-midx="${mIdx}" data-count="${sub.count}" value="${escapeHtml(sub.name)}" ${isSubChecked ? 'checked' : ''}
+                                       onchange="handleSubCatToggle(${cIdx}, this, ${mIdx})"
+                                       class="quiz-sub-cat-cb quiz-sub-cat-cb-${cIdx} quiz-sub-cat-cb-${cIdx}-${mIdx} w-3.5 h-3.5 text-brand-600 rounded border-slate-300 focus:ring-brand-500 shrink-0">
+                                <span class="text-slate-700 truncate">${escapeHtml(shortStrand)}</span>
+                              </div>
+                              <span class="text-[10px] text-slate-400 font-medium shrink-0 ml-1.5 bg-white px-1.5 py-0.5 rounded border border-slate-200/60">${sub.count} ข้อ</span>
+                            </label>
+                          `;
+                        }).join('')}
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `;
+          } else if (hasSubs) {
+            const subStates = cat.subCategories.map(sub => {
+              const subLower = String(sub.name || '').trim().toLowerCase();
+              const isSubChecked = !preTargets || isCatTargeted || preTargets.has(subLower);
+              if (isSubChecked) {
+                checkedSubCount++;
+                selectedQuizCategories.add(sub.name);
+              }
+              return { sub, isSubChecked };
+            });
+
+            subCatsHtml = `
+              <div id="quiz-subcat-group-${cIdx}" class="${(preTargets && checkedSubCount > 0) ? '' : 'hidden '}ml-4 pl-2.5 border-l-2 border-brand-200 space-y-0.5 mt-1.5 pt-0.5 pb-0.5">
+                ${subStates.map(({ sub, isSubChecked }) => `
+                  <label class="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-50 border border-transparent hover:border-slate-200 transition-colors cursor-pointer text-xs">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <input type="checkbox" data-cidx="${cIdx}" data-count="${sub.count}" value="${escapeHtml(sub.name)}" ${isSubChecked ? 'checked' : ''} 
+                             onchange="handleSubCatToggle(${cIdx}, this)"
+                             class="quiz-sub-cat-cb quiz-sub-cat-cb-${cIdx} w-3.5 h-3.5 text-brand-600 rounded border-slate-300 focus:ring-brand-500 shrink-0">
+                      <span class="text-slate-700 truncate">${escapeHtml(sub.name)}</span>
+                    </div>
+                    <span class="text-[10px] text-slate-400 font-medium shrink-0 ml-1.5 bg-slate-100 px-1.5 py-0.5 rounded">${sub.count} ข้อ</span>
+                  </label>
+                `).join('')}
+              </div>
+            `;
+          }
 
           const isMainChecked = hasSubs ? checkedSubCount > 0 : isCatTargeted;
           if (!hasSubs && isMainChecked) {
             selectedQuizCategories.add(cat.name);
           }
-          const isExpanded = !preTargets || isMainChecked;
-
-          const subCatsHtml = hasSubs ? `
-            <div id="quiz-subcat-group-${cIdx}" class="${isExpanded ? '' : 'hidden'} ml-5 pl-2.5 border-l-2 border-brand-200 space-y-1 mt-1.5 pt-0.5 pb-0.5">
-              ${subStates.map(({ sub, isSubChecked }) => `
-                <label class="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-50 border border-transparent hover:border-slate-200 transition-colors cursor-pointer text-xs">
-                  <div class="flex items-center gap-2 min-w-0">
-                    <input type="checkbox" data-cidx="${cIdx}" value="${escapeHtml(sub.name)}" ${isSubChecked ? 'checked' : ''} 
-                           onchange="handleSubCatToggle(${cIdx}, this)"
-                           class="quiz-sub-cat-cb quiz-sub-cat-cb-${cIdx} w-3.5 h-3.5 text-brand-600 rounded border-slate-300 focus:ring-brand-500 shrink-0">
-                    <span class="text-slate-700 truncate">${escapeHtml(sub.name)}</span>
-                  </div>
-                  <span class="text-[10px] text-slate-400 font-medium shrink-0 ml-1.5 bg-slate-100 px-1.5 py-0.5 rounded">${sub.count} ข้อ</span>
-                </label>
-              `).join('')}
-            </div>
-          ` : '';
+          if (hasSubs && checkedSubCount > 0 && checkedSubCount < totalSubsCount) {
+            pendingIndeterminateMain.push(cIdx);
+          }
+          const isExpanded = Boolean(preTargets) && isMainChecked;
 
           return `
             <div class="bg-white rounded-xl border ${preTargets && isMainChecked ? 'border-brand-400 ring-1 ring-brand-200' : 'border-slate-200/90'} p-2.5 transition-all shadow-2xs">
               <div class="flex items-center justify-between gap-1.5">
                 <label class="flex items-center gap-2 flex-1 min-w-0 cursor-pointer">
-                  <input type="checkbox" data-cidx="${cIdx}" value="${escapeHtml(cat.name)}" ${isMainChecked ? 'checked' : ''} 
+                  <input type="checkbox" data-cidx="${cIdx}" data-count="${cat.count}" value="${escapeHtml(cat.name)}" ${isMainChecked ? 'checked' : ''} 
                          onchange="handleMainCatToggle(${cIdx}, this)"
                          class="quiz-main-cat-cb w-4 h-4 text-brand-600 rounded border-slate-300 focus:ring-brand-500 shrink-0">
+                  <span class="w-2 h-2 rounded-full shrink-0" style="background-color: ${getDotColor(cat.name)}"></span>
                   <span class="font-bold text-xs text-slate-800 truncate">${escapeHtml(cat.name)}</span>
                 </label>
                 <div class="flex items-center gap-1.5 shrink-0">
                   <span class="text-[11px] font-bold text-brand-700 bg-brand-50 px-2 py-0.5 rounded-full border border-brand-200/60">${cat.count} ข้อ</span>
                   ${hasSubs ? `
                     <button type="button" onclick="toggleQuizSubCatAccordion(${cIdx})" title="ย่อ/ขยายหัวข้อย่อย"
-                            class="p-1 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors">
+                            class="p-1 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer">
                       <i data-lucide="chevron-down" id="quiz-cat-chevron-${cIdx}" class="w-4 h-4 transition-transform duration-200" style="transform: rotate(${isExpanded ? '0deg' : '-90deg'})"></i>
                     </button>
                   ` : ''}
@@ -10698,12 +10799,52 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
           `;
         }).join('');
 
+        pendingIndeterminateMajor.forEach(([cIdx, mIdx]) => {
+          const cb = document.querySelector(`.quiz-major-cat-cb[data-cidx="${cIdx}"][data-midx="${mIdx}"]`);
+          if (cb) cb.indeterminate = true;
+        });
+        pendingIndeterminateMain.forEach(cIdx => {
+          const cb = document.querySelector(`.quiz-main-cat-cb[data-cidx="${cIdx}"]`);
+          if (cb) cb.indeterminate = true;
+        });
+        syncExpandAllQuizButtonText();
+        updateCustomQuizSelectedSummary();
         if (window.lucide) lucide.createIcons();
       })
       .withFailureHandler(err => {
         container.innerHTML = `<div class="p-3 text-center text-xs text-rose-600">โหลดหมวดหมู่ไม่สำเร็จ: ${err.message}</div>`;
       })
       .getAvailableVerifiedCategories(currentUserProfile, currentQuizSourceScope);
+  }
+
+  function updateCustomQuizSelectedSummary() {
+    const pill = document.getElementById('custom-quiz-selected-pill');
+    if (!pill) return;
+    let sum = 0;
+    document.querySelectorAll('.quiz-sub-cat-cb:checked').forEach(cb => {
+      sum += Number(cb.getAttribute('data-count') || 0);
+    });
+    document.querySelectorAll('.quiz-main-cat-cb:checked').forEach(cb => {
+      const cIdx = cb.getAttribute('data-cidx');
+      if (document.querySelectorAll(`.quiz-sub-cat-cb-${cIdx}`).length === 0) {
+        sum += Number(cb.getAttribute('data-count') || 0);
+      }
+    });
+    if (sum > 0) {
+      pill.textContent = `เลือกอยู่ ${sum.toLocaleString()} ข้อ`;
+      pill.classList.remove('hidden');
+    } else {
+      pill.textContent = 'ยังไม่เลือก';
+      pill.classList.remove('hidden');
+    }
+  }
+
+  function syncExpandAllQuizButtonText() {
+    const btn = document.getElementById('btn-toggle-expand-quiz-cats');
+    if (!btn) return;
+    const groups = Array.from(document.querySelectorAll('[id^="quiz-subcat-group-"]'));
+    const anyHidden = groups.some(g => g.classList.contains('hidden'));
+    btn.textContent = anyHidden ? 'ขยายทั้งหมด' : 'ย่อทั้งหมด';
   }
 
   function toggleQuizSubCatAccordion(cIdx) {
@@ -10717,34 +10858,100 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       group.classList.add('hidden');
       if (chevron) chevron.style.transform = 'rotate(-90deg)';
     }
+    syncExpandAllQuizButtonText();
+  }
+
+  function toggleQuizMajorAccordion(cIdx, mIdx) {
+    const group = document.getElementById(`quiz-major-group-${cIdx}-${mIdx}`);
+    const chevron = document.getElementById(`quiz-major-chevron-${cIdx}-${mIdx}`);
+    if (!group) return;
+    if (group.classList.contains('hidden')) {
+      group.classList.remove('hidden');
+      if (chevron) chevron.style.transform = 'rotate(0deg)';
+    } else {
+      group.classList.add('hidden');
+      if (chevron) chevron.style.transform = 'rotate(-90deg)';
+    }
+  }
+
+  function toggleExpandAllQuizCategories() {
+    const l1Groups = Array.from(document.querySelectorAll('[id^="quiz-subcat-group-"]'));
+    const shouldExpand = l1Groups.some(g => g.classList.contains('hidden'));
+
+    l1Groups.forEach(g => {
+      const cIdx = g.id.replace('quiz-subcat-group-', '');
+      const chevron = document.getElementById(`quiz-cat-chevron-${cIdx}`);
+      g.classList.toggle('hidden', !shouldExpand);
+      if (chevron) chevron.style.transform = shouldExpand ? 'rotate(0deg)' : 'rotate(-90deg)';
+    });
+
+    document.querySelectorAll('[id^="quiz-major-group-"]').forEach(mg => {
+      const suffix = mg.id.replace('quiz-major-group-', '');
+      const chevron = document.getElementById(`quiz-major-chevron-${suffix}`);
+      mg.classList.toggle('hidden', !shouldExpand);
+      if (chevron) chevron.style.transform = shouldExpand ? 'rotate(0deg)' : 'rotate(-90deg)';
+    });
+
+    syncExpandAllQuizButtonText();
   }
 
   function handleMainCatToggle(cIdx, mainCb) {
     const isChecked = mainCb.checked;
+    mainCb.indeterminate = false;
+    document.querySelectorAll(`.quiz-major-cat-cb-${cIdx}`).forEach(mcb => {
+      mcb.checked = isChecked;
+      mcb.indeterminate = false;
+    });
     const subCbs = document.querySelectorAll(`.quiz-sub-cat-cb-${cIdx}`);
     if (subCbs.length > 0) {
       subCbs.forEach(subCb => {
         subCb.checked = isChecked;
-        if (isChecked) {
-          selectedQuizCategories.add(subCb.value);
-        } else {
-          selectedQuizCategories.delete(subCb.value);
-        }
+        if (isChecked) selectedQuizCategories.add(subCb.value);
+        else selectedQuizCategories.delete(subCb.value);
       });
     } else {
-      if (isChecked) {
-        selectedQuizCategories.add(mainCb.value);
-      } else {
-        selectedQuizCategories.delete(mainCb.value);
-      }
+      if (isChecked) selectedQuizCategories.add(mainCb.value);
+      else selectedQuizCategories.delete(mainCb.value);
     }
+    updateCustomQuizSelectedSummary();
   }
 
-  function handleSubCatToggle(cIdx, subCb) {
+  function handleMajorGroupToggle(cIdx, mIdx, majorCb) {
+    const isChecked = majorCb.checked;
+    majorCb.indeterminate = false;
+    document.querySelectorAll(`.quiz-sub-cat-cb-${cIdx}-${mIdx}`).forEach(subCb => {
+      subCb.checked = isChecked;
+      if (isChecked) selectedQuizCategories.add(subCb.value);
+      else selectedQuizCategories.delete(subCb.value);
+    });
+
+    const allSubCbs = document.querySelectorAll(`.quiz-sub-cat-cb-${cIdx}`);
+    const mainCb = document.querySelector(`.quiz-main-cat-cb[data-cidx="${cIdx}"]`);
+    if (mainCb && allSubCbs.length > 0) {
+      const allChecked = Array.from(allSubCbs).every(cb => cb.checked);
+      const someChecked = Array.from(allSubCbs).some(cb => cb.checked);
+      mainCb.checked = allChecked || someChecked;
+      mainCb.indeterminate = someChecked && !allChecked;
+    }
+    updateCustomQuizSelectedSummary();
+  }
+
+  function handleSubCatToggle(cIdx, subCb, mIdx = null) {
     if (subCb.checked) {
       selectedQuizCategories.add(subCb.value);
     } else {
       selectedQuizCategories.delete(subCb.value);
+    }
+
+    if (mIdx !== null && mIdx !== undefined) {
+      const majorSubCbs = document.querySelectorAll(`.quiz-sub-cat-cb-${cIdx}-${mIdx}`);
+      const majorCb = document.querySelector(`.quiz-major-cat-cb[data-cidx="${cIdx}"][data-midx="${mIdx}"]`);
+      if (majorCb && majorSubCbs.length > 0) {
+        const mAll = Array.from(majorSubCbs).every(cb => cb.checked);
+        const mSome = Array.from(majorSubCbs).some(cb => cb.checked);
+        majorCb.checked = mAll || mSome;
+        majorCb.indeterminate = mSome && !mAll;
+      }
     }
 
     const subCbs = document.querySelectorAll(`.quiz-sub-cat-cb-${cIdx}`);
@@ -10755,14 +10962,21 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       mainCb.checked = allChecked || someChecked;
       mainCb.indeterminate = someChecked && !allChecked;
     }
+    updateCustomQuizSelectedSummary();
   }
 
   function toggleSelectAllQuizCategories(select) {
     const mainCbs = document.querySelectorAll('.quiz-main-cat-cb');
+    const majorCbs = document.querySelectorAll('.quiz-major-cat-cb');
     const subCbs = document.querySelectorAll('.quiz-sub-cat-cb');
     selectedQuizCategories.clear();
 
     mainCbs.forEach(cb => {
+      cb.checked = select;
+      cb.indeterminate = false;
+    });
+
+    majorCbs.forEach(cb => {
       cb.checked = select;
       cb.indeterminate = false;
     });
@@ -10781,6 +10995,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         }
       });
     }
+    updateCustomQuizSelectedSummary();
   }
 
   function closeCustomQuizModal() {
