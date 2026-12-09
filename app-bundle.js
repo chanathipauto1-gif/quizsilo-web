@@ -1562,10 +1562,17 @@
       'งานประกันคุณภาพการศึกษา': 'ประกันคุณภาพ',
       'กฎหมายที่เกี่ยวข้องกับการการศึกษาและบุคลากร': 'กฎหมายศึกษา',
       'แนวทางการปฏิรูปการศึกษา': 'ปฏิรูปศึกษา',
-      'ยุทธศาสตร์ชาติ แผนการศึกษาแห่งชาติ นโยบายและจุดเน้นกระทรวงศึกษาธิการ': 'ยุทธศาสตร์/ศธ.'
+      'ยุทธศาสตร์ชาติ แผนการศึกษาแห่งชาติ นโยบายและจุดเน้นกระทรวงศึกษาธิการ': 'ยุทธศาสตร์/ศธ.',
+      'สังคมศึกษา : ศาสนา ศีลธรรม จริยธรรม': 'ศาสนาฯ',
+      'สังคมศึกษา : หน้าที่พลเมือง วัฒนธรรม และการดำเนินชีวิตในสังคม': 'หน้าที่พลเมือง',
+      'สังคมศึกษา : เศรษฐศาสตร์': 'เศรษฐศาสตร์',
+      'สังคมศึกษา : ภูมิศาสตร์': 'ภูมิศาสตร์',
+      'สังคมศึกษา : ประวัติศาสตร์': 'ประวัติศาสตร์',
+      'สังคมศึกษา : หลักสูตรและการจัดการเรียนรู้สังคมศึกษา': 'หลักสูตร/สอนสังคม'
     };
     if (map[name]) return map[name];
-    const s = String(name || '');
+    let s = String(name || '');
+    if (s.includes(' : ')) s = s.split(' : ').slice(1).join(' : ').trim();
     return s.length > 14 ? s.slice(0, 13) + '…' : s;
   }
 
@@ -5068,12 +5075,13 @@ const QUIZSILO_FLAGSHIP_MANIFESTS = {
       'สังคมศึกษา': {
         enabled: true,
         label: 'สังคมศึกษา',
-        subtitle: 'คัดกรองครบ 5 สาระหลัก',
+        subtitle: 'คัดกรองครบ 6 สาระหลัก',
         questionIds: [
           'BATCH-1796386563551-9lca-Q2', 'QS-1794985410313-2', 'BATCH-1796387244885-cn6h-Q6', 'BATCH-1796387245716-zeeb-Q3',
           'QS-1794991668106-11', 'QS-1794985541207-108', 'BATCH-1796384485040-5ogy-Q6'
         ]
       },
+      'ประถมศึกษา': { enabled: false, label: 'ประถมศึกษา', subtitle: 'กำลังจัดเตรียม', questionIds: [] },
       'ภาษาไทย': { enabled: false, label: 'ภาษาไทย', subtitle: 'กำลังจัดเตรียม', questionIds: [] },
       'คณิตศาสตร์': { enabled: false, label: 'คณิตศาสตร์', subtitle: 'กำลังจัดเตรียม', questionIds: [] },
       'วิทยาศาสตร์': { enabled: false, label: 'วิทยาศาสตร์', subtitle: 'กำลังจัดเตรียม', questionIds: [] },
@@ -5145,13 +5153,14 @@ const QUIZSILO_FLAGSHIP_MANIFESTS = {
       'สังคมศึกษา': {
         enabled: true,
         label: 'สังคมศึกษา',
-        subtitle: 'คัดกรองครบ 5 สาระหลัก',
+        subtitle: 'คัดกรองครบ 6 สาระหลัก',
         questionIds: [
           'BATCH-1796386563551-9lca-Q4', 'BATCH-1796385337472-j909-Q2', 'QS-1794985485623-61', 'BATCH-1796387244885-cn6h-Q7', 'BATCH-1796385337472-j909-Q7',
           'QS-1794991457499-5', 'BATCH-1796387245716-zeeb-Q4', 'BATCH-1796387245716-zeeb-Q6', 'QS-1794985410313-47', 'QS-1794991668106-6',
           'QS-1794991457499-4', 'QS-1794985541207-104', 'BATCH-1796387244885-cn6h-Q4', 'QS-1794991457499-26', 'BATCH-1796384485040-5ogy-Q5'
         ]
       },
+      'ประถมศึกษา': { enabled: false, label: 'ประถมศึกษา', subtitle: 'กำลังจัดเตรียม', questionIds: [] },
       'ภาษาไทย': { enabled: false, label: 'ภาษาไทย', subtitle: 'กำลังจัดเตรียม', questionIds: [] },
       'คณิตศาสตร์': { enabled: false, label: 'คณิตศาสตร์', subtitle: 'กำลังจัดเตรียม', questionIds: [] },
       'วิทยาศาสตร์': { enabled: false, label: 'วิทยาศาสตร์', subtitle: 'กำลังจัดเตรียม', questionIds: [] },
@@ -5223,7 +5232,7 @@ const QUIZSILO_FLAGSHIP_MANIFESTS = {
       'สังคมศึกษา': {
         enabled: true,
         label: 'สังคมศึกษา',
-        subtitle: 'คัดกรองครบ 5 สาระหลัก',
+        subtitle: 'คัดกรองครบ 6 สาระหลัก',
         questionIds: [
           'QS-1794991668106-24', 'QS-1794985410313-10', 'BATCH-1796387244885-cn6h-Q5', 'BATCH-1796386563551-9lca-Q1',
           'QS-1794991668106-8', 'BATCH-1796385337472-j909-Q8', 'QS-1794985485623-82', 'QS-1794985410313-12',
@@ -5232,6 +5241,7 @@ const QUIZSILO_FLAGSHIP_MANIFESTS = {
           'BATCH-1796387244885-cn6h-Q2', 'QS-1794991668106-2', 'BATCH-1796384485040-5ogy-Q3', 'BATCH-1796384485040-5ogy-Q2'
         ]
       },
+      'ประถมศึกษา': { enabled: false, label: 'ประถมศึกษา', subtitle: 'กำลังจัดเตรียม', questionIds: [] },
       'ภาษาไทย': { enabled: false, label: 'ภาษาไทย', subtitle: 'กำลังจัดเตรียม', questionIds: [] },
       'คณิตศาสตร์': { enabled: false, label: 'คณิตศาสตร์', subtitle: 'กำลังจัดเตรียม', questionIds: [] },
       'วิทยาศาสตร์': { enabled: false, label: 'วิทยาศาสตร์', subtitle: 'กำลังจัดเตรียม', questionIds: [] },
@@ -6907,16 +6917,23 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     const catSelect = document.getElementById('upload-category');
     const customBox = document.getElementById('upload-custom-category-box');
     const customInput = document.getElementById('upload-custom-category-input');
+    const majorBox = document.getElementById('upload-major-box');
     if (!catSelect || !customBox) return;
 
-    catSelect.addEventListener('change', () => {
+    const syncBoxes = () => {
       if (catSelect.value === 'OTHER') {
         customBox.classList.remove('hidden');
         if (customInput) customInput.focus();
       } else {
         customBox.classList.add('hidden');
       }
-    });
+      if (majorBox) {
+        majorBox.classList.toggle('hidden', catSelect.value !== 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)');
+      }
+    };
+
+    catSelect.addEventListener('change', syncBoxes);
+    syncBoxes();
   }
 
   function setupDropzone() {
@@ -7104,12 +7121,16 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
 
     const customName = document.getElementById('custom-batch-name').value;
     const catSelect = document.getElementById('upload-category');
+    const majorSelect = document.getElementById('upload-major-select');
     let category = catSelect ? catSelect.value : 'AUTO_AI';
     if (category === 'OTHER') {
       const customInput = document.getElementById('upload-custom-category-input');
       const customVal = customInput ? customInput.value.trim() : '';
       category = customVal ? customVal : 'อื่นๆ';
     }
+    const selectedMajor = (category === 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)' && majorSelect)
+      ? majorSelect.value.trim()
+      : '';
 
     try {
       const base64FilesArray = [];
@@ -7149,7 +7170,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
           google.script.run
             .withSuccessHandler((res) => resolve(res))
             .withFailureHandler(err => reject(err))
-            .enqueueUploadJob(order.files, order.batchName, category, currentUserProfile);
+            .enqueueUploadJob(order.files, order.batchName, category, currentUserProfile, selectedMajor);
         });
         if (uploadRes && uploadRes.batchId) {
           lastBatchId = uploadRes.batchId;
@@ -7163,6 +7184,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       clearSelectedFiles();
       document.getElementById('custom-batch-name').value = '';
       const customCatInput = document.getElementById('upload-custom-category-input'); if (customCatInput) customCatInput.value = '';
+      if (majorSelect) majorSelect.value = '';
       loadQueueStatus(true);
       showToast('success', `✅ ส่งเข้าคิวสำเร็จ (${uploadCount} ไฟล์ • ${orders.length} คิวงาน)`);
 
@@ -8966,15 +8988,47 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     }
   }
 
-  function _populateQuickEditSubCatOptions(mainCat, selectedSub, questionTextForGuess = '') {
-    const subSel = document.getElementById('qe-subcat');
-    if (!subSel) return;
-    const subMap = (typeof window !== 'undefined' && window.QUIZSILO_SUB_CATEGORIES_MAP) || {};
-    const list = subMap[mainCat] || [];
+  function _populateQuickEditMajorDropdown(selectedMajor) {
+    const majorSel = document.getElementById('qe-major');
+    if (!majorSel) return '';
+    const majorMap = (typeof window !== 'undefined' && window.QUIZSILO_MAJOR_SUB_CATEGORIES_MAP) || {};
+    const majors = Object.keys(majorMap);
+    majorSel.innerHTML = majors.map(m => `<option value="${escapeHtml(m)}">วิชาเอก${escapeHtml(m)}</option>`).join('');
+    const chosen = majors.includes(selectedMajor) ? selectedMajor : (majors.includes('สังคมศึกษา') ? 'สังคมศึกษา' : (majors[0] || ''));
+    if (chosen) majorSel.value = chosen;
+    return chosen;
+  }
 
-    let html = `<option value="__AUTO_AI__">✨ ให้ AI วิเคราะห์หมวดย่อยอัตโนมัติ (ตอนบันทึก)</option>`;
+  function _populateQuickEditSubCatOptions(mainCat, selectedSub, questionTextForGuess = '', forcedMajor = '') {
+    const subSel = document.getElementById('qe-subcat');
+    const majorWrap = document.getElementById('qe-major-wrap');
+    if (!subSel) return;
+
+    const isMajorCat = mainCat === 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)';
+    const majorMap = (typeof window !== 'undefined' && window.QUIZSILO_MAJOR_SUB_CATEGORIES_MAP) || {};
+    let activeMajor = '';
+    let list = [];
+
+    if (isMajorCat && Object.keys(majorMap).length > 0) {
+      if (majorWrap) majorWrap.classList.remove('hidden');
+      const inferredMajor = typeof window.extractMajorFromSubCategory === 'function'
+        ? window.extractMajorFromSubCategory(selectedSub)
+        : '';
+      activeMajor = _populateQuickEditMajorDropdown(forcedMajor || inferredMajor || 'สังคมศึกษา');
+      list = majorMap[activeMajor] || [];
+    } else {
+      if (majorWrap) majorWrap.classList.add('hidden');
+      const subMap = (typeof window !== 'undefined' && window.QUIZSILO_SUB_CATEGORIES_MAP) || {};
+      list = subMap[mainCat] || [];
+    }
+
+    const aiLabel = isMajorCat && activeMajor
+      ? `✨ ให้ AI วิเคราะห์สาระย่อยของเอก${activeMajor} (ตอนบันทึก)`
+      : '✨ ให้ AI วิเคราะห์หมวดย่อยอัตโนมัติ (ตอนบันทึก)';
+    let html = `<option value="__AUTO_AI__">${escapeHtml(aiLabel)}</option>`;
     list.forEach(s => {
-      html += `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`;
+      const display = (isMajorCat && s.includes(' : ')) ? s.split(' : ').slice(1).join(' : ') : s;
+      html += `<option value="${escapeHtml(s)}">${escapeHtml(display)}</option>`;
     });
     if (list.length === 0) {
       html += `<option value="ทั่วไป">ทั่วไป</option>`;
@@ -8985,8 +9039,8 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       subSel.value = '__AUTO_AI__';
     } else if (selectedSub && list.includes(selectedSub)) {
       subSel.value = selectedSub;
-    } else if (typeof normalizeQuestionCategoryAndSub === 'function' && questionTextForGuess) {
-      const guessed = normalizeQuestionCategoryAndSub(mainCat, '', questionTextForGuess).subCategory;
+    } else if (typeof normalizeQuestionCategoryAndSub === 'function' && (questionTextForGuess || activeMajor)) {
+      const guessed = normalizeQuestionCategoryAndSub(mainCat, selectedSub || '', questionTextForGuess, activeMajor).subCategory;
       subSel.value = list.includes(guessed) ? guessed : '__AUTO_AI__';
     } else {
       subSel.value = '__AUTO_AI__';
@@ -9022,7 +9076,8 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     const editKey = q.id || `${(currentExamBatch && currentExamBatch.batchId) || 'B'}#${q.origQNo || q.row || idx}`;
     const existingStaged = pendingAdminQuickEdits[editKey];
     const targetSub = existingStaged && existingStaged.autoAiSubCategory ? '__AUTO_AI__' : (q.subCategory || '');
-    _populateQuickEditSubCatOptions(catSel ? catSel.value : q.category, targetSub, q.text || '');
+    const stagedMajorHint = existingStaged?.majorHint || '';
+    _populateQuickEditSubCatOptions(catSel ? catSel.value : q.category, targetSub, q.text || '', stagedMajorHint);
 
     const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
     setVal('qe-text', q.text || '');
@@ -9073,12 +9128,22 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     _populateQuickEditSubCatOptions(catSel.value, '', textEl ? textEl.value : '');
   }
 
+  function handleQuickEditMajorChange() {
+    const catSel = document.getElementById('qe-cat');
+    const majorSel = document.getElementById('qe-major');
+    const textEl = document.getElementById('qe-text');
+    if (!catSel || !majorSel) return;
+    _populateQuickEditSubCatOptions(catSel.value, '__AUTO_AI__', textEl ? textEl.value : '', majorSel.value);
+  }
+
   function predictQuickEditSubCatNow() {
     const catSel = document.getElementById('qe-cat');
+    const majorSel = document.getElementById('qe-major');
     const subSel = document.getElementById('qe-subcat');
     const textEl = document.getElementById('qe-text');
     const btn = document.getElementById('btn-qe-ai-subcat');
     if (!catSel || !subSel || !btn) return;
+    const majorHint = (catSel.value === 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)' && majorSel) ? majorSel.value : '';
 
     btn.disabled = true;
     btn.innerHTML = `<i data-lucide="loader-2" class="w-3 h-3 animate-spin"></i><span>กำลังวิเคราะห์...</span>`;
@@ -9107,7 +9172,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         b: document.getElementById('qe-b')?.value || '',
         c: document.getElementById('qe-c')?.value || '',
         d: document.getElementById('qe-d')?.value || ''
-      });
+      }, majorHint);
   }
 
   function stageCurrentExamQuickEdit() {
@@ -9116,10 +9181,11 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
 
     const getVal = (id) => (document.getElementById(id)?.value ?? '');
     const newCat = getVal('qe-cat').trim() || q.category || 'ทั่วไป';
+    const majorHint = newCat === 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)' ? getVal('qe-major').trim() : '';
     const rawSub = getVal('qe-subcat').trim();
     const isAutoAiSub = rawSub === '__AUTO_AI__';
     const newSub = isAutoAiSub
-      ? (typeof normalizeQuestionCategoryAndSub === 'function' ? normalizeQuestionCategoryAndSub(newCat, '', getVal('qe-text')).subCategory : (q.subCategory || 'ทั่วไป'))
+      ? (typeof normalizeQuestionCategoryAndSub === 'function' ? normalizeQuestionCategoryAndSub(newCat, '', getVal('qe-text'), majorHint).subCategory : (q.subCategory || 'ทั่วไป'))
       : rawSub;
     const newText = getVal('qe-text').trim();
     const newA = getVal('qe-a').trim();
@@ -9176,6 +9242,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       questionNo: q.origQNo || q.row || (currentQuestionIndex + 1),
       displaySeq: currentQuestionIndex + 1,
       category: newCat,
+      majorHint,
       subCategory: newSub,
       autoAiSubCategory: isAutoAiSub,
       text: newText,
@@ -9903,8 +9970,11 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
               ${promoBtnReviewHtml}
             </div>
             
-            <div class="flex items-center gap-2 ml-auto">
-              <input type="text" value="${escapeHtml(q.category)}" class="text-xs px-2 py-1 bg-white border border-slate-200 rounded-lg text-slate-600 w-28 sm:w-32 review-q-cat" placeholder="หมวดหมู่">
+            <div class="flex items-center gap-1.5 flex-wrap ml-auto">
+              <input type="text" value="${escapeHtml(q.category)}" onchange="refreshReviewSubCatDropdown(this)" class="text-xs px-2 py-1 bg-white border border-slate-200 rounded-lg text-slate-600 w-28 sm:w-32 review-q-cat" placeholder="หมวดหมู่">
+              <select class="text-xs px-2 py-1 bg-white border border-slate-200 rounded-lg text-slate-600 max-w-[190px] sm:max-w-[230px] review-q-subcat" title="หมวดย่อย">
+                ${buildReviewSubCatOptionsHtml(q.category, q.subCategory || '')}
+              </select>
               <label class="flex items-center gap-1 cursor-pointer select-none" title="ตรวจสอบแล้ว">
                 <input type="checkbox" class="review-verify-cb w-4 h-4 accent-emerald-600 cursor-pointer" ${q.isVerified ? 'checked' : ''} onchange="toggleVerifyItem(${idx})">
                 <span class="review-verify-label text-[11px] font-semibold ${q.isVerified ? 'text-sky-600 font-bold' : 'text-slate-400'}">${q.isVerified ? 'ตรวจแล้ว' : 'ยังไม่ตรวจ'}</span>
@@ -10287,6 +10357,47 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     });
   }
 
+  function buildReviewSubCatOptionsHtml(category, selectedSub) {
+    const cleanCat = String(category || '').split('|')[0].trim();
+    const curSub = String(selectedSub || '').trim();
+    const majorMap = (typeof window !== 'undefined' && window.QUIZSILO_MAJOR_SUB_CATEGORIES_MAP) || {};
+    const subMap = (typeof window !== 'undefined' && window.QUIZSILO_SUB_CATEGORIES_MAP) || {};
+    let html = '';
+    const seen = new Set();
+
+    if (cleanCat === 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)' && Object.keys(majorMap).length > 0) {
+      Object.entries(majorMap).forEach(([major, subs]) => {
+        html += `<optgroup label="วิชาเอก${escapeHtml(major)}">`;
+        subs.forEach(s => {
+          seen.add(s);
+          const shortLabel = s.includes(' : ') ? s.split(' : ').slice(1).join(' : ') : s;
+          html += `<option value="${escapeHtml(s)}"${s === curSub ? ' selected' : ''}>${escapeHtml(shortLabel)}</option>`;
+        });
+        html += `</optgroup>`;
+      });
+    } else {
+      const list = subMap[cleanCat] || [];
+      list.forEach(s => {
+        seen.add(s);
+        html += `<option value="${escapeHtml(s)}"${s === curSub ? ' selected' : ''}>${escapeHtml(s)}</option>`;
+      });
+    }
+
+    if (curSub && !seen.has(curSub)) {
+      html = `<option value="${escapeHtml(curSub)}" selected>${escapeHtml(curSub)}</option>` + html;
+    } else if (!html) {
+      html = `<option value="ทั่วไป"${!curSub || curSub === 'ทั่วไป' ? ' selected' : ''}>ทั่วไป</option>`;
+    }
+    return html;
+  }
+
+  function refreshReviewSubCatDropdown(catInput) {
+    const card = catInput && catInput.closest('.review-question-item');
+    const subSel = card && card.querySelector('.review-q-subcat');
+    if (!subSel) return;
+    subSel.innerHTML = buildReviewSubCatOptionsHtml(catInput.value, subSel.value);
+  }
+
   function saveReviewedQuestions() {
     if (!currentExamBatch) return;
 
@@ -10298,12 +10409,15 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       const qf = el.querySelector('.review-q-f');
       const qg = el.querySelector('.review-q-g');
       const qh = el.querySelector('.review-q-h');
+      const subEl = el.querySelector('.review-q-subcat');
       const isFree = el.getAttribute('data-is-free') === 'true';
       const ansVal = el.querySelector('.review-q-ans').value;
 
       updatedData.push({
+        id: el.getAttribute('data-qid') || '',
         row: el.getAttribute('data-row'),
         category: el.querySelector('.review-q-cat').value,
+        subCategory: subEl ? subEl.value : '',
         text: el.querySelector('.review-q-text').value,
         a: el.querySelector('.review-q-a').value,
         b: el.querySelector('.review-q-b').value,

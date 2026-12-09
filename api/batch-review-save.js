@@ -75,6 +75,8 @@ module.exports = async function handler(req, res) {
       const qNo = parseInt(q.row, 10);
       const isVer = verifiedSet.has(String(q.row));
       const updatePayload = {
+        ...(q.category ? { category: q.category } : {}),
+        ...(q.subCategory !== undefined && q.subCategory !== '' ? { sub_category: q.subCategory } : {}),
         question_text: q.text || '',
         choice_a: q.a || '',
         choice_b: q.b || '',

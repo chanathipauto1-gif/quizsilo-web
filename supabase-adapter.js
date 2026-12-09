@@ -41,6 +41,74 @@ const MAIN_CATEGORIES_LIST = Object.freeze([
   'ข้อสอบรวมหลายหมวด'
 ]);
 
+const MAJOR_SUB_CATEGORIES_MAP = Object.freeze({
+  'ประถมศึกษา': [
+    'ประถมศึกษา : ภาษาไทยระดับประถมศึกษา',
+    'ประถมศึกษา : คณิตศาสตร์ระดับประถมศึกษา',
+    'ประถมศึกษา : วิทยาศาสตร์และเทคโนโลยีระดับประถมศึกษา',
+    'ประถมศึกษา : สังคมศึกษา ศาสนา และวัฒนธรรมระดับประถมศึกษา',
+    'ประถมศึกษา : ภาษาอังกฤษระดับประถมศึกษา',
+    'ประถมศึกษา : สุขศึกษาพลศึกษา ศิลปะ และการงานอาชีพระดับประถมศึกษา',
+    'ประถมศึกษา : หลักสูตรและการจัดการเรียนรู้ระดับประถมศึกษา'
+  ],
+  'ภาษาไทย': [
+    'ภาษาไทย : หลักการใช้ภาษาไทย',
+    'ภาษาไทย : วรรณคดีและวรรณกรรม',
+    'ภาษาไทย : การอ่าน การเขียน การฟัง การดู และการพูด',
+    'ภาษาไทย : หลักสูตรและการจัดการเรียนรู้ภาษาไทย'
+  ],
+  'คณิตศาสตร์': [
+    'คณิตศาสตร์ : จำนวนและพีชคณิต',
+    'คณิตศาสตร์ : การวัดและเรขาคณิต',
+    'คณิตศาสตร์ : สถิติและความน่าจะเป็น',
+    'คณิตศาสตร์ : แคลคูลัสเบื้องต้น',
+    'คณิตศาสตร์ : หลักสูตรและการจัดการเรียนรู้คณิตศาสตร์'
+  ],
+  'ภาษาอังกฤษ': [
+    'ภาษาอังกฤษ : ไวยากรณ์และโครงสร้างประโยค',
+    'ภาษาอังกฤษ : คำศัพท์และสำนวน',
+    'ภาษาอังกฤษ : การอ่านจับใจความ',
+    'ภาษาอังกฤษ : ภาษาศาสตร์และสัทศาสตร์',
+    'ภาษาอังกฤษ : การสอนภาษาอังกฤษ',
+    'ภาษาอังกฤษ : ภาษาและวัฒนธรรม'
+  ],
+  'วิทยาศาสตร์': [
+    'วิทยาศาสตร์ : วิทยาศาสตร์ชีวภาพ',
+    'วิทยาศาสตร์ : วิทยาศาสตร์กายภาพ (เคมีและฟิสิกส์)',
+    'วิทยาศาสตร์ : วิทยาศาสตร์โลกและอวกาศ',
+    'วิทยาศาสตร์ : หลักสูตรและการจัดการเรียนรู้วิทยาศาสตร์'
+  ],
+  'สังคมศึกษา': [
+    'สังคมศึกษา : ศาสนา ศีลธรรม จริยธรรม',
+    'สังคมศึกษา : หน้าที่พลเมือง วัฒนธรรม และการดำเนินชีวิตในสังคม',
+    'สังคมศึกษา : เศรษฐศาสตร์',
+    'สังคมศึกษา : ภูมิศาสตร์',
+    'สังคมศึกษา : ประวัติศาสตร์',
+    'สังคมศึกษา : หลักสูตรและการจัดการเรียนรู้สังคมศึกษา'
+  ],
+  'ปฐมวัย': [
+    'ปฐมวัย : พัฒนาการและจิตวิทยาเด็กปฐมวัย',
+    'ปฐมวัย : หลักสูตรการศึกษาปฐมวัย พ.ศ. 2560',
+    'ปฐมวัย : การจัดประสบการณ์และกิจกรรม 6 หลัก',
+    'ปฐมวัย : การประเมินพัฒนาการ สื่อ และการจัดสภาพแวดล้อม',
+    'ปฐมวัย : สุขภาพ โภชนาการ และการเชื่อมต่อผู้ปกครอง'
+  ],
+  'อื่นๆ': [
+    'อื่นๆ : วิชาเอกอื่นๆ'
+  ]
+});
+
+function extractMajorFromSubCategory(subCat) {
+  const s = String(subCat || '').trim();
+  if (!s) return '';
+  if (s.includes(' : ')) {
+    const prefix = s.split(' : ')[0].trim();
+    if (MAJOR_SUB_CATEGORIES_MAP[prefix]) return prefix;
+  }
+  if (MAJOR_SUB_CATEGORIES_MAP[s]) return s;
+  return '';
+}
+
 const SUB_CATEGORIES_MAP = Object.freeze({
   'ความสามารถในการคิดวิเคราะห์': [
     'การคิดวิเคราะห์เชิงภาษา',
@@ -68,15 +136,7 @@ const SUB_CATEGORIES_MAP = Object.freeze({
     'การวัดและประเมินผล และการวิจัยในชั้นเรียน',
     'งานประกันคุณภาพการศึกษา'
   ],
-  'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)': [
-    'ภาษาไทย',
-    'ภาษาอังกฤษ',
-    'คณิตศาสตร์',
-    'วิทยาศาสตร์',
-    'สังคมศึกษา',
-    'ปฐมวัย',
-    'อื่นๆ'
-  ],
+  'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)': Object.freeze(Object.values(MAJOR_SUB_CATEGORIES_MAP).flat()),
   'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา': [
     'กฎหมายที่เกี่ยวข้องกับการการศึกษาและบุคลากร',
     'แนวทางการปฏิรูปการศึกษา',
@@ -119,6 +179,8 @@ if (typeof window !== 'undefined') {
   window.sbClient = sbClient;
   window.QUIZSILO_MAIN_CATEGORIES = MAIN_CATEGORIES_LIST;
   window.QUIZSILO_SUB_CATEGORIES_MAP = SUB_CATEGORIES_MAP;
+  window.QUIZSILO_MAJOR_SUB_CATEGORIES_MAP = MAJOR_SUB_CATEGORIES_MAP;
+  window.extractMajorFromSubCategory = extractMajorFromSubCategory;
 }
 
 // ==============================================================================
@@ -1396,6 +1458,8 @@ const BatchesQuestionsService = {
       for (const q of safeData) {
         const isVerified = verifiedSet.has(String(q.row));
         const updatePayload = {
+          ...(q.category ? { category: q.category } : {}),
+          ...(q.subCategory !== undefined && q.subCategory !== '' ? { sub_category: q.subCategory } : {}),
           question_text: q.text,
           choice_a: q.a || '',
           choice_b: q.b || '',
@@ -1434,9 +1498,15 @@ const BatchesQuestionsService = {
     }
   },
 
-  async predictSubCategoryWithAi(mainCategory, questionText, choicesObj = null) {
+  async predictSubCategoryWithAi(mainCategory, questionText, choicesObj = null, majorHint = '') {
     try {
-      const allowed = SUB_CATEGORIES_MAP[mainCategory] || [];
+      const effectiveMajor =
+        mainCategory === 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)' && majorHint && MAJOR_SUB_CATEGORIES_MAP[majorHint]
+          ? majorHint
+          : '';
+      const allowed = effectiveMajor
+        ? MAJOR_SUB_CATEGORIES_MAP[effectiveMajor]
+        : (SUB_CATEGORIES_MAP[mainCategory] || []);
       if (allowed.length === 0) {
         return notifySuccess(this, { success: true, subCategory: 'ทั่วไป' });
       }
@@ -1445,7 +1515,7 @@ const BatchesQuestionsService = {
         : '';
       const prompt = [
         `เลือก "หมวดย่อย" ที่ตรงกับข้อสอบนี้มากที่สุด 1 ชื่อ จากรายการต่อไปนี้เท่านั้น (ตอบเฉพาะชื่อหมวดย่อยตรงตัวอักษรทุกตัว ห้ามมีคำอธิบายเพิ่ม):`,
-        `หมวดหลัก: ${mainCategory}`,
+        `หมวดหลัก: ${mainCategory}${effectiveMajor ? ` (วิชาเอก: ${effectiveMajor})` : ''}`,
         `รายการหมวดย่อยที่อนุญาต: ${JSON.stringify(allowed)}`,
         '',
         `โจทย์: ${String(questionText || '').slice(0, 800)}`,
@@ -1464,11 +1534,11 @@ const BatchesQuestionsService = {
       );
       const rawReply = String(resJson?.choices?.[0]?.message?.content || '').trim().replace(/^["'`]+|["'`]+$/g, '');
       const exact = allowed.find((s) => s === rawReply || rawReply.includes(s));
-      const fallback = normalizeQuestionCategoryAndSub(mainCategory, rawReply, questionText || '').subCategory;
+      const fallback = normalizeQuestionCategoryAndSub(mainCategory, rawReply, questionText || '', effectiveMajor).subCategory;
       return notifySuccess(this, { success: true, subCategory: exact || fallback || allowed[0] });
     } catch (err) {
       console.warn('predictSubCategoryWithAi fallback:', err);
-      const fallback = normalizeQuestionCategoryAndSub(mainCategory, '', questionText || '').subCategory;
+      const fallback = normalizeQuestionCategoryAndSub(mainCategory, '', questionText || '', majorHint).subCategory;
       return notifySuccess(this, { success: true, subCategory: fallback });
     }
   },
@@ -1480,6 +1550,18 @@ const BatchesQuestionsService = {
         return notifySuccess(this, { success: true, updatedCount: 0, resolvedItems: [] });
       }
 
+      const resolveAllowedForItem = (it) => {
+        if (it.category === 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)') {
+          const hint = (it.majorHint && MAJOR_SUB_CATEGORIES_MAP[it.majorHint])
+            ? it.majorHint
+            : extractMajorFromSubCategory(it.subCategory);
+          if (hint && MAJOR_SUB_CATEGORIES_MAP[hint]) {
+            return { allowed: MAJOR_SUB_CATEGORIES_MAP[hint], majorHint: hint };
+          }
+        }
+        return { allowed: SUB_CATEGORIES_MAP[it.category] || [], majorHint: '' };
+      };
+
       // 1. Batch AI classification for any items marked autoAiSubCategory === true (1 single API call!)
       const autoItems = list
         .map((it, idx) => ({ it, idx }))
@@ -1488,7 +1570,7 @@ const BatchesQuestionsService = {
       if (autoItems.length > 0) {
         try {
           const lines = autoItems.map(({ it }, i) => {
-            const allowed = SUB_CATEGORIES_MAP[it.category] || [];
+            const { allowed } = resolveAllowedForItem(it);
             const qSnippet = String(it.text || '').replace(/\s+/g, ' ').slice(0, 350);
             return `[${i}] หมวดหลัก: ${it.category} | ตัวเลือกหมวดย่อย: ${JSON.stringify(allowed)} | โจทย์: ${qSnippet}`;
           }).join('\n');
@@ -1515,10 +1597,10 @@ const BatchesQuestionsService = {
           const parsed = m ? JSON.parse(m[0]) : null;
           if (Array.isArray(parsed)) {
             autoItems.forEach(({ it }, i) => {
-              const allowed = SUB_CATEGORIES_MAP[it.category] || [];
+              const { allowed, majorHint } = resolveAllowedForItem(it);
               const aiVal = String(parsed[i] || '').trim();
               const exact = allowed.find((s) => s === aiVal || aiVal.includes(s));
-              it.subCategory = exact || normalizeQuestionCategoryAndSub(it.category, aiVal, it.text || '').subCategory;
+              it.subCategory = exact || normalizeQuestionCategoryAndSub(it.category, aiVal, it.text || '', majorHint).subCategory;
             });
           }
         } catch (aiErr) {
@@ -1527,9 +1609,9 @@ const BatchesQuestionsService = {
 
         // Guarantee every auto item has a valid canonical subCategory
         autoItems.forEach(({ it }) => {
-          const allowed = SUB_CATEGORIES_MAP[it.category] || [];
+          const { allowed, majorHint } = resolveAllowedForItem(it);
           if (!allowed.includes(it.subCategory)) {
-            it.subCategory = normalizeQuestionCategoryAndSub(it.category, it.subCategory || '', it.text || '').subCategory;
+            it.subCategory = normalizeQuestionCategoryAndSub(it.category, it.subCategory || '', it.text || '', majorHint).subCategory;
           }
         });
       }
@@ -2763,7 +2845,15 @@ const ExamStatsService = {
 // ==============================================================================
 // 6. AI UPLOAD QUEUE SERVICE
 // ==============================================================================
-function buildExtractionPrompt() {
+function buildExtractionPrompt(majorHint = '') {
+  const safeMajorHint = majorHint && MAJOR_SUB_CATEGORIES_MAP[majorHint] ? majorHint : '';
+  const majorSubPromptLine = safeMajorHint
+    ? `4: มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก) [ระบุวิชาเอก: ${safeMajorHint}] -> ${JSON.stringify(MAJOR_SUB_CATEGORIES_MAP[safeMajorHint])}`
+    : `4: มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก) -> ต้องใช้รูปแบบ "ชื่อวิชาเอก : สาระย่อย" ตรงตัวอักษรจากกลุ่มต่อไปนี้เท่านั้น:\n` +
+      Object.entries(MAJOR_SUB_CATEGORIES_MAP)
+        .map(([m, subs]) => `        * วิชาเอก${m}: ${JSON.stringify(subs)}`)
+        .join('\n');
+
   return `คุณคือผู้เชี่ยวชาญการคัดลอกข้อสอบจากเอกสาร
 หน้าที่ของคุณในขั้นตอนนี้: สกัดเฉพาะ "โจทย์ ตัวเลือกทั้งหมด และเฉลยตามที่ตาเห็น" จากเอกสารอย่างเที่ยงตรง 100% ถ่ายทอดตามที่ปรากฏจริง
 
@@ -2782,9 +2872,9 @@ function buildExtractionPrompt() {
      1: ทักษะภาษาอังกฤษ -> ["Conversation", "Grammar and Structure", "Vocabulary", "Reading"]
      2: ความรู้และลักษณะการเป็นข้าราชการที่ดี -> ["พ.ร.บ.ระเบียบบริหารราชการแผ่นดิน", "พ.ร.ฎ.ว่าด้วยหลักเกณฑ์และวิธีการการบริหารกิจการบ้านเมืองที่ดี", "พ.ร.บ.วิธีปฏิบัติราชการทางปกครอง", "พ.ร.บ.มาตรฐานทางจริยธรรม", "พ.ร.บ.ความรับผิดละเมิดของเจ้าหน้าที่", "ป.อาญา พ.ศ. 2499 ในส่วนของความผิดต่อตำแหน่งหน้าที่ราชการ"]
      3: มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน -> ["การเปลี่ยนแปลงบริบทของโลก สังคม และเศรษฐกิจพอเพียง", "จิตวิทยาพัฒนาการ จิตวิทยาการศึกษา และจิตวิทยาให้คำปรึกษา", "หลักสูตร ศาสตร์การสอน และเทคโนโลยีดิจิทัล", "การวัดและประเมินผล และการวิจัยในชั้นเรียน", "งานประกันคุณภาพการศึกษา"]
-     4: มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก) -> ["ภาษาไทย", "ภาษาอังกฤษ", "คณิตศาสตร์", "วิทยาศาสตร์", "สังคมศึกษา", "ปฐมวัย", "อื่นๆ"]
+     ${majorSubPromptLine}
      5: ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา -> ["กฎหมายที่เกี่ยวข้องกับการการศึกษาและบุคลากร", "แนวทางการปฏิรูปการศึกษา", "ยุทธศาสตร์ชาติ แผนการศึกษาแห่งชาติ นโยบายและจุดเน้นกระทรวงศึกษาธิการ"]
-   - สำคัญ: ห้ามใส่ "sub_cat" นอกเหนือจากข้อความใน "..." ด้านบนเด็ดขาด (เช่น หากเป็นวิชาเอกคอมพิวเตอร์ ให้ใส่ "อื่นๆ")
+   - สำคัญ: ห้ามใส่ "sub_cat" นอกเหนือจากข้อความใน "..." ด้านบนเด็ดขาด และสำหรับหมวด 4 (วิชาเอก) ต้องใส่คำนำหน้าวิชาเอกตามรูปแบบ "วิชาเอก : สาระย่อย" เสมอ (หากเป็นวิชาเอกอื่นที่ไม่อยู่ในรายการให้ใส่ "อื่นๆ : วิชาเอกอื่นๆ")
 4. ข้อสอบที่ใช้บทความ บทสนทนา ตาราง หรือข้อมูลร่วมกันหลายข้อ (Cloze Test / Reading Passage):
    - หากมีบทสนทนา บทความ ตาราง หรือข้อความอ้างอิงที่ใช้ตอบหลายข้อ (เช่น "ใช้บทสนทนาข้างล่างนี้ตอบข้อ 21-26" หรือ "Read the passage and answer questions 1-5")
    - จงคัดลอกบทสนทนา/บทความนั้นแบบเต็ม (คงเลขช่องว่าง เช่น ___21___ ไว้ครบถ้วน) ใส่ลงในฟิลด์ "t" ของ **ทุกข้อในช่วงนั้น** โดยคั่นด้วย "---" ดังนี้:
@@ -2860,39 +2950,94 @@ const SUB_CATEGORY_ALIAS_KEYWORDS = [
   { cat: 'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน', sub: 'การวัดและประเมินผล และการวิจัยในชั้นเรียน', kw: ['วัดประเมินผล', 'วัดและประเมินผล', 'วิจัยในชั้นเรียน', 'วิจัย', 'แบบทดสอบ', 'ค่าความยาก', 'อำนาจจำแนก', 'ioc', 'รูบริค'] },
   { cat: 'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน', sub: 'งานประกันคุณภาพการศึกษา', kw: ['ประกันคุณภาพ', 'สมศ.', 'ประเมินภายนอก', 'ประเมินภายใน', 'sar'] },
   // Cat 4: มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)
-  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', sub: 'ภาษาไทย', kw: ['ภาษาไทย'] },
-  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', sub: 'ภาษาอังกฤษ', kw: ['ภาษาอังกฤษ'] },
-  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', sub: 'คณิตศาสตร์', kw: ['คณิตศาสตร์'] },
-  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', sub: 'วิทยาศาสตร์', kw: ['วิทยาศาสตร์', 'ฟิสิกส์', 'เคมี', 'ชีววิทยา'] },
-  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', sub: 'สังคมศึกษา', kw: ['สังคมศึกษา', 'ประวัติศาสตร์', 'ภูมิศาสตร์'] },
-  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', sub: 'ปฐมวัย', kw: ['ปฐมวัย', 'อนุบาล'] },
-  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', sub: 'อื่นๆ', kw: ['คอมพิวเตอร์', 'เทคโนโลยี', 'พลศึกษา', 'ศิลปะ', 'ดนตรี', 'การงาน', 'อื่นๆ'] },
+  // สังคมศึกษา
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', major: 'สังคมศึกษา', sub: 'สังคมศึกษา : หลักสูตรและการจัดการเรียนรู้สังคมศึกษา', kw: ['จัดการเรียนรู้สังคม', 'การสอนสังคม', 'สาระสังคม', 'ตัวชี้วัดสังคม', 'มาตรฐาน ส ', 'มฐ. ส', 'แบบเรียนสังคม', 'สื่อการสอนสังคม', 'โครงงานสังคม'] },
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', major: 'สังคมศึกษา', sub: 'สังคมศึกษา : ศาสนา ศีลธรรม จริยธรรม', kw: ['พระพุทธ', 'อริยสัจ', 'ศีล', 'ธรรมะ', 'นิพพาน', 'พุทธประวัติ', 'คริสต์', 'อิสลาม', 'ฮินดู', 'ซิกข์', 'ศาสนา', 'ศาสนพิธี', 'สังคายนา', 'ไตรสิกขา', 'มรรค', 'ขันธ์'] },
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', major: 'สังคมศึกษา', sub: 'สังคมศึกษา : เศรษฐศาสตร์', kw: ['เศรษฐศาสตร์', 'อุปสงค์', 'อุปทาน', 'เงินเฟ้อ', 'เงินฝืด', 'gdp', 'gnp', 'ดุลการค้า', 'สหกรณ์', 'ธนาคาร', 'ภาษี', 'นโยบายการเงิน', 'นโยบายการคลัง', 'ค่าเสียโอกาส', 'ดัชนีราคา', 'ระบบเศรษฐกิจ', 'กลไกราคา'] },
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', major: 'สังคมศึกษา', sub: 'สังคมศึกษา : ภูมิศาสตร์', kw: ['ภูมิศาสตร์', 'แผนที่', 'มาตราส่วน', 'ละติจูด', 'ลองจิจูด', 'ภูมิอากาศ', 'มรสุม', 'เปลือกโลก', 'แผ่นดินไหว', 'ภูมิประเทศ', 'แม่น้ำ', 'เทือกเขา', 'ทวีป', 'ทรัพยากรธรรมชาติ', 'สิ่งแวดล้อม', 'พิกัดภูมิศาสตร์', 'gis', 'gps'] },
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', major: 'สังคมศึกษา', sub: 'สังคมศึกษา : ประวัติศาสตร์', kw: ['ประวัติศาสตร์', 'สุโขทัย', 'อยุธยา', 'ธนบุรี', 'รัตนโกสินทร์', 'ศักราช', 'พงศาวดาร', 'ศิลาจารึก', 'สมัยหิน', 'เมโสโปเตเมีย', 'อียิปต์โบราณ', 'กรีก', 'โรมัน', 'สงครามโลก', 'ปฏิวัติอุตสาหกรรม', 'สงครามเย็น', 'หลักฐานชั้นต้น'] },
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', major: 'สังคมศึกษา', sub: 'สังคมศึกษา : หน้าที่พลเมือง วัฒนธรรม และการดำเนินชีวิตในสังคม', kw: ['หน้าที่พลเมือง', 'รัฐธรรมนูญ', 'ประชาธิปไตย', 'รัฐสภา', 'นิติบัญญัติ', 'ตุลาการ', 'กฎหมายแพ่ง', 'กฎหมายอาญา', 'นิติกรรม', 'มรดก', 'สิทธิมนุษยชน', 'วัฒนธรรม', 'บรรทัดฐาน', 'สถาบันทางสังคม', 'การเมืองการปกครอง', 'เลือกตั้ง'] },
+  // ภาษาไทย
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', major: 'ภาษาไทย', sub: 'ภาษาไทย : หลักสูตรและการจัดการเรียนรู้ภาษาไทย', kw: ['การสอนภาษาไทย', 'หลักสูตรภาษาไทย', 'สาระภาษาไทย', 'มฐ. ท', 'จัดการเรียนรู้ภาษาไทย'] },
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', major: 'ภาษาไทย', sub: 'ภาษาไทย : วรรณคดีและวรรณกรรม', kw: ['วรรณคดี', 'วรรณกรรม', 'ฉันทลักษณ์', 'โคลง', 'ฉันท์', 'กาพย์', 'กลอน', 'ร่าย', 'โวหารภาพพจน์', 'เสภา', 'นิราศ'] },
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', major: 'ภาษาไทย', sub: 'ภาษาไทย : การอ่าน การเขียน การฟัง การดู และการพูด', kw: ['เรียงความ', 'ย่อความ', 'จดหมายกิจธุระ', 'การฟัง', 'การพูด', 'การอ่านจับใจความ', 'อภิปราย'] },
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', major: 'ภาษาไทย', sub: 'ภาษาไทย : หลักการใช้ภาษาไทย', kw: ['คำไทยแท้', 'คำสมาส', 'คำสนธิ', 'คำประสม', 'บาลี', 'สันสกฤต', 'ไตรยางศ์', 'อักษรนำ', 'พยางค์', 'คำราชาศัพท์', 'ประโยคซ้อน', 'ชนิดของคำ'] },
+  // คณิตศาสตร์
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', major: 'คณิตศาสตร์', sub: 'คณิตศาสตร์ : หลักสูตรและการจัดการเรียนรู้คณิตศาสตร์', kw: ['การสอนคณิต', 'หลักสูตรคณิต', 'มฐ. ค', 'สาระคณิตศาสตร์'] },
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', major: 'คณิตศาสตร์', sub: 'คณิตศาสตร์ : แคลคูลัสเบื้องต้น', kw: ['แคลคูลัส', 'ลิมิต', 'อนุพันธ์', 'ดิฟ', 'อินทิกรัล', 'ปฏิยานุพันธ์'] },
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', major: 'คณิตศาสตร์', sub: 'คณิตศาสตร์ : สถิติและความน่าจะเป็น', kw: ['สถิติ', 'ค่าเฉลี่ย', 'มัธยฐาน', 'ฐานนิยม', 'ส่วนเบี่ยงเบน', 'ความแปรปรวน', 'ความน่าจะเป็น', 'เรียงสับเปลี่ยน', 'จัดหมู่'] },
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', major: 'คณิตศาสตร์', sub: 'คณิตศาสตร์ : การวัดและเรขาคณิต', kw: ['เรขาคณิต', 'ตรีโกณ', 'เวกเตอร์', 'เส้นขนาน', 'พื้นที่ผิว', 'ปริมาตร', 'วงกลม', 'พาราโบลา', 'ภาคตัดกรวย'] },
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', major: 'คณิตศาสตร์', sub: 'คณิตศาสตร์ : จำนวนและพีชคณิต', kw: ['พีชคณิต', 'พหุนาม', 'จำนวนจริง', 'จำนวนเชิงซ้อน', 'เมทริกซ์', 'ลอการิทึม', 'เลขยกกำลัง', 'ฟังก์ชัน', 'อสมการ'] },
+  // ภาษาอังกฤษ
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', major: 'ภาษาอังกฤษ', sub: 'ภาษาอังกฤษ : การสอนภาษาอังกฤษ', kw: ['clt', 'tesol', 'elt', 'การสอนภาษาอังกฤษ', 'teaching english', 'cefr', 'tpR'] },
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', major: 'ภาษาอังกฤษ', sub: 'ภาษาอังกฤษ : ภาษาศาสตร์และสัทศาสตร์', kw: ['linguistics', 'phonetics', 'phonology', 'morphology', 'semantics', 'pragmatics', 'สัทศาสตร์', 'หน่วยเสียง'] },
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', major: 'ภาษาอังกฤษ', sub: 'ภาษาอังกฤษ : ภาษาและวัฒนธรรม', kw: ['วัฒนธรรม', 'cross-cultural', 'etiquette', 'western culture'] },
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', major: 'ภาษาอังกฤษ', sub: 'ภาษาอังกฤษ : การอ่านจับใจความ', kw: ['reading', 'passage', 'main idea', 'inference', 'skimming', 'scanning'] },
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', major: 'ภาษาอังกฤษ', sub: 'ภาษาอังกฤษ : คำศัพท์และสำนวน', kw: ['vocabulary', 'synonym', 'antonym', 'idiom', 'collocation'] },
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', major: 'ภาษาอังกฤษ', sub: 'ภาษาอังกฤษ : ไวยากรณ์และโครงสร้างประโยค', kw: ['grammar', 'tense', 'conditional', 'passive', 'relative clause', 'subjunctive'] },
+  // วิทยาศาสตร์
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', major: 'วิทยาศาสตร์', sub: 'วิทยาศาสตร์ : หลักสูตรและการจัดการเรียนรู้วิทยาศาสตร์', kw: ['การสอนวิทย์', 'โครงงานวิทย์', 'ทักษะกระบวนการทางวิทยาศาสตร์', 'สสวท.', 'สะเต็ม'] },
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', major: 'วิทยาศาสตร์', sub: 'วิทยาศาสตร์ : วิทยาศาสตร์โลกและอวกาศ', kw: ['ธรณี', 'แผ่นดิน', 'หิน', 'แร่', 'บรรยากาศ', 'ดวงดาว', 'ระบบสุริยะ', 'ดาราศาสตร์', 'อวกาศ', 'ซากดึกดำบรรพ์'] },
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', major: 'วิทยาศาสตร์', sub: 'วิทยาศาสตร์ : วิทยาศาสตร์กายภาพ (เคมีและฟิสิกส์)', kw: ['ฟิสิกส์', 'เคมี', 'โมล', 'กรด', 'เบส', 'ตารางธาตุ', 'พันธะเคมี', 'นิวตัน', 'แรง', 'พลังงาน', 'ไฟฟ้า', 'แม่เหล็ก', 'คลื่น', 'แสง', 'เสียง'] },
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', major: 'วิทยาศาสตร์', sub: 'วิทยาศาสตร์ : วิทยาศาสตร์ชีวภาพ', kw: ['ชีววิทยา', 'เซลล์', 'พันธุศาสตร์', 'dna', 'สังเคราะห์ด้วยแสง', 'ระบบนิเวศ', 'ระบบย่อย', 'ระบบหมุนเวียน', 'พืช', 'สัตว์', 'จุลินทรีย์'] },
+  // ประถมศึกษา
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', major: 'ประถมศึกษา', sub: 'ประถมศึกษา : ภาษาไทยระดับประถมศึกษา', kw: ['ประถมศึกษา', 'ภาษาไทยระดับประถม'] },
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', major: 'ประถมศึกษา', sub: 'ประถมศึกษา : คณิตศาสตร์ระดับประถมศึกษา', kw: ['คณิตศาสตร์ระดับประถม'] },
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', major: 'ประถมศึกษา', sub: 'ประถมศึกษา : วิทยาศาสตร์และเทคโนโลยีระดับประถมศึกษา', kw: ['วิทยาศาสตร์และเทคโนโลยีระดับประถม'] },
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', major: 'ประถมศึกษา', sub: 'ประถมศึกษา : สังคมศึกษา ศาสนา และวัฒนธรรมระดับประถมศึกษา', kw: ['สังคมศึกษา ศาสนา และวัฒนธรรมระดับประถม'] },
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', major: 'ประถมศึกษา', sub: 'ประถมศึกษา : ภาษาอังกฤษระดับประถมศึกษา', kw: ['ภาษาอังกฤษระดับประถม'] },
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', major: 'ประถมศึกษา', sub: 'ประถมศึกษา : สุขศึกษาพลศึกษา ศิลปะ และการงานอาชีพระดับประถมศึกษา', kw: ['สุขศึกษา', 'พลศึกษา', 'ศิลปะ', 'การงานอาชีพ'] },
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', major: 'ประถมศึกษา', sub: 'ประถมศึกษา : หลักสูตรและการจัดการเรียนรู้ระดับประถมศึกษา', kw: ['จัดการเรียนรู้ระดับประถม', 'หลักสูตรระดับประถม'] },
+  // ปฐมวัย
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', major: 'ปฐมวัย', sub: 'ปฐมวัย : พัฒนาการและจิตวิทยาเด็กปฐมวัย', kw: ['พัฒนาการเด็กปฐมวัย', 'กล้ามเนื้อมัดเล็ก', 'มัดใหญ่', 'เด็กปฐมวัย'] },
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', major: 'ปฐมวัย', sub: 'ปฐมวัย : หลักสูตรการศึกษาปฐมวัย พ.ศ. 2560', kw: ['หลักสูตรการศึกษาปฐมวัย', '2560', 'สาระที่ควรเรียนรู้'] },
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', major: 'ปฐมวัย', sub: 'ปฐมวัย : การจัดประสบการณ์และกิจกรรม 6 หลัก', kw: ['กิจกรรม 6 หลัก', 'เสรี', 'สร้างสรรค์', 'เคลื่อนไหวและจังหวะ', 'กลางแจ้ง', 'เกมการศึกษา'] },
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', major: 'ปฐมวัย', sub: 'ปฐมวัย : การประเมินพัฒนาการ สื่อ และการจัดสภาพแวดล้อม', kw: ['ประเมินพัฒนาการ', 'ศูนย์การเรียนรู้ปฐมวัย', 'อนุบาล'] },
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', major: 'ปฐมวัย', sub: 'ปฐมวัย : สุขภาพ โภชนาการ และการเชื่อมต่อผู้ปกครอง', kw: ['โภชนาการเด็ก', 'วัคซีน', 'ผู้ปกครองปฐมวัย'] },
+  // อื่นๆ
+  { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', major: 'อื่นๆ', sub: 'อื่นๆ : วิชาเอกอื่นๆ', kw: ['คอมพิวเตอร์', 'พลศึกษา', 'ดนตรี', 'นาฏศิลป์', 'อุตสาหกรรม', 'เกษตร', 'อื่นๆ'] },
   // Cat 5: ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา
   { cat: 'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา', sub: 'กฎหมายที่เกี่ยวข้องกับการการศึกษาและบุคลากร', kw: ['กฎหมายการศึกษา', 'พ.ร.บ.การศึกษา', 'สภาครู', 'คุรุสภา', 'กระทรวงศึกษาธิการ', 'ข้าราชการครู', 'คุ้มครองเด็ก', 'ใบอนุญาตประกอบวิชาชีพ'] },
   { cat: 'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา', sub: 'แนวทางการปฏิรูปการศึกษา', kw: ['ปฏิรูปการศึกษา', 'ปฏิรูปการเรียนรู้'] },
   { cat: 'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา', sub: 'ยุทธศาสตร์ชาติ แผนการศึกษาแห่งชาติ นโยบายและจุดเน้นกระทรวงศึกษาธิการ', kw: ['ยุทธศาสตร์ชาติ', 'แผนการศึกษาแห่งชาติ', 'นโยบาย', 'จุดเน้น', 'ศธ.'] }
 ];
 
-function normalizeQuestionCategoryAndSub(rawCat, rawSub, qText = '') {
+function normalizeQuestionCategoryAndSub(rawCat, rawSub, qText = '', majorHint = '') {
   const validCat = SUB_CATEGORIES_MAP[rawCat] ? rawCat : CONFIG.DEFAULT_CATEGORY;
-  const allowedSubs = SUB_CATEGORIES_MAP[validCat] || [];
   const trimmedSub = String(rawSub || '').trim();
+  const isMajorCat = validCat === 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)';
+
+  let effectiveMajor = '';
+  if (isMajorCat) {
+    if (majorHint && MAJOR_SUB_CATEGORIES_MAP[majorHint]) effectiveMajor = majorHint;
+    else effectiveMajor = extractMajorFromSubCategory(trimmedSub);
+  }
+
+  const allowedSubs = (isMajorCat && effectiveMajor && MAJOR_SUB_CATEGORIES_MAP[effectiveMajor])
+    ? MAJOR_SUB_CATEGORIES_MAP[effectiveMajor]
+    : (SUB_CATEGORIES_MAP[validCat] || []);
 
   if (trimmedSub && allowedSubs.includes(trimmedSub)) {
     return { category: validCat, subCategory: trimmedSub };
   }
 
-  // Fuzzy normalize ignoring spaces/dots inside same main category first
+  // Fuzzy normalize ignoring spaces/dots/major-prefix inside allowedSubs
   const compactSub = trimmedSub.replace(/[\s.]/g, '').toLowerCase();
   if (compactSub) {
-    const nearMatch = allowedSubs.find((s) => s.replace(/[\s.]/g, '').toLowerCase() === compactSub);
+    const nearMatch = allowedSubs.find((s) => {
+      const fullCompact = s.replace(/[\s.]/g, '').toLowerCase();
+      const strandCompact = (s.includes(' : ') ? s.split(' : ')[1] : s).replace(/[\s.]/g, '').toLowerCase();
+      return fullCompact === compactSub || strandCompact === compactSub;
+    });
     if (nearMatch) return { category: validCat, subCategory: nearMatch };
   }
 
-  // Match keyword rules restricted to validCat first (prefers sub_cat hints, then question text)
+  // Match keyword rules restricted to validCat (+ effectiveMajor if known)
   const haySub = trimmedSub.toLowerCase();
   const hayText = String(qText || '').toLowerCase();
-  const catRules = SUB_CATEGORY_ALIAS_KEYWORDS.filter((r) => r.cat === validCat);
+  const catRules = SUB_CATEGORY_ALIAS_KEYWORDS.filter(
+    (r) => r.cat === validCat && (!effectiveMajor || !r.major || r.major === effectiveMajor)
+  );
 
   for (const r of catRules) {
     if (r.kw.some((k) => haySub.includes(k))) {
@@ -2905,13 +3050,16 @@ function normalizeQuestionCategoryAndSub(rawCat, rawSub, qText = '') {
     }
   }
 
-  // Safe canonical fallback inside validCat (for วิชาเอก use 'อื่นๆ', otherwise first subcat)
-  const fallbackSub =
-    validCat === 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)' ? 'อื่นๆ' : (allowedSubs[0] || '');
+  // Safe canonical fallback inside validCat
+  const fallbackSub = isMajorCat
+    ? (effectiveMajor && MAJOR_SUB_CATEGORIES_MAP[effectiveMajor]
+      ? MAJOR_SUB_CATEGORIES_MAP[effectiveMajor][0]
+      : 'อื่นๆ : วิชาเอกอื่นๆ')
+    : (allowedSubs[0] || '');
   return { category: validCat, subCategory: fallbackSub };
 }
 
-function reconcileExtractedQuestions(rawQuestions, aiAnswersArr, batchId, isAutoAI, selectedCategory) {
+function reconcileExtractedQuestions(rawQuestions, aiAnswersArr, batchId, isAutoAI, selectedCategory, selectedMajor = '') {
   const catCounts = {};
 
   const questionsToInsert = rawQuestions.map((q, idx) => {
@@ -2929,7 +3077,7 @@ function reconcileExtractedQuestions(rawQuestions, aiAnswersArr, batchId, isAuto
       rawCat = selectedCategory || CONFIG.DEFAULT_CATEGORY;
     }
 
-    const norm = normalizeQuestionCategoryAndSub(rawCat, rawSub, q.t || '');
+    const norm = normalizeQuestionCategoryAndSub(rawCat, rawSub, q.t || '', selectedMajor);
     const qCat = norm.category;
     const qSubCat = norm.subCategory;
 
@@ -3061,7 +3209,7 @@ function flagVisualQuestionsForManualCrop(rawQuestions) {
 }
 
 const UploadQueueService = {
-  async enqueueUploadJob(filesArray, customBatchName, selectedCategory, userProfile) {
+  async enqueueUploadJob(filesArray, customBatchName, selectedCategory, userProfile, selectedMajor = '') {
     try {
       if (!Array.isArray(filesArray) || filesArray.length === 0) {
         throw new Error('ไม่พบไฟล์ที่เลือกสำหรับสกัดข้อสอบ');
@@ -3077,7 +3225,7 @@ const UploadQueueService = {
           Swal.fire({
             icon: 'info',
             title: 'เข้าสู่ระบบด้วย Google เพื่อเริ่มสกัดข้อสอบ',
-            html: `ฟีเจอร์แปลงข้อสอบด้วย AI อัตโนมัติ สงวนสิทธิ์สำหรับสมาชิก<br><br><b>เข้าสู่ระบบด้วย Google ฟรี 100% ภายใน 1 คลิก</b><br>เพื่อรับโควต้าแปลงข้อสอบทันที <b>10 ไฟล์ (500 ข้อ)</b> โดยไม่มีค่าใช้จ่าย`,
+            html: `ฟีเจอร์แปลงข้อสอบด้วย AI อัตโนมัติ สงวนสิทธิ์สำหรับสมาชิก<br><br><b>เข้าสู่ระบบด้วย Google ฟรี 100% ภายใน 1 คลิก</b><br>เพื่อรับโควต้าอัปโหลดทันที <b>10 ไฟล์ (500 ข้อ)</b> โดยไม่มีค่าใช้จ่าย`,
             confirmButtonText: '🌐 เข้าสู่ระบบด้วย Google (ฟรีทันที)',
             showCancelButton: true,
             cancelButtonText: 'ยกเลิก',
@@ -3099,12 +3247,19 @@ const UploadQueueService = {
       const finalBatchName =
         (customBatchName || '').trim() ||
         (filesArray[0].name || 'ชุดข้อสอบใหม่').replace(/\.[^/.]+$/, '');
+      const cleanMajor =
+        selectedCategory === 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)' && selectedMajor && MAJOR_SUB_CATEGORIES_MAP[selectedMajor]
+          ? selectedMajor
+          : '';
+      const displayCategory = !selectedCategory || selectedCategory === 'AUTO_AI'
+        ? 'AI จัดหมวดหมู่อัตโนมัติ'
+        : (cleanMajor ? `${selectedCategory} (${cleanMajor})` : selectedCategory);
 
       const queueJob = {
         batchId,
         shortBatchId: batchId.slice(-4),
         batchName: finalBatchName,
-        category: !selectedCategory || selectedCategory === 'AUTO_AI' ? 'AI จัดหมวดหมู่อัตโนมัติ' : selectedCategory,
+        category: displayCategory,
         createdAt: new Date().toLocaleTimeString('th-TH', {
           hour: '2-digit',
           minute: '2-digit',
@@ -3127,6 +3282,7 @@ const UploadQueueService = {
         filesArray,
         finalBatchName,
         selectedCategory,
+        selectedMajor: cleanMajor,
         fileTypeLabel,
         isGuest,
         userId
@@ -3171,6 +3327,7 @@ const UploadQueueService = {
     filesArray,
     finalBatchName,
     selectedCategory,
+    selectedMajor,
     fileTypeLabel,
     isGuest,
     userId
@@ -3193,7 +3350,7 @@ const UploadQueueService = {
       });
 
       // Build multi-modal content payload
-      const contentParts = [{ type: 'text', text: buildExtractionPrompt() }];
+      const contentParts = [{ type: 'text', text: buildExtractionPrompt(selectedMajor) }];
       for (const f of filesArray) {
         if (f.mimeType === 'application/pdf' || f.mimeType?.startsWith('image/')) {
           contentParts.push({
@@ -3283,7 +3440,8 @@ const UploadQueueService = {
         aiAnswersArr,
         batchId,
         isAutoAI,
-        selectedCategory
+        selectedCategory,
+        selectedMajor
       );
 
       const batchPayload = {
