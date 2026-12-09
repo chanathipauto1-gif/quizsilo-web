@@ -5077,15 +5077,52 @@ const QUIZSILO_FLAGSHIP_MANIFESTS = {
         label: 'สังคมศึกษา',
         subtitle: 'คัดกรองครบ 6 สาระหลัก',
         questionIds: [
-          'BATCH-1796386563551-9lca-Q2', 'QS-1794985410313-2', 'BATCH-1796387244885-cn6h-Q6', 'BATCH-1796387245716-zeeb-Q3',
-          'QS-1794991668106-11', 'QS-1794985541207-108', 'BATCH-1796384485040-5ogy-Q6'
+          'BATCH-1796387245716-zeeb-Q63', 'QS-1794985410313-2', 'BATCH-1796387244885-cn6h-Q6',
+          'BATCH-1796387245716-zeeb-Q23', 'QS-1794991668106-11', 'QS-1794985541207-108',
+          'BATCH-1796384485040-5ogy-Q6'
+        ]
+      },
+      'ภาษาไทย': {
+        enabled: true,
+        label: 'ภาษาไทย',
+        subtitle: 'คัดกรองครบ 3 สาระที่มี',
+        questionIds: [
+          'BATCH-1796802489874-22hk-Q32', 'BATCH-1796802945151-o9aq-Q2', 'BATCH-1796802946131-wuq9-Q25',
+          'BATCH-1796802945151-o9aq-Q26', 'BATCH-1796802946131-wuq9-Q18',
+          'BATCH-1796802946131-wuq9-Q27', 'BATCH-1796803324294-yk19-Q31'
+        ]
+      },
+      'คณิตศาสตร์': {
+        enabled: true,
+        label: 'คณิตศาสตร์',
+        subtitle: 'คัดกรองครบ 3 สาระที่มี',
+        questionIds: [
+          'BATCH-1796804126008-jouq-Q37', 'BATCH-1796804447068-s037-Q22', 'BATCH-1796804126008-jouq-Q38',
+          'BATCH-1796804447068-s037-Q21', 'BATCH-1796804126008-jouq-Q26', 'BATCH-1796804447068-s037-Q30',
+          'BATCH-1796804126008-jouq-Q39'
+        ]
+      },
+      'วิทยาศาสตร์': {
+        enabled: true,
+        label: 'วิทยาศาสตร์',
+        subtitle: 'คัดกรองครบ 3 สาระที่มี',
+        questionIds: [
+          'BATCH-1796804752062-vzam-Q11', 'BATCH-1796804752987-slot-Q11', 'BATCH-1796804752062-vzam-Q21',
+          'BATCH-1796804752987-slot-Q13', 'BATCH-1796804752062-vzam-Q29', 'BATCH-1796804752987-slot-Q41',
+          'BATCH-1796804752062-vzam-Q47'
+        ]
+      },
+      'ภาษาอังกฤษ': {
+        enabled: true,
+        label: 'ภาษาอังกฤษ',
+        subtitle: 'คัดกรองครบ 3 สาระที่มี',
+        questionIds: [
+          'BATCH-1796800500248-ezu9-Q32', 'BATCH-1796800501425-4td4-Q22', 'BATCH-1796801107389-xt1m-Q18',
+          'BATCH-1796800501425-4td4-Q23', 'BATCH-1796801107389-xt1m-Q26',
+          'BATCH-1796801388183-atav-Q16', 'BATCH-1796801747088-imtz-Q17'
         ]
       },
       'ประถมศึกษา': { enabled: false, label: 'ประถมศึกษา', subtitle: 'กำลังจัดเตรียม', questionIds: [] },
-      'ภาษาไทย': { enabled: false, label: 'ภาษาไทย', subtitle: 'กำลังจัดเตรียม', questionIds: [] },
-      'คณิตศาสตร์': { enabled: false, label: 'คณิตศาสตร์', subtitle: 'กำลังจัดเตรียม', questionIds: [] },
-      'วิทยาศาสตร์': { enabled: false, label: 'วิทยาศาสตร์', subtitle: 'กำลังจัดเตรียม', questionIds: [] },
-      'ภาษาอังกฤษ': { enabled: false, label: 'ภาษาอังกฤษ', subtitle: 'กำลังจัดเตรียม', questionIds: [] },
       'ปฐมวัย': { enabled: false, label: 'ปฐมวัย', subtitle: 'กำลังจัดเตรียม', questionIds: [] }
     }
   },
@@ -5155,16 +5192,62 @@ const QUIZSILO_FLAGSHIP_MANIFESTS = {
         label: 'สังคมศึกษา',
         subtitle: 'คัดกรองครบ 6 สาระหลัก',
         questionIds: [
-          'BATCH-1796386563551-9lca-Q4', 'BATCH-1796385337472-j909-Q2', 'QS-1794985485623-61', 'BATCH-1796387244885-cn6h-Q7', 'BATCH-1796385337472-j909-Q7',
-          'QS-1794991457499-5', 'BATCH-1796387245716-zeeb-Q4', 'BATCH-1796387245716-zeeb-Q6', 'QS-1794985410313-47', 'QS-1794991668106-6',
-          'QS-1794991457499-4', 'QS-1794985541207-104', 'BATCH-1796387244885-cn6h-Q4', 'QS-1794991457499-26', 'BATCH-1796384485040-5ogy-Q5'
+          'BATCH-1796386563551-9lca-Q4', 'BATCH-1796385337472-j909-Q2', 'QS-1794985485623-61',
+          'BATCH-1796387244885-cn6h-Q7', 'BATCH-1796385337472-j909-Q7', 'BATCH-1796386563551-9lca-Q48',
+          'QS-1794985410313-21', 'BATCH-1796387245716-zeeb-Q6', 'QS-1794985410313-47',
+          'QS-1794991668106-6', 'QS-1794991457499-4', 'QS-1794985541207-104',
+          'BATCH-1796386563551-9lca-Q47', 'QS-1794991457499-26', 'BATCH-1796384485040-5ogy-Q5'
+        ]
+      },
+      'ภาษาไทย': {
+        enabled: true,
+        label: 'ภาษาไทย',
+        subtitle: 'คัดกรองครบ 3 สาระที่มี',
+        questionIds: [
+          'BATCH-1796802489874-22hk-Q33', 'BATCH-1796802945151-o9aq-Q20', 'BATCH-1796802946131-wuq9-Q1',
+          'BATCH-1796803324294-yk19-Q28', 'BATCH-1796803325161-vd47-Q23', 'BATCH-1796803588571-hhde-Q37',
+          'BATCH-1796802489874-22hk-Q31', 'BATCH-1796802945151-o9aq-Q27', 'BATCH-1796802946131-wuq9-Q17',
+          'BATCH-1796803324294-yk19-Q3', 'BATCH-1796803588571-hhde-Q20', 'BATCH-1796802946131-wuq9-Q3',
+          'BATCH-1796803324294-yk19-Q20', 'BATCH-1796803325161-vd47-Q38', 'BATCH-1796803588571-hhde-Q5'
+        ]
+      },
+      'คณิตศาสตร์': {
+        enabled: true,
+        label: 'คณิตศาสตร์',
+        subtitle: 'คัดกรองครบ 3 สาระที่มี',
+        questionIds: [
+          'BATCH-1796804126008-jouq-Q36', 'BATCH-1796804447068-s037-Q3', 'BATCH-1796804126008-jouq-Q4',
+          'BATCH-1796804447068-s037-Q20', 'BATCH-1796804126008-jouq-Q31', 'BATCH-1796804447068-s037-Q38',
+          'BATCH-1796804126008-jouq-Q42', 'BATCH-1796804447068-s037-Q2', 'BATCH-1796804126008-jouq-Q27',
+          'BATCH-1796804447068-s037-Q31', 'BATCH-1796804126008-jouq-Q25', 'BATCH-1796804447068-s037-Q29',
+          'BATCH-1796804126008-jouq-Q28', 'BATCH-1796804126008-jouq-Q40', 'BATCH-1796804447068-s037-Q41'
+        ]
+      },
+      'วิทยาศาสตร์': {
+        enabled: true,
+        label: 'วิทยาศาสตร์',
+        subtitle: 'คัดกรองชีวภาพ-กายภาพ',
+        questionIds: [
+          'BATCH-1796804752062-vzam-Q30', 'BATCH-1796804752987-slot-Q18', 'BATCH-1796804752062-vzam-Q31',
+          'BATCH-1796804752987-slot-Q19', 'BATCH-1796804752062-vzam-Q39', 'BATCH-1796804752987-slot-Q21',
+          'BATCH-1796804752062-vzam-Q45', 'BATCH-1796804752987-slot-Q25', 'BATCH-1796804752987-slot-Q30',
+          'BATCH-1796804752987-slot-Q8', 'BATCH-1796804752062-vzam-Q1', 'BATCH-1796804752987-slot-Q42',
+          'BATCH-1796804752987-slot-Q40', 'BATCH-1796804752987-slot-Q43', 'BATCH-1796804752987-slot-Q39'
+        ]
+      },
+      'ภาษาอังกฤษ': {
+        enabled: true,
+        label: 'ภาษาอังกฤษ',
+        subtitle: 'คัดกรองครบ 3 สาระที่มี',
+        questionIds: [
+          'BATCH-1796800500248-ezu9-Q31', 'BATCH-1796800501425-4td4-Q24', 'BATCH-1796801107389-xt1m-Q19',
+          'BATCH-1796800500248-ezu9-Q33', 'BATCH-1796800501425-4td4-Q21', 'BATCH-1796801107389-xt1m-Q17',
+          'BATCH-1796800500248-ezu9-Q30', 'BATCH-1796801107389-xt1m-Q25', 'BATCH-1796801388183-atav-Q5',
+          'BATCH-1796801582843-y82p-Q5', 'BATCH-1796801107389-xt1m-Q27', 'BATCH-1796801388183-atav-Q14',
+          'BATCH-1796801747088-imtz-Q18', 'BATCH-1796801388183-atav-Q15', 'BATCH-1796801747088-imtz-Q19'
         ]
       },
       'ประถมศึกษา': { enabled: false, label: 'ประถมศึกษา', subtitle: 'กำลังจัดเตรียม', questionIds: [] },
-      'ภาษาไทย': { enabled: false, label: 'ภาษาไทย', subtitle: 'กำลังจัดเตรียม', questionIds: [] },
-      'คณิตศาสตร์': { enabled: false, label: 'คณิตศาสตร์', subtitle: 'กำลังจัดเตรียม', questionIds: [] },
-      'วิทยาศาสตร์': { enabled: false, label: 'วิทยาศาสตร์', subtitle: 'กำลังจัดเตรียม', questionIds: [] },
-      'ภาษาอังกฤษ': { enabled: false, label: 'ภาษาอังกฤษ', subtitle: 'กำลังจัดเตรียม', questionIds: [] },
       'ปฐมวัย': { enabled: false, label: 'ปฐมวัย', subtitle: 'กำลังจัดเตรียม', questionIds: [] }
     }
   },
@@ -5234,18 +5317,72 @@ const QUIZSILO_FLAGSHIP_MANIFESTS = {
         label: 'สังคมศึกษา',
         subtitle: 'คัดกรองครบ 6 สาระหลัก',
         questionIds: [
-          'QS-1794991668106-24', 'QS-1794985410313-10', 'BATCH-1796387244885-cn6h-Q5', 'BATCH-1796386563551-9lca-Q1',
-          'QS-1794991668106-8', 'BATCH-1796385337472-j909-Q8', 'QS-1794985485623-82', 'QS-1794985410313-12',
-          'BATCH-1796386563551-9lca-Q22', 'BATCH-1796386563551-9lca-Q24', 'BATCH-1796387245716-zeeb-Q1', 'BATCH-1796387245716-zeeb-Q2',
-          'QS-1794985410313-13', 'BATCH-1796387244885-cn6h-Q3', 'BATCH-1796385337472-j909-Q13', 'QS-1794985541207-103',
-          'BATCH-1796387244885-cn6h-Q2', 'QS-1794991668106-2', 'BATCH-1796384485040-5ogy-Q3', 'BATCH-1796384485040-5ogy-Q2'
+          'BATCH-1796386563551-9lca-Q49', 'QS-1794985410313-10', 'BATCH-1796387244885-cn6h-Q5',
+          'BATCH-1796386563551-9lca-Q1', 'QS-1794991668106-8', 'BATCH-1796385337472-j909-Q8',
+          'QS-1794985485623-82', 'QS-1794985410313-12', 'BATCH-1796386563551-9lca-Q22',
+          'BATCH-1796386563551-9lca-Q24', 'BATCH-1796387245716-zeeb-Q1', 'BATCH-1796387245716-zeeb-Q2',
+          'QS-1794985410313-13', 'BATCH-1796387244885-cn6h-Q3', 'BATCH-1796385337472-j909-Q13',
+          'QS-1794985541207-103', 'BATCH-1796386563551-9lca-Q50', 'QS-1794991668106-2',
+          'BATCH-1796384485040-5ogy-Q3', 'BATCH-1796384485040-5ogy-Q2'
+        ]
+      },
+      'ภาษาไทย': {
+        enabled: true,
+        label: 'ภาษาไทย',
+        subtitle: 'คัดกรองครบ 3 สาระที่มี',
+        questionIds: [
+          'BATCH-1796802489874-22hk-Q34', 'BATCH-1796802945151-o9aq-Q19', 'BATCH-1796803324294-yk19-Q30',
+          'BATCH-1796803325161-vd47-Q24', 'BATCH-1796803588571-hhde-Q36', 'BATCH-1796802489874-22hk-Q30',
+          'BATCH-1796802945151-o9aq-Q21', 'BATCH-1796803324294-yk19-Q29', 'BATCH-1796803325161-vd47-Q22',
+          'BATCH-1796803588571-hhde-Q38', 'BATCH-1796802945151-o9aq-Q25', 'BATCH-1796802946131-wuq9-Q16',
+          'BATCH-1796803324294-yk19-Q2', 'BATCH-1796803588571-hhde-Q21', 'BATCH-1796802945151-o9aq-Q28',
+          'BATCH-1796802946131-wuq9-Q26', 'BATCH-1796803324294-yk19-Q39', 'BATCH-1796803325161-vd47-Q37',
+          'BATCH-1796803588571-hhde-Q3', 'BATCH-1796802946131-wuq9-Q4'
+        ]
+      },
+      'คณิตศาสตร์': {
+        enabled: true,
+        label: 'คณิตศาสตร์',
+        subtitle: 'คัดกรองครบ 3 สาระที่มี',
+        questionIds: [
+          'BATCH-1796804126008-jouq-Q30', 'BATCH-1796804447068-s037-Q39', 'BATCH-1796804126008-jouq-Q43',
+          'BATCH-1796804447068-s037-Q19', 'BATCH-1796804126008-jouq-Q3', 'BATCH-1796804447068-s037-Q4',
+          'BATCH-1796804126008-jouq-Q44', 'BATCH-1796804447068-s037-Q18', 'BATCH-1796804126008-jouq-Q2',
+          'BATCH-1796804447068-s037-Q40', 'BATCH-1796804126008-jouq-Q45', 'BATCH-1796804126008-jouq-Q24',
+          'BATCH-1796804447068-s037-Q32', 'BATCH-1796804126008-jouq-Q29', 'BATCH-1796804447068-s037-Q28',
+          'BATCH-1796804126008-jouq-Q22', 'BATCH-1796804447068-s037-Q33', 'BATCH-1796804126008-jouq-Q32',
+          'BATCH-1796804126008-jouq-Q41', 'BATCH-1796804447068-s037-Q42'
+        ]
+      },
+      'วิทยาศาสตร์': {
+        enabled: true,
+        label: 'วิทยาศาสตร์',
+        subtitle: 'คัดกรองชีวภาพ-กายภาพ',
+        questionIds: [
+          'BATCH-1796804752987-slot-Q9', 'BATCH-1796804752062-vzam-Q33', 'BATCH-1796804752987-slot-Q24',
+          'BATCH-1796804752062-vzam-Q34', 'BATCH-1796804752987-slot-Q23', 'BATCH-1796804752062-vzam-Q32',
+          'BATCH-1796804752987-slot-Q26', 'BATCH-1796804752062-vzam-Q35', 'BATCH-1796804752987-slot-Q22',
+          'BATCH-1796804752062-vzam-Q3', 'BATCH-1796804752987-slot-Q27', 'BATCH-1796804752062-vzam-Q36',
+          'BATCH-1796804752987-slot-Q20', 'BATCH-1796804752987-slot-Q44', 'BATCH-1796804752987-slot-Q38',
+          'BATCH-1796804752987-slot-Q45', 'BATCH-1796804752987-slot-Q37', 'BATCH-1796804752987-slot-Q46',
+          'BATCH-1796804752987-slot-Q36', 'BATCH-1796804752987-slot-Q47'
+        ]
+      },
+      'ภาษาอังกฤษ': {
+        enabled: true,
+        label: 'ภาษาอังกฤษ',
+        subtitle: 'คัดกรองครบ 3 สาระที่มี',
+        questionIds: [
+          'BATCH-1796800500248-ezu9-Q34', 'BATCH-1796800501425-4td4-Q25', 'BATCH-1796801107389-xt1m-Q2',
+          'BATCH-1796800500248-ezu9-Q3', 'BATCH-1796800501425-4td4-Q20', 'BATCH-1796801107389-xt1m-Q16',
+          'BATCH-1796800500248-ezu9-Q35', 'BATCH-1796800501425-4td4-Q26', 'BATCH-1796801107389-xt1m-Q20',
+          'BATCH-1796800500248-ezu9-Q29', 'BATCH-1796801107389-xt1m-Q24', 'BATCH-1796801388183-atav-Q4',
+          'BATCH-1796801582843-y82p-Q4', 'BATCH-1796801107389-xt1m-Q28', 'BATCH-1796801388183-atav-Q6',
+          'BATCH-1796801388183-atav-Q13', 'BATCH-1796801747088-imtz-Q2', 'BATCH-1796801388183-atav-Q17',
+          'BATCH-1796801747088-imtz-Q16', 'BATCH-1796801388183-atav-Q12'
         ]
       },
       'ประถมศึกษา': { enabled: false, label: 'ประถมศึกษา', subtitle: 'กำลังจัดเตรียม', questionIds: [] },
-      'ภาษาไทย': { enabled: false, label: 'ภาษาไทย', subtitle: 'กำลังจัดเตรียม', questionIds: [] },
-      'คณิตศาสตร์': { enabled: false, label: 'คณิตศาสตร์', subtitle: 'กำลังจัดเตรียม', questionIds: [] },
-      'วิทยาศาสตร์': { enabled: false, label: 'วิทยาศาสตร์', subtitle: 'กำลังจัดเตรียม', questionIds: [] },
-      'ภาษาอังกฤษ': { enabled: false, label: 'ภาษาอังกฤษ', subtitle: 'กำลังจัดเตรียม', questionIds: [] },
       'ปฐมวัย': { enabled: false, label: 'ปฐมวัย', subtitle: 'กำลังจัดเตรียม', questionIds: [] }
     }
   }
