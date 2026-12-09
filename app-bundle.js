@@ -587,6 +587,10 @@
       if (heroCta) heroCta.classList.add('hidden');
     }
 
+    if (typeof flushPendingGuestAttemptSync === 'function' && currentUserProfile && !currentUserProfile.isGuest && currentUserProfile.uuid && !window._isAuthSyncing) {
+      flushPendingGuestAttemptSync();
+    }
+
     const tabAdmin = document.getElementById('tab-admin');
     if (tabAdmin) {
       if (currentUserProfile && (currentUserProfile.role === 'admin' || currentUserProfile.role === 'assistant_admin')) {
@@ -618,6 +622,10 @@
     const textEl = document.getElementById('auth-sync-loading-text');
     const skeleton = document.getElementById('dash-auth-loading-skeleton');
     const welcomeCard = document.getElementById('dash-welcome-card');
+    if (typeof flushPendingGuestAttemptSync === 'function' && currentUserProfile && !currentUserProfile.isGuest && currentUserProfile.uuid && !window._isAuthSyncing) {
+      flushPendingGuestAttemptSync();
+    }
+
     const tabAdmin = document.getElementById('tab-admin');
 
     if (show) {
@@ -714,25 +722,8 @@
       updateNavbarProfile();
 
       // Check if there is a pending attempt to sync from Guest session!
-      const pendingRaw = localStorage.getItem('quizsilo_pending_attempt_sync');
-      if (pendingRaw) {
-        try {
-          const pending = JSON.parse(pendingRaw);
-          localStorage.removeItem('quizsilo_pending_attempt_sync');
-          google.script.run
-            .withSuccessHandler(() => {
-              showToast('success', `🎉 บันทึกผลสอบ "${pending.batchName}" (${pending.correct || pending.score}/${pending.total}) ลงแดชบอร์ดของคุณเรียบร้อยแล้ว!`, 5000);
-            })
-            .recordExamAttempt(
-              pending.batchId,
-              pending.results,
-              pending.timeStr,
-              currentUserProfile,
-              pending.batchName
-            );
-        } catch (e) {
-          console.error('Failed to sync pending attempt:', e);
-        }
+      if (typeof flushPendingGuestAttemptSync === 'function') {
+        flushPendingGuestAttemptSync();
       }
 
       // Migrate any guest in-progress draft sessions to the logged-in user profile
@@ -882,23 +873,51 @@
       window.pendingDirectQuizParam = directQuizParam;
     }
 
-    // Routing decision: สมาชิกเก่าเข้า Dashboard / ผู้ใช้ใหม่หรือยังไม่ล็อกอินไป Landing Page
+    // Routing decision: ปิด Landing Page ชั่วคราว — ผู้ใช้ทุกคนเข้าสู่หน้าคลังข้อสอบกลางเป็นหน้าแรกทันที
     const hash = window.location.hash;
-    const isAuthRedirect = hash.includes('access_token=') || hash.includes('refresh_token=');
-    const isRegisteredMember = currentUserProfile && !currentUserProfile.isGuest && currentUserProfile.uuid;
-
-    if (directQuizParam) {
-      switchPage('library');
-    } else if (isAuthRedirect || isRegisteredMember) {
-      switchPage('dashboard');
-    } else if (hash === '#library') {
-      switchPage('library');
-    } else if (hash === '#dashboard') {
+    if (hash === '#dashboard') {
       switchPage('dashboard');
     } else {
-      switchPage('landing');
+      switchPage('library');
     }
   });
+
+  function flushPendingGuestAttemptSync() {
+    if (!currentUserProfile || currentUserProfile.isGuest || !currentUserProfile.uuid) return;
+    let pendingRaw = null;
+    try {
+      pendingRaw = localStorage.getItem('quizsilo_pending_attempt_sync');
+    } catch (_) {}
+    if (!pendingRaw) return;
+    try {
+      const pending = JSON.parse(pendingRaw);
+      localStorage.removeItem('quizsilo_pending_attempt_sync');
+      if (!pending || !Array.isArray(pending.results)) return;
+      if (pending.isFlagship && typeof saveLatestFlagshipSummaryCache === 'function') {
+        saveLatestFlagshipSummaryCache(pending);
+      }
+      if (typeof _masteryAnalyticsCache !== 'undefined') _masteryAnalyticsCache = null;
+      google.script.run
+        .withSuccessHandler(() => {
+          if (typeof _masteryAnalyticsCache !== 'undefined') _masteryAnalyticsCache = null;
+          if (typeof renderFlagshipHeroSlot === 'function') renderFlagshipHeroSlot();
+          if (typeof loadUserDashboard === 'function') {
+            const dashPage = document.getElementById('page-dashboard');
+            if (dashPage && !dashPage.classList.contains('hidden')) loadUserDashboard(true);
+          }
+          showToast('success', `🎉 บันทึกผลสอบ "${pending.batchName}" (${pending.correct || pending.score}/${pending.total}) ลงบัญชีของคุณเรียบร้อยแล้ว!`, 5000);
+        })
+        .recordExamAttempt(
+          pending.batchId,
+          pending.results,
+          pending.timeStr,
+          currentUserProfile,
+          pending.batchName
+        );
+    } catch (e) {
+      console.error('Failed to sync pending attempt:', e);
+    }
+  }
 
 
   // ---- ข้อ 8: Toast Notification Helper ----
@@ -988,7 +1007,7 @@
 
   function handleLogoClick() {
     if (!document.getElementById('page-exam').classList.contains('hidden')) return;
-    switchPage('landing');
+    switchPage('library');
   }
 
   function handleLandingLogoClick() {
@@ -1030,6 +1049,7 @@
   }
 
   function switchPage(page) {
+    if (page === 'landing') page = 'library';
     const pageLanding = document.getElementById('page-landing');
     const pageLib = document.getElementById('page-library');
     const pageUp = document.getElementById('page-upload');
@@ -1041,6 +1061,10 @@
     const tabLib = document.getElementById('tab-library');
     const tabUp = document.getElementById('tab-upload');
     const tabDash = document.getElementById('tab-dashboard');
+    if (typeof flushPendingGuestAttemptSync === 'function' && currentUserProfile && !currentUserProfile.isGuest && currentUserProfile.uuid && !window._isAuthSyncing) {
+      flushPendingGuestAttemptSync();
+    }
+
     const tabAdmin = document.getElementById('tab-admin');
     const mainNav = document.getElementById('main-nav');
     const appHeader = document.getElementById('app-header');
@@ -3477,9 +3501,26 @@
   }
 
 
+  let _hasLoadedBatchesOnce = false;
+  let _publicPoolLoadInFlight = false;
+
+  function getPublicPoolSkeletonHtml() {
+    const cardSkel = `
+      <div class="bg-white rounded-2xl border border-slate-200/85 p-4 space-y-3 animate-pulse">
+        <div class="flex justify-between gap-3"><div class="h-4 w-44 bg-slate-200 rounded-lg"></div><div class="h-5 w-12 bg-slate-200 rounded-lg"></div></div>
+        <div class="h-2 w-full bg-slate-100 rounded-full"></div>
+        <div class="grid grid-cols-2 gap-2"><div class="h-10 bg-slate-100 rounded-xl col-span-2"></div></div>
+      </div>
+    `;
+    return `<div class="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4 items-start">${cardSkel.repeat(6)}</div>`;
+  }
+
   function renderLibraryAnalyticsChart() {
     const isAdmin = currentUserProfile && currentUserProfile.role === 'admin';
     const verifiedBatches = (allBatches || []).filter(b => checkBatchAllVerified(b) && (isAdmin || !b.isHidden));
+    if (!_hasLoadedBatchesOnce && verifiedBatches.length === 0) {
+      return;
+    }
     let totalQuestions = 0;
     const catMap = {};
 
@@ -3590,9 +3631,13 @@
     // Load global announcement for Library hero banner
     loadGlobalAnnouncement();
     syncCloudDraftsToLocal(Boolean(showSpinner));
+    if (!isPublicLibraryAdmin() || libraryViewMode === 'pool') {
+      loadPublicPoolView(Boolean(showSpinner));
+    }
 
     google.script.run
       .withSuccessHandler(batches => {
+        _hasLoadedBatchesOnce = true;
         const rIcon = document.getElementById('refresh-lib-icon');
         if (rIcon) rIcon.classList.remove('animate-spin');
         const dIcon = document.getElementById('dash-refresh-icon');
@@ -3813,15 +3858,15 @@
       return;
     }
 
-    container.innerHTML = `
-      <div class="bg-white rounded-2xl border border-slate-200/90 p-10 text-center text-slate-500 text-xs shadow-xs">
-        <i data-lucide="loader-2" class="w-6 h-6 animate-spin text-brand-500 mx-auto mb-2"></i>
-        <span>กำลังจัดเตรียมคลังข้อสอบตามหมวดหมู่...</span>
-      </div>`;
+    if (_publicPoolLoadInFlight && !forceRefresh) return;
+    _publicPoolLoadInFlight = true;
+
+    container.innerHTML = getPublicPoolSkeletonHtml();
     if (typeof lucide !== 'undefined') lucide.createIcons();
 
     google.script.run
       .withSuccessHandler(res => {
+        _publicPoolLoadInFlight = false;
         if (!res || !res.success) {
           container.innerHTML = `<div class="bg-white rounded-2xl border border-rose-200 p-8 text-center text-rose-600 text-xs font-bold">โหลดคลังไม่สำเร็จ: ${escapeHtml(res?.message || 'ลองใหม่อีกครั้ง')}</div>`;
           return;
@@ -3832,6 +3877,7 @@
         renderPublicPoolView(res);
       })
       .withFailureHandler(err => {
+        _publicPoolLoadInFlight = false;
         container.innerHTML = `<div class="bg-white rounded-2xl border border-rose-200 p-8 text-center text-rose-600 text-xs font-bold">เกิดข้อผิดพลาด: ${escapeHtml(err?.message || err)}</div>`;
       })
       .getUserMasteryAnalytics(currentUserProfile, 'public');
@@ -5316,7 +5362,33 @@ function saveLatestFlagshipSummaryCache(attemptObj) {
       savedAt: new Date().toISOString()
     };
     localStorage.setItem(_getFlagshipSummaryStorageKey(), JSON.stringify(compact));
+    // Auto-collapse hero banner on Library once the user finishes a Flagship exam
+    localStorage.setItem(_getFlagshipHeroCollapseKey(), 'true');
   } catch (_) {}
+}
+
+function _getFlagshipHeroCollapseKey() {
+  const uid = typeof currentUserProfile !== 'undefined' && currentUserProfile?.uuid
+    ? currentUserProfile.uuid
+    : 'guest';
+  return `quizsilo_flagship_hero_collapsed_${uid}`;
+}
+
+function isFlagshipHeroCollapsed(hasCompleted, hasActiveDraft) {
+  try {
+    const stored = localStorage.getItem(_getFlagshipHeroCollapseKey());
+    if (stored === 'true') return true;
+    if (stored === 'false') return false;
+  } catch (_) {}
+  if (hasActiveDraft) return false;
+  return Boolean(hasCompleted);
+}
+
+function toggleFlagshipHeroCollapse(forceCollapsed) {
+  try {
+    localStorage.setItem(_getFlagshipHeroCollapseKey(), forceCollapsed ? 'true' : 'false');
+  } catch (_) {}
+  renderFlagshipHeroSlot();
 }
 
 function getLatestFlagshipSummaryCache() {
@@ -5385,6 +5457,80 @@ function getFlagshipHeroCardHtml() {
   const cachedSummary = getLatestFlagshipSummaryCache();
   const latestAtt = latestFromHistory[0] || null;
   const allFlagshipIds = latestFromHistory.map(a => a.id).filter(Boolean);
+  const hasCompleted = Boolean(latestAtt || cachedSummary);
+  const isCollapsed = isFlagshipHeroCollapsed(hasCompleted, Boolean(activeDraftInfo));
+
+  // Auto-collapsed or user-collapsed slim bar
+  if (isCollapsed) {
+    let statusBadgeHtml = '<span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-white/15 text-indigo-100 border border-white/20">30 / 60 / 80 ข้อ</span>';
+    let quickBtnHtml = `
+      <button type="button" onclick="openFlagshipExamModal('${FLAGSHIP_DEFAULT_ID}')"
+        class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-gradient-to-r from-amber-300 to-amber-400 hover:from-amber-200 hover:to-amber-300 text-slate-950 shadow-xs cursor-pointer inline-flex items-center gap-1 whitespace-nowrap">
+        <i data-lucide="rocket" class="w-3.5 h-3.5"></i>
+        <span>เริ่มจำลองสอบ</span>
+      </button>
+    `;
+
+    if (activeDraftInfo) {
+      const { flagshipId, draft } = activeDraftInfo;
+      const m = getFlagshipManifest(flagshipId);
+      const totalQ = Number(draft.totalQuestions || m.size);
+      const draftAnswered = Object.keys(draft.answers || {}).length;
+      statusBadgeHtml = `<span class="px-2 py-0.5 rounded-full text-[10.5px] font-extrabold bg-amber-400/20 text-amber-200 border border-amber-300/40 tabular-nums">ทำค้างไว้ ${draftAnswered}/${totalQ} ข้อ</span>`;
+      quickBtnHtml = `
+        <button type="button" onclick="startFlagshipExam('${flagshipId}', '${escapeHtml(majorKey)}')"
+          class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-xs cursor-pointer inline-flex items-center gap-1 whitespace-nowrap">
+          <i data-lucide="play" class="w-3.5 h-3.5 fill-slate-950"></i>
+          <span>ทำต่อเลย</span>
+        </button>
+      `;
+    } else if (hasCompleted) {
+      const score = latestAtt ? Number(latestAtt.correct || 0) : Number(cachedSummary.correct || 0);
+      const total = latestAtt ? Number(latestAtt.totalQuestions || 30) : Number(cachedSummary.total || 30);
+      const pct = latestAtt
+        ? Number(latestAtt.percentNum != null ? latestAtt.percentNum : parseFloat(latestAtt.percent) || 0)
+        : Number(cachedSummary.pct || 0);
+      const attId = latestAtt?.id || cachedSummary?.id || '';
+      const diagAction = attId
+        ? `openFlagshipDiagnosticFromHistory('${attId}', '${escapeHtml(JSON.stringify(allFlagshipIds))}')`
+        : `openLatestFlagshipDiagnosticReport()`;
+      statusBadgeHtml = `<span class="px-2 py-0.5 rounded-full text-[10.5px] font-extrabold ${pct >= 60 ? 'bg-emerald-400/20 text-emerald-200 border border-emerald-300/40' : 'bg-white/15 text-amber-200 border border-white/20'} tabular-nums">ล่าสุด ${score}/${total} (${pct.toFixed(0)}%)</span>`;
+      quickBtnHtml = `
+        <button type="button" onclick="${diagAction}"
+          class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-white hover:bg-indigo-50 text-indigo-700 shadow-xs cursor-pointer inline-flex items-center gap-1 whitespace-nowrap">
+          <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>
+          <span>วิเคราะห์ผล</span>
+        </button>
+        <button type="button" onclick="openFlagshipExamModal('${FLAGSHIP_DEFAULT_ID}')"
+          class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-xs cursor-pointer whitespace-nowrap">
+          สอบใหม่
+        </button>
+      `;
+    }
+
+    return `
+      <div class="bg-gradient-to-r from-indigo-700 via-brand-600 to-violet-700 text-white rounded-2xl px-3.5 py-2.5 sm:px-4 sm:py-2.5 shadow-sm border border-indigo-400/30 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
+            <i data-lucide="trophy" class="w-4 h-4 text-amber-300"></i>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap min-w-0">
+            <span class="text-xs sm:text-sm font-extrabold text-white truncate">Flagship Mock Exam — สพฐ. ครูผู้ช่วย 2568</span>
+            ${statusBadgeHtml}
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0 ml-auto">
+          ${quickBtnHtml}
+          <button type="button" onclick="toggleFlagshipHeroCollapse(false)"
+            class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-white/10 hover:bg-white/20 text-indigo-100 border border-white/20 cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+            title="ขยายการ์ด Flagship">
+            <span>ขยาย</span>
+            <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+      </div>
+    `;
+  }
 
   let ctaBoxHtml = '';
   if (activeDraftInfo) {
@@ -5490,10 +5636,15 @@ function getFlagshipHeroCardHtml() {
             <i data-lucide="trophy" class="w-5 h-5 sm:w-7 sm:h-7 text-amber-300"></i>
           </div>
           <div class="min-w-0 space-y-1.5">
-            <div class="flex items-center gap-2 flex-wrap">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
               <span class="px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold bg-amber-400/20 text-amber-200 border border-amber-300/40 inline-flex items-center gap-1">
                 <span>🎯 วัดระดับก่อนลงสนามจริง • สัดส่วน สพฐ.</span>
               </span>
+              <button type="button" onclick="toggleFlagshipHeroCollapse(true)"
+                class="lg:hidden px-2 py-0.5 rounded-lg text-[11px] font-bold bg-white/10 hover:bg-white/20 text-indigo-100 border border-white/20 cursor-pointer inline-flex items-center gap-1">
+                <span>ย่อเก็บ</span>
+                <i data-lucide="chevron-up" class="w-3 h-3"></i>
+              </button>
             </div>
 
             <h2 class="text-sm sm:text-lg font-extrabold text-white leading-snug tracking-tight">
@@ -5508,7 +5659,15 @@ function getFlagshipHeroCardHtml() {
           </div>
         </div>
 
-        ${ctaBoxHtml}
+        <div class="flex items-center gap-2 shrink-0">
+          ${ctaBoxHtml}
+          <button type="button" onclick="toggleFlagshipHeroCollapse(true)"
+            class="hidden lg:inline-flex items-center gap-1 px-2.5 py-2 rounded-xl text-[11px] font-bold bg-white/10 hover:bg-white/20 text-indigo-100 border border-white/20 transition-colors cursor-pointer self-start"
+            title="ย่อการ์ดเพื่อประหยัดพื้นที่">
+            <span>ย่อเก็บ</span>
+            <i data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
       </div>
     </div>
   `;
@@ -6276,10 +6435,29 @@ function reviewFlagshipAttemptInExamRoom() {
     .getQuestionsByIds(qIds);
 }
 
+function promptGuestLoginToSaveFlagship() {
+  const payload = _currentDiagAttempt || window.lastCompletedExamAttempt;
+  if (payload) {
+    try {
+      localStorage.setItem('quizsilo_pending_attempt_sync', JSON.stringify(payload));
+    } catch (_) {}
+  }
+  closeFlagshipDiagnosticModal();
+  if (typeof openAuthModal === 'function') {
+    openAuthModal('signup');
+  } else if (typeof handleGoogleLogin === 'function') {
+    handleGoogleLogin();
+  }
+  if (typeof showToast === 'function') {
+    showToast('info', 'เข้าสู่ระบบหรือสมัครฟรี ระบบจะบันทึกผลสอบและกราฟวิเคราะห์ชุดนี้ให้อัตโนมัติครับ');
+  }
+}
+
 function openFlagshipDiagnosticModal(attemptObj, allAttemptIds = []) {
   if (!attemptObj) return;
   _currentDiagAttempt = attemptObj;
   _currentDiagAllIds = Array.isArray(allAttemptIds) ? allAttemptIds : [];
+  const isGuest = !currentUserProfile || currentUserProfile.isGuest || !currentUserProfile.uuid;
 
   const diag = computeFlagshipDiagnostics(attemptObj);
   const flagshipId = resolveFlagshipIdFromAttempt(attemptObj, diag.totalQuestions);
@@ -6380,6 +6558,25 @@ function openFlagshipDiagnosticModal(attemptObj, allAttemptIds = []) {
     : '';
 
   const wrongCount = diag.wrongQuestionIds.length;
+  const guestPromptHtml = isGuest ? `
+    <div class="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-amber-50 via-indigo-50/70 to-amber-50 border-2 border-amber-300/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-start gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 border border-amber-200 flex items-center justify-center shrink-0">
+          <i data-lucide="bookmark-check" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="text-xs sm:text-sm font-extrabold text-slate-900">บันทึกผลสอบและรายงานจุดอ่อนชุดนี้ไว้ดูพัฒนาการฟรี!</div>
+          <div class="text-[11.5px] text-slate-600 mt-0.5 leading-relaxed">เข้าสู่ระบบด้วย Google หรือสมัครสมาชิกฟรี ระบบจะเก็บคะแนน ประวัติ และคิวซ่อมข้อผิดของรอบนี้เข้าบัญชีของคุณทันทีโดยไม่ต้องทำใหม่</div>
+        </div>
+      </div>
+      <button type="button" onclick="promptGuestLoginToSaveFlagship()"
+        class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-brand-600 hover:from-indigo-700 hover:to-brand-700 text-white text-xs font-extrabold shadow-sm cursor-pointer inline-flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap">
+        <i data-lucide="log-in" class="w-4 h-4"></i>
+        <span>เข้าสู่ระบบ / บันทึกสถิติ</span>
+      </button>
+    </div>
+  ` : '';
+
   const host = ensureFlagshipModalHost('modal-flagship-diagnostic');
   host.innerHTML = `
     <div class="bg-slate-50 rounded-3xl border border-slate-200 shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
@@ -6427,6 +6624,8 @@ function openFlagshipDiagnosticModal(attemptObj, allAttemptIds = []) {
           </div>
         </div>
 
+        ${guestPromptHtml}
+
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
             <div class="flex items-center justify-between">
@@ -6459,11 +6658,19 @@ function openFlagshipDiagnosticModal(attemptObj, allAttemptIds = []) {
             <span>สอบชุดนี้อีกครั้ง</span>
           </button>
         </div>
-        <button type="button" onclick="startFlagshipWrongRepairDrill()" ${wrongCount === 0 ? 'disabled' : ''}
-          class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-xs sm:text-sm font-extrabold shadow-xs cursor-pointer inline-flex items-center gap-1.5">
-          <i data-lucide="wrench" class="w-4 h-4"></i>
-          <span>${wrongCount > 0 ? `ซ่อมข้อที่ผิดเฉพาะชุดนี้ (${wrongCount} ข้อ)` : 'ตอบถูกครบทั้งหมด! 🎉'}</span>
-        </button>
+        <div class="flex flex-wrap items-center gap-2">
+          ${isGuest ? `
+            <button type="button" onclick="promptGuestLoginToSaveFlagship()"
+              class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-brand-600 hover:from-indigo-700 hover:to-brand-700 text-white text-xs sm:text-sm font-extrabold shadow-sm cursor-pointer inline-flex items-center gap-1.5">
+              <i data-lucide="log-in" class="w-4 h-4"></i>
+              <span>เข้าสู่ระบบเพื่อบันทึกผล</span>
+            </button>` : ''}
+          <button type="button" onclick="startFlagshipWrongRepairDrill()" ${wrongCount === 0 ? 'disabled' : ''}
+            class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-xs sm:text-sm font-extrabold shadow-xs cursor-pointer inline-flex items-center gap-1.5">
+            <i data-lucide="wrench" class="w-4 h-4"></i>
+            <span>${wrongCount > 0 ? `ซ่อมข้อที่ผิดเฉพาะชุดนี้ (${wrongCount} ข้อ)` : 'ตอบถูกครบทั้งหมด! 🎉'}</span>
+          </button>
+        </div>
       </div>
     </div>
   `;
@@ -6472,6 +6679,8 @@ function openFlagshipDiagnosticModal(attemptObj, allAttemptIds = []) {
 }
 
 window.renderFlagshipHeroSlot = renderFlagshipHeroSlot;
+window.toggleFlagshipHeroCollapse = toggleFlagshipHeroCollapse;
+window.promptGuestLoginToSaveFlagship = promptGuestLoginToSaveFlagship;
 window.getFlagshipHeroCardHtml = getFlagshipHeroCardHtml;
 window.getFlagshipTimeLimitByBatchId = getFlagshipTimeLimitByBatchId;
 window.openFlagshipExamModal = openFlagshipExamModal;
