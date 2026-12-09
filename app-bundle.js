@@ -9127,8 +9127,9 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     if (!expBox) return;
     const parsed = typeof window !== 'undefined' && typeof window.parseAiExplanationPayload === 'function'
       ? window.parseAiExplanationPayload(rawExplanation)
-      : { provider: '', label: '', body: String(rawExplanation || ''), sources: [] };
+      : { provider: '', label: '', status: '', dbAnswer: '', aiAnswer: '', disputeMode: '', disputeSummary: '', body: String(rawExplanation || ''), sources: [] };
 
+    const isAdminOrAssistant = currentUserProfile && (currentUserProfile.role === 'admin' || currentUserProfile.role === 'assistant_admin');
     const badgeStyle = parsed.provider === 'perplexity'
       ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
       : parsed.provider === 'gemini'
@@ -9141,6 +9142,33 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     const badgeText = parsed.label
       ? `เฉลยโดย ${parsed.label}`
       : 'คำอธิบายเฉลย (AI Tutor)';
+
+    const verifiedBadgeHtml = parsed.status === 'verified'
+      ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60">
+           <i data-lucide="shield-check" class="w-3 h-3"></i>
+           <span>ยืนยันตรงกับเฉลย</span>
+         </span>`
+      : '';
+
+    const disputeBannerHtml = parsed.status === 'disputed'
+      ? `<div class="p-3 rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/70 text-xs space-y-1.5">
+           <div class="flex items-center justify-between gap-2 flex-wrap">
+             <div class="flex items-center gap-1.5 font-extrabold text-amber-900 dark:text-amber-200">
+               <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0"></i>
+               <span>${parsed.disputeMode === 'both_agree' ? 'AI 2 ตัวตรวจพบว่าเฉลยข้อนี้อาจคลาดเคลื่อน' : 'ข้อนี้มีความเห็นต่างระหว่าง AI และเฉลยในระบบ'}</span>
+             </div>
+             ${isAdminOrAssistant ? `
+               <button type="button" onclick="openExamQuickEditDrawer()"
+                 class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors">
+                 <i data-lucide="pencil" class="w-3 h-3"></i>
+                 <span>แก้ไขเฉลยข้อนี้</span>
+               </button>` : ''}
+           </div>
+           <div class="text-[11px] text-amber-800 dark:text-amber-300/90 leading-snug">
+             เฉลยในระบบ: <b>ข้อ ${escapeHtml(parsed.dbAnswer || '-')}</b> • ผลวิเคราะห์ AI: <b>${escapeHtml(parsed.disputeSummary || ('ข้อ ' + (parsed.aiAnswer || '-')))}</b> • ส่งแจ้งแอดมินตรวจสอบอัตโนมัติแล้ว
+           </div>
+         </div>`
+      : '';
 
     const sourcesHtml = Array.isArray(parsed.sources) && parsed.sources.length > 0
       ? `
@@ -9161,11 +9189,13 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       : '';
 
     expBox.innerHTML = `
-      <div class="flex items-center justify-between gap-2 flex-wrap">
+      ${disputeBannerHtml}
+      <div class="flex items-center gap-2 flex-wrap">
         <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${badgeStyle}">
           <i data-lucide="${badgeIcon}" class="w-3 h-3"></i>
           <span>${escapeHtml(badgeText)}</span>
         </span>
+        ${verifiedBadgeHtml}
       </div>
       <div class="whitespace-pre-line leading-relaxed text-slate-700 dark:text-slate-300">${escapeHtml(parsed.body)}</div>
       ${sourcesHtml}
@@ -9256,7 +9286,11 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         if (window.lucide) lucide.createIcons();
         Swal.fire('ไม่สามารถขอคำอธิบายได้', err?.message || 'เกิดข้อผิดพลาดในการเชื่อมต่อ AI', 'error');
       })
-      .generateExplanation(q.row || 0, q, { provider, forceRegenerate });
+      .generateExplanation(q.row || 0, q, {
+        provider,
+        forceRegenerate,
+        batchId: q.originBatchId || q.batchId || (currentExamBatch && !currentExamBatch.isVirtual ? currentExamBatch.batchId : '')
+      });
   }
 
   if (typeof document !== 'undefined' && !window._aiTutorOutsideClickBound) {

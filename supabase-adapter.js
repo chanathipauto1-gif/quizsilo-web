@@ -226,12 +226,35 @@ function parseAiExplanationPayload(rawText) {
   let body = String(rawText || '').trim();
   let provider = '';
   let label = '';
+  let status = '';
+  let dbAnswer = '';
+  let aiAnswer = '';
+  let disputeMode = '';
+  let disputeSummary = '';
   const sources = [];
 
-  const metaMatch = body.match(/^\[\[AI_META:([^|\]]+)\|([^\]]+)\]\]\s*\n?/);
+  const metaMatch = body.match(/^\[\[AI_META:([^\]]+)\]\]\s*\n?/);
   if (metaMatch) {
-    provider = String(metaMatch[1] || '').trim().toLowerCase();
-    label = String(metaMatch[2] || '').trim();
+    const parts = String(metaMatch[1] || '').split('|');
+    provider = String(parts[0] || '').trim().toLowerCase();
+    label = String(parts[1] || '').trim();
+    const maybeStatus = String(parts[2] || '').trim().toLowerCase();
+    if (maybeStatus === 'verified' || maybeStatus === 'disputed') {
+      status = maybeStatus;
+    }
+    for (let i = 3; i < parts.length; i++) {
+      const seg = parts[i];
+      const eqIdx = seg.indexOf('=');
+      if (eqIdx === -1) continue;
+      const k = seg.slice(0, eqIdx).trim();
+      const v = seg.slice(eqIdx + 1).trim();
+      if (k === 'db') dbAnswer = v;
+      else if (k === 'ai') aiAnswer = v;
+      else if (k === 'mode') disputeMode = v;
+      else if (k === 'note') {
+        try { disputeSummary = decodeURIComponent(v); } catch { disputeSummary = v; }
+      }
+    }
     body = body.slice(metaMatch[0].length).trim();
   }
 
@@ -252,16 +275,30 @@ function parseAiExplanationPayload(rawText) {
     });
   }
 
-  return { provider, label, body, sources };
+  return { provider, label, status, dbAnswer, aiAnswer, disputeMode, disputeSummary, body, sources };
 }
 
-function formatAiExplanationPayload(provider, label, bodyText, sources = []) {
+function formatAiExplanationPayload(provider, label, bodyText, sources = [], verifyMeta = null) {
   const cleanBody = String(bodyText || '').trim();
   const validUrls = (Array.isArray(sources) ? sources : [])
     .map((u) => String(u || '').trim())
     .filter((u) => /^https?:\/\//i.test(u))
     .slice(0, 4);
-  let out = `[[AI_META:${provider}|${label}]]\n${cleanBody}`;
+
+  const metaParts = [provider, label];
+  if (verifyMeta?.status === 'verified') {
+    metaParts.push('verified');
+  } else if (verifyMeta?.status === 'disputed') {
+    metaParts.push(
+      'disputed',
+      `db=${verifyMeta.dbAnswer || ''}`,
+      `ai=${verifyMeta.aiAnswer || ''}`,
+      `mode=${verifyMeta.disputeMode || 'both_agree'}`,
+      `note=${encodeURIComponent(String(verifyMeta.disputeSummary || ''))}`
+    );
+  }
+
+  let out = `[[AI_META:${metaParts.join('|')}]]\n${cleanBody}`;
   if (validUrls.length > 0) {
     out += `\n\n[[AI_SOURCES]]\n${validUrls.join('\n')}`;
   }
@@ -2358,27 +2395,56 @@ const ExamStatsService = {
         ? requested
         : (shouldUsePerplexityForQuestion(qData) ? 'perplexity' : 'claude');
 
+      const dbAns = normalizeAnswerText(qData?.answer || '');
+      const validChoices = ['ก', 'ข', 'ค', 'ง'];
+      if (qData?.e) validChoices.push('จ');
+      if (qData?.f) validChoices.push('ฉ');
+      if (qData?.g) validChoices.push('ช');
+      if (qData?.h) validChoices.push('ซ');
+      const isFreeQ = Boolean(qData?.isFreeQuestion || dbAns === 'FREE' || !validChoices.includes(dbAns));
+
       const PROVIDER_META = {
-        claude: { provider: 'claude', model: CONFIG.MODEL_SOLVER, label: 'Claude (เริ่มต้น)', isSearch: false },
-        gemini: { provider: 'gemini', model: CONFIG.MODEL_FALLBACK, label: 'Gemini (มาตรฐาน)', isSearch: false },
-        perplexity: { provider: 'perplexity', model: CONFIG.MODEL_PERPLEXITY, label: 'Perplexity (มีแหล่งอ้างอิง)', isSearch: true }
+        claude: { provider: 'claude', shortName: 'Claude', model: CONFIG.MODEL_SOLVER, label: 'Claude (เริ่มต้น)', isSearch: false },
+        gemini: { provider: 'gemini', shortName: 'Gemini', model: CONFIG.MODEL_FALLBACK, label: 'Gemini (มาตรฐาน)', isSearch: false },
+        perplexity: { provider: 'perplexity', shortName: 'Perplexity', model: CONFIG.MODEL_PERPLEXITY, label: 'Perplexity (มีแหล่งอ้างอิง)', isSearch: true }
       };
 
-      const buildPromptForProvider = (isSearch) => {
+      const choicesText = [
+        `ก. ${qData?.a || ''}`,
+        `ข. ${qData?.b || ''}`,
+        `ค. ${qData?.c || ''}`,
+        `ง. ${qData?.d || ''}`,
+        qData?.e ? `จ. ${qData.e}` : '',
+        qData?.f ? `ฉ. ${qData.f}` : '',
+        qData?.g ? `ช. ${qData.g}` : '',
+        qData?.h ? `ซ. ${qData.h}` : ''
+      ].filter(Boolean).join('\n');
+
+      const buildBlindPrompt = (isSearch) => {
+        if (isFreeQ) {
+          const freeLines = [
+            'คุณคือครูผู้เชี่ยวชาญการติวสอบ อธิบายคำตอบและสาระสำคัญของข้อนี้แบบกระชับ 2-4 บรรทัด เป็นภาษาไทยล้วน:',
+            `โจทย์: ${qData?.text || ''}`,
+            choicesText
+          ];
+          if (isSearch) {
+            freeLines.push('หากเป็นข้อสอบกฎหมาย/ระเบียบ/นโยบาย/ข้อเท็จจริง ให้ค้นหาและยืนยันข้อมูลจากแหล่งราชการที่น่าเชื่อถือ');
+          }
+          return freeLines.join('\n');
+        }
         const lines = [
-          `คุณคือครูผู้เชี่ยวชาญการติวสอบ อธิบายเฉลยข้อนี้แบบกระชับ ชัดเจน เข้าใจง่าย เป็นภาษาไทยล้วน ว่าทำไมถึงตอบข้อ "${qData?.answer || ''}":`,
+          'คุณคือครูผู้เชี่ยวชาญการติวสอบ จงอ่านโจทย์และวิเคราะห์หาคำตอบที่ถูกต้องที่สุดด้วยตนเองอย่างอิสระ (ห้ามเดาแบบไม่มีเหตุผล)',
           `โจทย์: ${qData?.text || ''}`,
-          `ก. ${qData?.a || ''}`,
-          `ข. ${qData?.b || ''}`,
-          `ค. ${qData?.c || ''}`,
-          `ง. ${qData?.d || ''}${qData?.e ? `\nจ. ${qData.e}` : ''}${qData?.f ? `\nฉ. ${qData.f}` : ''}`,
-          '',
-          'รูปแบบคำตอบ:',
-          'ให้สรุปเหตุผลสั้นๆ 2-4 บรรทัด ว่าทำไมตัวเลือกที่ถูกต้องจึงถูก และข้ออื่นผิดอย่างไร'
+          choicesText,
+          ''
         ];
         if (isSearch) {
           lines.push('หากเป็นข้อสอบกฎหมาย ระเบียบราชการ นโยบาย หรือข้อเท็จจริง ให้ค้นหาและยืนยันเลขมาตรา/ปี พ.ศ./ข้อมูลล่าสุดจากแหล่งราชการหรือแหล่งวิชาการที่น่าเชื่อถือ (เช่น สำนักงานคณะกรรมการกฤษฎีกา ราชกิจจานุเบกษา กระทรวงศึกษาธิการ สพฐ.)');
         }
+        lines.push(
+          'ตอบกลับเป็น JSON โครงสร้างนี้เท่านั้น ห้ามมีข้อความอื่นนอก JSON:',
+          `{"ai_answer":"ตัวอักษรคำตอบ (${validChoices.join('/')})","explanation":"สรุปเหตุผลภาษาไทยกระชับ ชัดเจน 2-4 บรรทัด ว่าทำไมตัวเลือกนี้ถูกต้องและตัวเลือกอื่นผิดอย่างไร"}`
+        );
         return lines.join('\n');
       };
 
@@ -2409,11 +2475,36 @@ const ExamStatsService = {
         return urls.slice(0, 4);
       };
 
-      const requestExplain = async (meta) => {
+      const parseBlindReply = (rawReply) => {
+        const cleaned = String(rawReply || '').trim();
+        if (!cleaned) return { ans: '', text: '' };
+        if (isFreeQ) return { ans: 'FREE', text: cleaned };
+
+        try {
+          const parsed = safeParseJsonString(cleaned);
+          if (parsed && typeof parsed === 'object') {
+            const rawAns = normalizeAnswerText(parsed.ai_answer ?? parsed.answer ?? '');
+            const ans = validChoices.includes(rawAns) ? rawAns : '';
+            const text = String(parsed.explanation || parsed.reason || '').trim();
+            if (text) return { ans, text };
+          }
+        } catch {
+          // Fallback regex extraction if model returned plain text
+        }
+
+        const ansMatch = cleaned.match(/(?:คำตอบ|เฉลย|ตอบ)\s*(?:ที่ถูกต้อง)?\s*(?:คือ\s*)?(?:ข้อ\s*)?([ก-ซA-Ha-h])/i);
+        const fallbackAns = ansMatch ? normalizeAnswerText(ansMatch[1]) : '';
+        return {
+          ans: validChoices.includes(fallbackAns) ? fallbackAns : '',
+          text: cleaned
+        };
+      };
+
+      const runBlindSolve = async (meta) => {
         const payload = {
           model: meta.model,
-          messages: [{ role: 'user', content: buildPromptForProvider(meta.isSearch) }],
-          temperature: 0.2,
+          messages: [{ role: 'user', content: buildBlindPrompt(meta.isSearch) }],
+          temperature: 0.1,
           max_tokens: 2048
         };
         if (meta.isSearch) {
@@ -2421,44 +2512,33 @@ const ExamStatsService = {
         } else {
           payload.reasoning = { enabled: false };
         }
-        const resJson = await callOpenRouterApi(payload, 'QuizSilo Auto Explain');
+        const resJson = await callOpenRouterApi(payload, 'QuizSilo AI Tutor Verify');
+        const rawText = extractResponseText(resJson);
+        const parsed = parseBlindReply(rawText);
         return {
-          text: extractResponseText(resJson),
+          meta,
+          ans: parsed.ans,
+          text: parsed.text,
           sources: meta.isSearch ? extractCitations(resJson) : []
         };
       };
 
-      let usedMeta = PROVIDER_META[chosenProvider] || PROVIDER_META.claude;
-      let explainRes = { text: '', sources: [] };
-      try {
-        explainRes = await requestExplain(usedMeta);
-      } catch (primaryErr) {
-        console.warn(`generateExplanation (${usedMeta.provider}) failed, trying fallback:`, primaryErr);
-      }
+      const pickCrossCheckMeta = (firstProvider) => {
+        if (firstProvider === 'perplexity') return PROVIDER_META.claude;
+        if (firstProvider === 'claude') {
+          return shouldUsePerplexityForQuestion(qData) ? PROVIDER_META.perplexity : PROVIDER_META.gemini;
+        }
+        return PROVIDER_META.claude;
+      };
 
-      if (!explainRes.text && usedMeta.provider !== 'gemini') {
-        usedMeta = PROVIDER_META.gemini;
-        explainRes = await requestExplain(usedMeta);
-      }
-
-      if (!explainRes.text || explainRes.text === 'ไม่มีคำอธิบายเพิ่มเติม') {
-        throw new Error('AI ไม่สามารถสร้างคำอธิบายได้ในขณะนี้ กรุณาลองกดใหม่อีกครั้ง');
-      }
-
-      const formattedExplanation = formatAiExplanationPayload(
-        usedMeta.provider,
-        usedMeta.label,
-        explainRes.text,
-        explainRes.sources
-      );
-
-      if (qData?.id) {
+      const cacheVerifiedExplanation = async (formattedText) => {
+        if (!qData?.id) return;
         let savedDirect = false;
         if (sbClient) {
           try {
             const { data: upData, error: upErr } = await sbClient
               .from('questions')
-              .update({ explanation: formattedExplanation })
+              .update({ explanation: formattedText })
               .eq('id', qData.id)
               .select('id');
             if (!upErr && Array.isArray(upData) && upData.length > 0) savedDirect = true;
@@ -2474,16 +2554,116 @@ const ExamStatsService = {
                 method: 'POST',
                 body: {
                   flag: 'bulk_update_questions',
-                  items: [{ id: qData.id, explanation: formattedExplanation }],
+                  items: [{ id: qData.id, explanation: formattedText }],
                   userProfile: prof
                 }
               });
             } catch (_) {}
           }
         }
+      };
+
+      // Stage 1: Primary Blind Solve
+      let primaryMeta = PROVIDER_META[chosenProvider] || PROVIDER_META.claude;
+      let res1 = { meta: primaryMeta, ans: '', text: '', sources: [] };
+      try {
+        res1 = await runBlindSolve(primaryMeta);
+      } catch (primaryErr) {
+        console.warn(`generateExplanation (${primaryMeta.provider}) failed, trying fallback:`, primaryErr);
       }
 
-      return notifySuccess(this, formattedExplanation);
+      if (!res1.text && primaryMeta.provider !== 'gemini') {
+        primaryMeta = PROVIDER_META.gemini;
+        res1 = await runBlindSolve(primaryMeta);
+      }
+
+      if (!res1.text || res1.text === 'ไม่มีคำอธิบายเพิ่มเติม') {
+        throw new Error('AI ไม่สามารถสร้างคำอธิบายได้ในขณะนี้ กรุณาลองกดใหม่อีกครั้ง');
+      }
+
+      // Stage 1 Agrees with DB Answer (or non-verifiable / FREE) -> Verified in 1 call!
+      if (isFreeQ || !res1.ans || res1.ans === dbAns) {
+        const verifiedMeta = (!isFreeQ && res1.ans === dbAns) ? { status: 'verified' } : null;
+        const formatted = formatAiExplanationPayload(res1.meta.provider, res1.meta.label, res1.text, res1.sources, verifiedMeta);
+        await cacheVerifiedExplanation(formatted);
+        return notifySuccess(this, formatted);
+      }
+
+      // Stage 2: Disagreement detected -> Lazy Cross-Check with a 2nd AI
+      const crossMeta = pickCrossCheckMeta(res1.meta.provider);
+      let res2 = null;
+      try {
+        res2 = await runBlindSolve(crossMeta);
+      } catch (crossErr) {
+        console.warn(`Cross-check AI (${crossMeta.provider}) warning:`, crossErr);
+      }
+
+      // Case 2A: AI #2 independently confirms DB answer -> AI #1 was a false alarm; trust & cache AI #2!
+      if (res2 && res2.text && res2.ans === dbAns) {
+        const formatted = formatAiExplanationPayload(
+          res2.meta.provider,
+          res2.meta.label,
+          res2.text,
+          res2.sources,
+          { status: 'verified' }
+        );
+        await cacheVerifiedExplanation(formatted);
+        return notifySuccess(this, formatted);
+      }
+
+      // Case 2B: Confirmed Disputed (AI #1 and AI #2 both disagree with DB answer) -> DO NOT cache, Warn & Auto-Flag
+      const preferredRes = (res2 && res2.text && res2.meta.provider === 'perplexity' && res1.meta.provider !== 'perplexity')
+        ? res2
+        : res1;
+      const mergedSources = [...new Set([...(preferredRes.sources || []), ...(res1.sources || []), ...(res2?.sources || [])])].slice(0, 4);
+      const disputeMode = (res2 && res2.ans && res2.ans === res1.ans) ? 'both_agree' : 'split';
+      const voteSummary = [
+        res1.ans ? `${res1.meta.shortName}: ${res1.ans}` : '',
+        res2?.ans ? `${res2.meta.shortName}: ${res2.ans}` : ''
+      ].filter(Boolean).join(' • ');
+
+      // Auto-Flag to Admin Queue silently (deduplicated per session & question)
+      const targetBatchId = qData?.originBatchId || qData?.batchId || options?.batchId || '';
+      const qFlagKey = String(qData?.id || `${targetBatchId}#${qData?.origQNo || qData?.row || row}`);
+      let alreadyAutoFlagged = false;
+      try {
+        const flaggedSet = new Set(JSON.parse(sessionStorage.getItem('quizsilo_ai_autoflagged_v1') || '[]'));
+        if (flaggedSet.has(qFlagKey)) alreadyAutoFlagged = true;
+        else if (targetBatchId) {
+          flaggedSet.add(qFlagKey);
+          sessionStorage.setItem('quizsilo_ai_autoflagged_v1', JSON.stringify([...flaggedSet]));
+        }
+      } catch {}
+
+      if (targetBatchId && !String(targetBatchId).startsWith('FLAGSHIP-') && !alreadyAutoFlagged) {
+        const autoNote = `[AI Cross-Check พบเฉลยอาจคลาดเคลื่อน] ระบบเฉลย: ${dbAns} | ${voteSummary || `AI เสนอ: ${res1.ans}`}`;
+        const reporter = getActiveProfile() || { name: 'ระบบ AI Cross-Check', avatar: '🤖' };
+        AdminAuditService.reportQuestionIssue(
+          targetBatchId,
+          qData?.origQNo || qData?.row || row || 0,
+          qData?.id || null,
+          qData?.text || '',
+          'ANSWER_WRONG',
+          autoNote,
+          { ...reporter, name: `${reporter.name || 'ผู้เรียน'} (AI Auto-Flag)` }
+        ).catch(() => {});
+      }
+
+      const disputedPayload = formatAiExplanationPayload(
+        preferredRes.meta.provider,
+        preferredRes.meta.label,
+        preferredRes.text,
+        mergedSources,
+        {
+          status: 'disputed',
+          dbAnswer: dbAns,
+          aiAnswer: res1.ans,
+          disputeMode,
+          disputeSummary: voteSummary
+        }
+      );
+
+      return notifySuccess(this, disputedPayload);
     } catch (err) {
       console.error('generateExplanation error:', err);
       return notifyFailure(this, err);
