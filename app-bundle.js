@@ -1759,13 +1759,27 @@
       </svg>`;
   }
 
+  function buildInlineMajorSwitchHtml(selectedMajor) {
+    const majorMap = (typeof window !== 'undefined' && window.QUIZSILO_MAJOR_SUB_CATEGORIES_MAP) || {};
+    const majors = Object.keys(majorMap);
+    if (majors.length === 0) return '';
+    return `
+      <select onchange="handleInlineMajorSwitch(this.value)" onclick="event.stopPropagation()" title="เปลี่ยนวิชาเอกที่แสดง"
+        class="px-2 py-0.5 rounded-lg text-[11px] font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 focus:outline-none focus:ring-2 focus:ring-brand-500/30 cursor-pointer shrink-0">
+        ${majors.map(m => `<option value="${escapeHtml(m)}"${m === selectedMajor ? ' selected' : ''}>เอก${escapeHtml(m)}</option>`).join('')}
+      </select>
+    `;
+  }
+
   function buildMasteryRadarAxes(cats) {
+    const selectedMajor = typeof getUserSelectedMajor === 'function' ? getUserSelectedMajor() : 'สังคมศึกษา';
+    const shortMajor = typeof getShortMajorLabel === 'function' ? getShortMajorLabel(selectedMajor) : selectedMajor;
     const AXES = [
       { key: 'ความสามารถในการคิดวิเคราะห์', label: 'คิดวิเคราะห์' },
       { key: 'ทักษะภาษาอังกฤษ', label: 'ภาษาอังกฤษ' },
       { key: 'ความรู้และลักษณะการเป็นข้าราชการที่ดี', label: 'ข้าราชการที่ดี' },
       { key: 'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน', label: 'การสอน' },
-      { key: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', label: 'วิชาเอก' },
+      { key: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', label: `วิชาเอก (${shortMajor})` },
       { key: 'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา', label: 'กฎหมายฯ' }
     ];
     const catByName = Object.create(null);
@@ -2337,7 +2351,15 @@
     }).join('');
   }
 
-  function renderUserMasteryAnalytics(res) {
+  let _lastRawMasteryRes = null;
+
+  function rerenderMasteryForCurrentMajor() {
+    if (_lastRawMasteryRes) renderUserMasteryAnalytics(_lastRawMasteryRes);
+  }
+
+  function renderUserMasteryAnalytics(rawRes) {
+    _lastRawMasteryRes = rawRes;
+    const res = typeof filterAnalyticsResByUserMajor === 'function' ? filterAnalyticsResByUserMajor(rawRes) : rawRes;
     const s = res.summary || { totalPool: 0, uniqueSeen: 0, unseenCount: 0, wrongCount: 0, coveragePct: 0, latestAccuracyPct: 0 };
     const MIN_CAT_SAMPLE = 10;
     const MIN_SUB_SAMPLE = 5;
@@ -2495,13 +2517,21 @@
       const accText = cat.accuracyPct !== null
         ? `<b class="${isWeak ? 'text-rose-600' : (isStrong ? 'text-emerald-600' : 'text-slate-800')}">${cat.accuracyPct}%</b>`
         : `<span class="text-slate-400">-</span>`;
-      const safeCatArg = encodeURIComponent(cat.name);
+      const isMajorCard = cat.name === 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)' || Boolean(cat.isMajorFiltered);
+      const selectedMajor = cat.selectedMajor || (typeof getUserSelectedMajor === 'function' ? getUserSelectedMajor() : 'สังคมศึกษา');
+      const drillTargets = (isMajorCard && (cat.subCategories || []).length > 0)
+        ? cat.subCategories.map(sc => sc.name)
+        : [cat.name];
+      const safeCatTargetsArg = encodeURIComponent(JSON.stringify(drillTargets));
 
       const subsHtml = (cat.subCategories || []).map(sub => {
         const subHasEnough = sub.seen >= MIN_SUB_SAMPLE && sub.accuracyPct !== null;
         const subWeak = subHasEnough && sub.accuracyPct < 70;
         const subAccColor = subWeak ? 'text-rose-600' : (subHasEnough && sub.accuracyPct >= 80 ? 'text-emerald-600' : 'text-slate-700');
         const safeSubArg = encodeURIComponent(sub.name);
+        const displaySubName = (isMajorCard && String(sub.name || '').includes(' : '))
+          ? String(sub.name).split(' : ').slice(1).join(' : ').trim()
+          : sub.name;
         const actionBtn = sub.wrong > 0
           ? `<button type="button" onclick="startSmartRandomDrill('wrong', [decodeURIComponent('${safeSubArg}')], ${Math.min(20, sub.wrong)})" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-[11px] font-bold shrink-0 cursor-pointer">ซ่อม ${sub.wrong} ข้อ</button>`
           : (sub.unseen > 0
@@ -2510,7 +2540,7 @@
         return `
           <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
             <div class="min-w-0">
-              <p class="text-xs font-bold text-slate-800 truncate" title="${escapeHtml(sub.name)}">${escapeHtml(sub.name)}</p>
+              <p class="text-xs font-bold text-slate-800 truncate" title="${escapeHtml(sub.name)}">${escapeHtml(displaySubName)}</p>
               <p class="text-[11px] text-slate-500 tabular-nums">ทำแล้ว ${sub.seen}/${sub.total} ข้อ • แม่นยำ <b class="${subAccColor}">${sub.accuracyPct !== null ? sub.accuracyPct + '%' : '-'}</b>${sub.wrong > 0 ? ` • <span class="text-rose-600 font-semibold">ผิด ${sub.wrong}</span>` : ''}</p>
             </div>
             ${actionBtn}
@@ -2518,6 +2548,7 @@
       }).join('');
 
       const hasBothPrimary = cat.unseen > 0 && cat.wrong > 0;
+      const majorSwitcherPill = isMajorCard ? buildInlineMajorSwitchHtml(selectedMajor) : '';
       return `
         <div class="bg-white rounded-2xl ${borderCls} p-3.5 sm:p-5 shadow-2xs space-y-2.5 sm:space-y-3">
           <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3">
@@ -2526,6 +2557,7 @@
                 <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${getQuizSiloCatColorHex(cat.name)}"></span>
                 ${badgeHtml}
                 <h3 class="text-sm sm:text-base font-extrabold text-slate-900 leading-snug">${escapeHtml(cat.name)}</h3>
+                ${majorSwitcherPill}
               </div>
               <!-- Mobile: 3-column mini-stat strip -->
               <div class="sm:hidden grid grid-cols-3 gap-1.5 bg-slate-50/90 rounded-xl p-2 border border-slate-100 text-center tabular-nums">
@@ -2554,15 +2586,16 @@
             </div>
             <div class="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 shrink-0">
               ${cat.unseen > 0 ? `
-                <button type="button" onclick="startSmartRandomDrill('unseen', [decodeURIComponent('${safeCatArg}')], ${Math.min(20, cat.unseen)})" class="${hasBothPrimary ? '' : 'col-span-2 '}min-h-[40px] px-3 sm:px-3.5 py-2 rounded-xl bg-brand-50 hover:bg-brand-600 hover:text-white text-brand-700 border border-brand-200 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer">
+                <button type="button" onclick="startSmartRandomDrill('unseen', JSON.parse(decodeURIComponent('${safeCatTargetsArg}')), ${Math.min(20, cat.unseen)})" class="${hasBothPrimary ? '' : 'col-span-2 '}min-h-[40px] px-3 sm:px-3.5 py-2 rounded-xl bg-brand-50 hover:bg-brand-600 hover:text-white text-brand-700 border border-brand-200 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer">
                   <i data-lucide="sparkles" class="w-3.5 h-3.5 shrink-0"></i>
                   <span class="truncate">เก็บข้อใหม่ (${cat.unseen})</span>
                 </button>` : ''}
               ${cat.wrong > 0 ? `
-                <button type="button" onclick="startSmartRandomDrill('wrong', [decodeURIComponent('${safeCatArg}')], ${Math.min(20, cat.wrong)})" class="${hasBothPrimary ? '' : 'col-span-2 '}min-h-[40px] px-3 sm:px-3.5 py-2 rounded-xl ${isWeak ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'bg-rose-50 hover:bg-rose-600 hover:text-white text-rose-700 border border-rose-200'} text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer">
+                <button type="button" onclick="startSmartRandomDrill('wrong', JSON.parse(decodeURIComponent('${safeCatTargetsArg}')), ${Math.min(20, cat.wrong)})" class="${hasBothPrimary ? '' : 'col-span-2 '}min-h-[40px] px-3 sm:px-3.5 py-2 rounded-xl ${isWeak ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'bg-rose-50 hover:bg-rose-600 hover:text-white text-rose-700 border border-rose-200'} text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer">
                   <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 shrink-0"></i>
                   <span class="truncate">ซ่อมข้อผิด (${cat.wrong})</span>
                 </button>` : ''}
+              ${isMajorCard && cat.total === 0 ? `<span class="col-span-2 text-xs font-semibold text-slate-400 px-2">กำลังจัดเตรียมข้อสอบวิชาเอก${escapeHtml(selectedMajor)}</span>` : ''}
               ${cat.subCategories.length > 0 ? `
                 <button type="button" onclick="toggleMasterySubList(${idx})" class="col-span-2 sm:col-span-1 min-h-[38px] sm:min-h-[40px] px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center gap-1 cursor-pointer">
                   <span>ดูหมวดย่อย (${cat.subCategories.length})</span>
@@ -3890,10 +3923,18 @@
       .getUserMasteryAnalytics(currentUserProfile, 'public');
   }
 
-  function renderPublicPoolView(res) {
+  let _lastRawPublicPoolRes = null;
+
+  function rerenderPublicPoolForCurrentMajor() {
+    if (_lastRawPublicPoolRes) renderPublicPoolView(_lastRawPublicPoolRes);
+  }
+
+  function renderPublicPoolView(rawRes) {
+    _lastRawPublicPoolRes = rawRes;
     const container = document.getElementById('lib-pool-container');
     if (!container) return;
 
+    const res = typeof filterAnalyticsResByUserMajor === 'function' ? filterAnalyticsResByUserMajor(rawRes) : rawRes;
     const s = res.summary || { totalPool: 0, uniqueSeen: 0, unseenCount: 0, wrongCount: 0, coveragePct: 0 };
     const isGuest = !currentUserProfile || currentUserProfile.isGuest;
     const CANONICAL_ORDER = [
@@ -3920,7 +3961,12 @@
 
     const cardsHtml = cats.map((c, idx) => {
       const fTheme = getFolderColorTheme(c.name, idx);
-      const safeCat = escapeHtml(c.name).replace(/'/g, "\\'");
+      const isMajorCard = c.name === 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)' || Boolean(c.isMajorFiltered);
+      const selectedMajor = c.selectedMajor || (typeof getUserSelectedMajor === 'function' ? getUserSelectedMajor() : 'สังคมศึกษา');
+      const drillTargets = (isMajorCard && (c.subCategories || []).length > 0)
+        ? c.subCategories.map(sc => sc.name)
+        : [c.name];
+      const safeCatTargetsArg = encodeURIComponent(JSON.stringify(drillTargets));
       const covPct = c.total > 0 ? Math.round((c.seen / c.total) * 100) : 0;
       const hasAcc = !isGuest && c.seen >= 10 && c.accuracyPct !== null;
       const accTextCls = hasAcc
@@ -3929,13 +3975,16 @@
 
       const subsHtml = (c.subCategories || []).map(sc => {
         const safeSub = escapeHtml(sc.name).replace(/'/g, "\\'");
+        const displaySubName = (isMajorCard && String(sc.name || '').includes(' : '))
+          ? String(sc.name).split(' : ').slice(1).join(' : ').trim()
+          : sc.name;
         const subCov = sc.total > 0 ? Math.round((sc.seen / sc.total) * 100) : 0;
         const subHasAcc = !isGuest && sc.seen >= 5 && sc.accuracyPct !== null;
         const subHasWrong = !isGuest && sc.wrong > 0;
         return `
           <div class="p-2.5 sm:p-3 rounded-xl bg-white border border-slate-200/75 hover:border-brand-300 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div class="min-w-0 flex-1 space-y-1">
-              <div class="text-xs font-bold text-slate-800 leading-snug line-clamp-2 sm:truncate" title="${escapeHtml(sc.name)}">${escapeHtml(sc.name)}</div>
+              <div class="text-xs font-bold text-slate-800 leading-snug line-clamp-2 sm:truncate" title="${escapeHtml(sc.name)}">${escapeHtml(displaySubName)}</div>
               <div class="flex items-center gap-2 flex-wrap text-[11px] text-slate-500 tabular-nums">
                 ${isGuest
                   ? `<span>ทั้งหมด <b class="text-slate-700">${sc.total.toLocaleString()}</b> ข้อ</span>`
@@ -3966,6 +4015,9 @@
 
       const hasWrongBtn = !isGuest && c.wrong > 0;
       const subCount = (c.subCategories || []).length;
+      const majorSwitcherPill = isMajorCard && typeof buildInlineMajorSwitchHtml === 'function'
+        ? buildInlineMajorSwitchHtml(selectedMajor)
+        : '';
       return `
         <div class="bg-white rounded-2xl border border-slate-200/85 hover:border-slate-300 shadow-2xs transition-colors overflow-hidden flex flex-col">
           <div class="p-3.5 sm:p-4 space-y-3">
@@ -3973,7 +4025,10 @@
             <div class="flex items-start justify-between gap-3">
               <div class="flex items-start gap-2.5 min-w-0 flex-1">
                 <span class="w-2.5 h-2.5 rounded-full ${fTheme.bar} shrink-0 mt-1.5"></span>
-                <h3 class="text-sm sm:text-[15px] font-extrabold text-slate-900 leading-snug">${escapeHtml(c.name)}</h3>
+                <div class="min-w-0 flex items-center gap-1.5 flex-wrap">
+                  <h3 class="text-sm sm:text-[15px] font-extrabold text-slate-900 leading-snug">${escapeHtml(c.name)}</h3>
+                  ${majorSwitcherPill}
+                </div>
               </div>
               <div class="shrink-0 text-right tabular-nums">
                 ${hasAcc
@@ -3984,7 +4039,7 @@
 
             <!-- Row 2: Single Clean Progress Block (No Duplicate Stats) -->
             ${isGuest ? `
-              <div class="text-xs text-slate-500">${subCount} หมวดย่อย • กดเลือกฝึกทำได้ทันที</div>
+              <div class="text-xs text-slate-500">${c.total === 0 ? `กำลังจัดเตรียมข้อสอบวิชาเอก${escapeHtml(selectedMajor)}` : `${subCount} หมวดย่อย • กดเลือกฝึกทำได้ทันที`}</div>
             ` : `
               <div class="space-y-1.5">
                 <div class="flex items-center justify-between text-[11px] sm:text-xs tabular-nums">
@@ -3999,19 +4054,23 @@
 
             <!-- Row 3: Clean 50/50 Primary Action Buttons -->
             <div class="grid grid-cols-2 gap-2">
-              ${c.unseen > 0 ? `
-                <button type="button" onclick="openCustomQuizModal('${isGuest ? 'all' : 'unseen'}', ['${safeCat}'], ${Math.min(20, c.unseen)})"
+              ${c.total === 0 ? `
+                <div class="col-span-2 min-h-[40px] px-3 py-2 rounded-xl text-xs font-bold bg-slate-50 text-slate-400 border border-slate-200/70 inline-flex items-center justify-center">
+                  กำลังจัดเตรียมข้อสอบวิชาเอก${escapeHtml(selectedMajor)}
+                </div>
+              ` : (c.unseen > 0 ? `
+                <button type="button" onclick="openCustomQuizModal('${isGuest ? 'all' : 'unseen'}', JSON.parse(decodeURIComponent('${safeCatTargetsArg}')), ${Math.min(20, c.unseen)})"
                   class="${hasWrongBtn ? '' : 'col-span-2 '}min-h-[40px] px-3 py-2 rounded-xl text-xs font-extrabold bg-brand-50/90 hover:bg-brand-600 hover:text-white text-brand-700 border border-brand-200/80 transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5">
                   <i data-lucide="sparkles" class="w-3.5 h-3.5 shrink-0"></i>
                   <span class="truncate">${isGuest ? 'เริ่มฝึกทำ' : `เก็บข้อใหม่ (${c.unseen})`}</span>
                 </button>` : `
-                <button type="button" onclick="openCustomQuizModal('all', ['${safeCat}'], ${Math.min(20, c.total)})"
+                <button type="button" onclick="openCustomQuizModal('all', JSON.parse(decodeURIComponent('${safeCatTargetsArg}')), ${Math.min(20, c.total)})"
                   class="${hasWrongBtn ? '' : 'col-span-2 '}min-h-[40px] px-3 py-2 rounded-xl text-xs font-extrabold bg-emerald-50/90 hover:bg-emerald-600 hover:text-white text-emerald-700 border border-emerald-200/80 transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5">
                   <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 shrink-0"></i>
                   <span class="truncate">ทบทวนหมวดนี้</span>
-                </button>`}
+                </button>`)}
               ${hasWrongBtn ? `
-                <button type="button" onclick="openCustomQuizModal('wrong', ['${safeCat}'], ${Math.min(20, c.wrong)})"
+                <button type="button" onclick="openCustomQuizModal('wrong', JSON.parse(decodeURIComponent('${safeCatTargetsArg}')), ${Math.min(20, c.wrong)})"
                   class="min-h-[40px] px-3 py-2 rounded-xl text-xs font-extrabold bg-rose-50/90 hover:bg-rose-600 hover:text-white text-rose-600 border border-rose-200/80 transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5">
                   <i data-lucide="wrench" class="w-3.5 h-3.5 shrink-0"></i>
                   <span class="truncate">ซ่อมข้อผิด (${c.wrong})</span>
@@ -5447,6 +5506,9 @@ function setPreferredFlagshipMajor(majorKey, flagshipId = FLAGSHIP_DEFAULT_ID) {
   try {
     localStorage.setItem(FLAGSHIP_PREF_MAJOR_KEY, majorKey);
   } catch (_) {}
+  if (typeof currentUserProfile !== 'undefined' && currentUserProfile && !currentUserProfile.preferred_major) {
+    currentUserProfile.preferred_major = majorKey;
+  }
 }
 
 function getFlagshipBatchId(flagshipId = FLAGSHIP_DEFAULT_ID, majorKey = null) {
@@ -11462,12 +11524,21 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       const selectAge = document.getElementById('onboard-age');
       const selectOcc = document.getElementById('onboard-occupation');
       const selectTarget = document.getElementById('onboard-target-exam');
+      const selectMajor = document.getElementById('onboard-major');
       const selectRef = document.getElementById('onboard-referral');
+
+      const parsedExam = typeof parseTargetExamAndMajor === 'function'
+        ? parseTargetExamAndMajor(currentUserProfile.target_exams || '', currentUserProfile.preferred_major || '')
+        : { examGoal: currentUserProfile.target_exams || '', major: currentUserProfile.preferred_major || '' };
 
       if (inputNick) inputNick.value = currentUserProfile.nickname || currentUserProfile.name || '';
       if (selectAge) selectAge.value = currentUserProfile.age_group || '';
       if (selectOcc) selectOcc.value = currentUserProfile.occupation || '';
-      if (selectTarget) selectTarget.value = currentUserProfile.target_exams || '';
+      if (selectTarget) selectTarget.value = parsedExam.examGoal || '';
+      if (selectMajor) {
+        const curMajor = parsedExam.major || (typeof getUserSelectedMajor === 'function' ? getUserSelectedMajor() : '');
+        selectMajor.value = curMajor || '';
+      }
       if (selectRef) selectRef.value = currentUserProfile.referral_source || '';
     }
 
@@ -11488,6 +11559,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     const selectAge = document.getElementById('onboard-age');
     const selectOcc = document.getElementById('onboard-occupation');
     const selectTarget = document.getElementById('onboard-target-exam');
+    const selectMajor = document.getElementById('onboard-major');
     const selectRef = document.getElementById('onboard-referral');
 
     const nick = (inputNick?.value || '').trim();
@@ -11500,6 +11572,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     const age = selectAge?.value || '';
     const occ = selectOcc?.value || '';
     const target = selectTarget?.value || '';
+    const major = (selectMajor?.value || '').trim();
     const ref = selectRef?.value || '';
 
     currentUserProfile.name = nick;
@@ -11507,11 +11580,19 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     currentUserProfile.age_group = age;
     currentUserProfile.occupation = occ;
     currentUserProfile.target_exams = target;
+    currentUserProfile.preferred_major = major;
     currentUserProfile.referral_source = ref;
     currentUserProfile.is_onboarded = true;
 
+    if (major) {
+      try { localStorage.setItem('quizsilo_preferred_major', major); } catch (_) {}
+    }
     localStorage.setItem('quizsilo_active_profile', JSON.stringify(currentUserProfile));
     updateNavbarProfile();
+
+    const encodedTarget = typeof formatTargetExamWithMajor === 'function'
+      ? formatTargetExamWithMajor(target, major)
+      : target;
 
     if (window.sbClient && currentUserProfile.uuid && !currentUserProfile.isGuest) {
       try {
@@ -11520,7 +11601,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
           display_name: nick,
           age_group: age,
           occupation: occ,
-          target_exams: target,
+          target_exams: encodedTarget,
           referral_source: ref,
           is_onboarded: true,
           updated_at: new Date().toISOString()
@@ -11534,7 +11615,41 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     if (profilingCard) profilingCard.classList.add('hidden');
 
     closeOnboardingModal(false);
-    showToast('success', 'บันทึกข้อมูลส่วนตัวเรียบร้อยแล้วครับ 🎉');
+    if (typeof rerenderMasteryForCurrentMajor === 'function') rerenderMasteryForCurrentMajor();
+    if (typeof rerenderPublicPoolForCurrentMajor === 'function') rerenderPublicPoolForCurrentMajor();
+    if (typeof renderFlagshipHeroSlot === 'function') renderFlagshipHeroSlot();
+    showToast('success', 'บันทึกข้อมูลส่วนตัวและวิชาเอกเรียบร้อยแล้วครับ 🎉');
+  }
+
+  function handleInlineMajorSwitch(newMajor) {
+    const cleanMajor = String(newMajor || '').trim();
+    const majorMap = (typeof window !== 'undefined' && window.QUIZSILO_MAJOR_SUB_CATEGORIES_MAP) || {};
+    if (!cleanMajor || !majorMap[cleanMajor]) return;
+
+    try { localStorage.setItem('quizsilo_preferred_major', cleanMajor); } catch (_) {}
+
+    if (typeof currentUserProfile !== 'undefined' && currentUserProfile) {
+      currentUserProfile.preferred_major = cleanMajor;
+      try { localStorage.setItem('quizsilo_active_profile', JSON.stringify(currentUserProfile)); } catch (_) {}
+
+      if (window.sbClient && currentUserProfile.uuid && !currentUserProfile.isGuest) {
+        const cleanGoal = typeof parseTargetExamAndMajor === 'function'
+          ? parseTargetExamAndMajor(currentUserProfile.target_exams || '').examGoal
+          : (currentUserProfile.target_exams || '');
+        const encodedTarget = typeof formatTargetExamWithMajor === 'function'
+          ? formatTargetExamWithMajor(cleanGoal, cleanMajor)
+          : cleanGoal;
+        sbClient.from('profiles').update({
+          target_exams: encodedTarget,
+          updated_at: new Date().toISOString()
+        }).eq('id', currentUserProfile.uuid).catch(() => {});
+      }
+    }
+
+    if (typeof rerenderMasteryForCurrentMajor === 'function') rerenderMasteryForCurrentMajor();
+    if (typeof rerenderPublicPoolForCurrentMajor === 'function') rerenderPublicPoolForCurrentMajor();
+    if (typeof renderFlagshipHeroSlot === 'function') renderFlagshipHeroSlot();
+    showToast('success', `สลับการแสดงผลเป็นวิชาเอก${cleanMajor}แล้ว`);
   }
 
   function checkOnboardingStatus() {
@@ -11552,6 +11667,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
   window.openOnboardingModal = openOnboardingModal;
   window.closeOnboardingModal = closeOnboardingModal;
   window.saveOnboardingProfile = saveOnboardingProfile;
+  window.handleInlineMajorSwitch = handleInlineMajorSwitch;
   window.checkOnboardingStatus = checkOnboardingStatus;
 
 

@@ -109,6 +109,118 @@ function extractMajorFromSubCategory(subCat) {
   return '';
 }
 
+const MAJOR_SHORT_LABELS = Object.freeze({
+  'สังคมศึกษา': 'สังคม',
+  'ภาษาไทย': 'ไทย',
+  'คณิตศาสตร์': 'คณิต',
+  'วิทยาศาสตร์': 'วิทย์',
+  'ภาษาอังกฤษ': 'อังกฤษ',
+  'ประถมศึกษา': 'ประถมฯ',
+  'ปฐมวัย': 'ปฐมวัย',
+  'อื่นๆ': 'อื่นๆ'
+});
+
+function parseTargetExamAndMajor(rawTargetExams, explicitMajor = '') {
+  const raw = String(rawTargetExams || '').trim();
+  const explicit = String(explicitMajor || '').trim();
+  const m = raw.match(/(?:^|\s*\|\s*)เอก\s*:\s*([^|]+)$/);
+  const majorFromStr = m && m[1] ? m[1].trim() : '';
+  const examGoal = m ? raw.slice(0, m.index).trim() : raw;
+  const resolvedMajor = MAJOR_SUB_CATEGORIES_MAP[explicit]
+    ? explicit
+    : (MAJOR_SUB_CATEGORIES_MAP[majorFromStr] ? majorFromStr : '');
+  return { examGoal, major: resolvedMajor };
+}
+
+function formatTargetExamWithMajor(examGoal, major) {
+  const g = String(examGoal || '').trim();
+  const mj = String(major || '').trim();
+  if (g && mj) return `${g} | เอก:${mj}`;
+  if (mj) return `เอก:${mj}`;
+  return g;
+}
+
+function getShortMajorLabel(major) {
+  const m = String(major || '').trim();
+  return MAJOR_SHORT_LABELS[m] || m || 'สังคม';
+}
+
+function getUserSelectedMajor() {
+  try {
+    const active = typeof getActiveProfile === 'function' ? getActiveProfile() : null;
+    if (active?.preferred_major && MAJOR_SUB_CATEGORIES_MAP[active.preferred_major]) {
+      return active.preferred_major;
+    }
+    const parsed = active?.target_exams ? parseTargetExamAndMajor(active.target_exams).major : '';
+    if (parsed && MAJOR_SUB_CATEGORIES_MAP[parsed]) return parsed;
+  } catch {}
+  try {
+    const lsMajor = localStorage.getItem('quizsilo_preferred_major');
+    if (lsMajor && MAJOR_SUB_CATEGORIES_MAP[lsMajor]) return lsMajor;
+  } catch {}
+  return 'สังคมศึกษา';
+}
+
+function filterAnalyticsResByUserMajor(rawRes) {
+  if (!rawRes || !Array.isArray(rawRes.categories)) return rawRes;
+  const selectedMajor = getUserSelectedMajor();
+  const MAJOR_CAT = 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)';
+
+  const filteredCategories = rawRes.categories.map((cat) => {
+    if (cat.name !== MAJOR_CAT) return cat;
+    const filteredSubs = (cat.subCategories || []).filter(
+      (sc) => extractMajorFromSubCategory(sc.name) === selectedMajor
+    );
+    const total = filteredSubs.reduce((sum, sc) => sum + Number(sc.total || 0), 0);
+    const seen = filteredSubs.reduce((sum, sc) => sum + Number(sc.seen || 0), 0);
+    const wrong = filteredSubs.reduce((sum, sc) => sum + Number(sc.wrong || 0), 0);
+    const unseen = Math.max(0, total - seen);
+    const correct = filteredSubs.reduce(
+      (sum, sc) => sum + (typeof sc.correct === 'number' ? sc.correct : Math.max(0, Number(sc.seen || 0) - Number(sc.wrong || 0))),
+      0
+    );
+    return {
+      ...cat,
+      selectedMajor,
+      isMajorFiltered: true,
+      total,
+      seen,
+      unseen,
+      correct,
+      wrong,
+      coveragePct: total > 0 ? Math.round((seen / total) * 100) : 0,
+      accuracyPct: seen > 0 ? Number(((correct / seen) * 100).toFixed(1)) : null,
+      subCategories: filteredSubs
+    };
+  });
+
+  const totalPool = filteredCategories.reduce((sum, c) => sum + Number(c.total || 0), 0);
+  const uniqueSeen = filteredCategories.reduce((sum, c) => sum + Number(c.seen || 0), 0);
+  const wrongCount = filteredCategories.reduce((sum, c) => sum + Number(c.wrong || 0), 0);
+  const correctTotal = filteredCategories.reduce(
+    (sum, c) => sum + (typeof c.correct === 'number' ? c.correct : Math.max(0, Number(c.seen || 0) - Number(c.wrong || 0))),
+    0
+  );
+  const unseenCount = Math.max(0, totalPool - uniqueSeen);
+  const coveragePct = totalPool > 0 ? Number(((uniqueSeen / totalPool) * 100).toFixed(1)) : 0;
+  const latestAccuracyPct = uniqueSeen > 0 ? Number(((correctTotal / uniqueSeen) * 100).toFixed(1)) : 0;
+
+  return {
+    ...rawRes,
+    selectedMajor,
+    summary: {
+      ...(rawRes.summary || {}),
+      totalPool,
+      uniqueSeen,
+      unseenCount,
+      wrongCount,
+      coveragePct,
+      latestAccuracyPct
+    },
+    categories: filteredCategories
+  };
+}
+
 const SUB_CATEGORIES_MAP = Object.freeze({
   'ความสามารถในการคิดวิเคราะห์': [
     'การคิดวิเคราะห์เชิงภาษา',
@@ -181,6 +293,11 @@ if (typeof window !== 'undefined') {
   window.QUIZSILO_SUB_CATEGORIES_MAP = SUB_CATEGORIES_MAP;
   window.QUIZSILO_MAJOR_SUB_CATEGORIES_MAP = MAJOR_SUB_CATEGORIES_MAP;
   window.extractMajorFromSubCategory = extractMajorFromSubCategory;
+  window.parseTargetExamAndMajor = parseTargetExamAndMajor;
+  window.formatTargetExamWithMajor = formatTargetExamWithMajor;
+  window.getShortMajorLabel = getShortMajorLabel;
+  window.getUserSelectedMajor = getUserSelectedMajor;
+  window.filterAnalyticsResByUserMajor = filterAnalyticsResByUserMajor;
 }
 
 // ==============================================================================
@@ -543,6 +660,7 @@ function buildGuestProfile() {
     age_group: '',
     occupation: '',
     target_exams: '',
+    preferred_major: '',
     referral_source: '',
     is_onboarded: false
   };
@@ -848,6 +966,12 @@ const AuthService = {
 
         const effectiveAvatar =
           profile.avatar?.startsWith('http') ? profile.avatar : googlePhotoUrl || '👤';
+        const parsedTarget = parseTargetExamAndMajor(profile.target_exams, profile.major_subject || '');
+        if (parsedTarget.major) {
+          try {
+            localStorage.setItem('quizsilo_preferred_major', parsedTarget.major);
+          } catch {}
+        }
 
         const mappedProfile = {
           uuid: profile.id,
@@ -864,7 +988,8 @@ const AuthService = {
           nickname: profile.nickname || '',
           age_group: profile.age_group || '',
           occupation: profile.occupation || '',
-          target_exams: profile.target_exams || '',
+          target_exams: parsedTarget.examGoal,
+          preferred_major: parsedTarget.major || '',
           referral_source: profile.referral_source || '',
           is_onboarded: Boolean(profile.is_onboarded)
         };
@@ -3625,8 +3750,9 @@ const AdminAuditService = {
         const isOnline = now - lastSeen < CONFIG.ONLINE_THRESHOLD_MS;
         if (isOnline) activeNowCount++;
 
-        if (p.target_exams) {
-          const key = p.target_exams.trim();
+        const parsedTargetGoal = p.target_exams ? parseTargetExamAndMajor(p.target_exams, p.major_subject || '') : { examGoal: '', major: '' };
+        if (parsedTargetGoal.examGoal) {
+          const key = parsedTargetGoal.examGoal.trim();
           targetExamsMap[key] = (targetExamsMap[key] || 0) + 1;
         }
         if (p.referral_source) {
@@ -3640,7 +3766,8 @@ const AdminAuditService = {
           email: p.email,
           avatar: p.avatar,
           role: p.role,
-          targetExams: p.target_exams || 'ยังไม่ระบุ',
+          targetExams: parsedTargetGoal.examGoal || 'ยังไม่ระบุ',
+          preferredMajor: parsedTargetGoal.major || '',
           occupation: p.occupation || 'ยังไม่ระบุ',
           ageGroup: p.age_group || 'ยังไม่ระบุ',
           referralSource: p.referral_source || 'ยังไม่ระบุ',
