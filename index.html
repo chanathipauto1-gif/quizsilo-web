@@ -136,7 +136,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 09.12.16.02</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 09.12.21.42</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 dark:text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -2809,13 +2809,40 @@
                   <i data-lucide="flag" class="w-3.5 h-3.5"></i>
                   <span>แจ้งข้อนี้ผิด</span>
                 </button>
-                <button onclick="askAiTutorCurrent()" id="current-q-tutor-btn" class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/60 rounded-xl text-xs font-bold transition-colors">
-                  <i data-lucide="sparkles" class="w-4 h-4"></i>
-                  <span>ดูคำอธิบายเฉลย (AI Tutor)</span>
-                </button>
+                <div class="relative" id="current-q-tutor-wrap">
+                  <button onclick="askAiTutorCurrent(event)" id="current-q-tutor-btn" class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/60 rounded-xl text-xs font-bold transition-colors cursor-pointer">
+                    <i data-lucide="sparkles" class="w-4 h-4"></i>
+                    <span>ดูคำอธิบายเฉลย (AI Tutor)</span>
+                    <i id="current-q-tutor-chevron" data-lucide="chevron-down" class="hidden w-3.5 h-3.5 opacity-75"></i>
+                  </button>
+                  <div id="ai-tutor-model-dropdown" class="hidden absolute right-0 top-full mt-1.5 w-64 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xl py-1.5 z-40">
+                    <div class="px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800">เลือก AI เฉลย (Admin)</div>
+                    <button type="button" onclick="askAiTutorWithProvider('claude')" class="w-full px-3.5 py-2 text-left hover:bg-indigo-50 dark:hover:bg-slate-800 transition-colors cursor-pointer">
+                      <div class="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center justify-between">
+                        <span>Claude (เริ่มต้น)</span>
+                        <span class="text-[9.5px] px-1.5 py-0.5 rounded bg-violet-100 text-violet-700 font-bold">Default</span>
+                      </div>
+                      <div class="text-[10.5px] text-slate-500 dark:text-slate-400">เหตุผลเชิงวิเคราะห์ • คำนวณ • ภาษา</div>
+                    </button>
+                    <button type="button" onclick="askAiTutorWithProvider('gemini')" class="w-full px-3.5 py-2 text-left hover:bg-sky-50 dark:hover:bg-slate-800 transition-colors cursor-pointer">
+                      <div class="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center justify-between">
+                        <span>Gemini (มาตรฐาน)</span>
+                        <span class="text-[9.5px] px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 font-bold">Fast</span>
+                      </div>
+                      <div class="text-[10.5px] text-slate-500 dark:text-slate-400">รวดเร็ว ครอบคลุมทุกหมวดวิชา</div>
+                    </button>
+                    <button type="button" onclick="askAiTutorWithProvider('perplexity')" class="w-full px-3.5 py-2 text-left hover:bg-emerald-50 dark:hover:bg-slate-800 transition-colors cursor-pointer">
+                      <div class="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center justify-between">
+                        <span>Perplexity (มีแหล่งอ้างอิง)</span>
+                        <span class="text-[9.5px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold">Web Search</span>
+                      </div>
+                      <div class="text-[10.5px] text-slate-500 dark:text-slate-400">ค้นข้อมูลกฎหมาย/ข้อเท็จจริง พร้อมลิงก์จริง</div>
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
-            <div id="current-q-explanation" class="hidden p-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-line shadow-xs"></div>
+            <div id="current-q-explanation" class="hidden p-4 sm:p-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed shadow-xs space-y-2.5"></div>
           </div>
         </div>
       </div>
@@ -5563,8 +5590,8 @@
 
   <!-- รวมไฟล์ JavaScript -->
   
-  <script src="/supabase-adapter.js?v=09.12.16.02"></script>
-  <script src="/app-bundle.js?v=09.12.16.02"></script>
+  <script src="/supabase-adapter.js?v=09.12.21.42"></script>
+  <script src="/app-bundle.js?v=09.12.21.42"></script>
 
 
 </body>

@@ -8850,19 +8850,26 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       }
       const expBox = document.getElementById('current-q-explanation');
       const cleanExp = typeof q.explanation === 'string' ? q.explanation.trim() : '';
-      if (cleanExp && cleanExp !== 'ไม่มีคำอธิบายเพิ่มเติม') { 
-        expBox.textContent = cleanExp; 
-        expBox.classList.remove('hidden'); 
-      } else { 
-        expBox.classList.add('hidden'); 
+      if (cleanExp && cleanExp !== 'ไม่มีคำอธิบายเพิ่มเติม') {
+        renderExplanationIntoBox(expBox, cleanExp);
+        expBox.classList.remove('hidden');
+      } else {
+        expBox.classList.add('hidden');
       }
+      const isAdminOrAssistant = currentUserProfile && (currentUserProfile.role === 'admin' || currentUserProfile.role === 'assistant_admin');
       const tutorBtn = document.getElementById('current-q-tutor-btn');
       if (tutorBtn) {
         tutorBtn.disabled = false;
-        tutorBtn.innerHTML = `<i data-lucide="sparkles" class="w-4 h-4"></i><span>ดูคำอธิบายเฉลย (AI Tutor)</span>`;
+        tutorBtn.innerHTML = `
+          <i data-lucide="sparkles" class="w-4 h-4"></i>
+          <span>ดูคำอธิบายเฉลย (AI Tutor)</span>
+          <i id="current-q-tutor-chevron" data-lucide="chevron-down" class="${isAdminOrAssistant ? '' : 'hidden '}w-3.5 h-3.5 opacity-75"></i>
+        `;
       }
-    } else { 
-      feedback.classList.add('hidden'); 
+      closeAiTutorDropdown();
+    } else {
+      feedback.classList.add('hidden');
+      closeAiTutorDropdown();
     }
     lucide.createIcons();
   }
@@ -9111,7 +9118,63 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     }
   }
 
-  function askAiTutorCurrent() {
+  function closeAiTutorDropdown() {
+    const dd = document.getElementById('ai-tutor-model-dropdown');
+    if (dd) dd.classList.add('hidden');
+  }
+
+  function renderExplanationIntoBox(expBox, rawExplanation) {
+    if (!expBox) return;
+    const parsed = typeof window !== 'undefined' && typeof window.parseAiExplanationPayload === 'function'
+      ? window.parseAiExplanationPayload(rawExplanation)
+      : { provider: '', label: '', body: String(rawExplanation || ''), sources: [] };
+
+    const badgeStyle = parsed.provider === 'perplexity'
+      ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
+      : parsed.provider === 'gemini'
+        ? 'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800/60'
+        : parsed.provider === 'claude'
+          ? 'bg-violet-50 dark:bg-violet-950/50 text-violet-700 dark:text-violet-300 border-violet-200 dark:border-violet-800/60'
+          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700';
+
+    const badgeIcon = parsed.provider === 'perplexity' ? 'globe' : 'sparkles';
+    const badgeText = parsed.label
+      ? `เฉลยโดย ${parsed.label}`
+      : 'คำอธิบายเฉลย (AI Tutor)';
+
+    const sourcesHtml = Array.isArray(parsed.sources) && parsed.sources.length > 0
+      ? `
+        <div class="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center gap-1.5 flex-wrap">
+          <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">แหล่งอ้างอิง:</span>
+          ${parsed.sources.map((url, idx) => {
+            let host = 'แหล่งอ้างอิง';
+            try { host = new URL(url).hostname.replace(/^www\./i, ''); } catch (_) {}
+            return `
+              <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer"
+                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-semibold bg-emerald-50/80 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 transition-colors"
+                title="${escapeHtml(url)}">
+                <span>[${idx + 1}] ${escapeHtml(host)}</span>
+                <i data-lucide="external-link" class="w-3 h-3 opacity-75"></i>
+              </a>`;
+          }).join('')}
+        </div>`
+      : '';
+
+    expBox.innerHTML = `
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${badgeStyle}">
+          <i data-lucide="${badgeIcon}" class="w-3 h-3"></i>
+          <span>${escapeHtml(badgeText)}</span>
+        </span>
+      </div>
+      <div class="whitespace-pre-line leading-relaxed text-slate-700 dark:text-slate-300">${escapeHtml(parsed.body)}</div>
+      ${sourcesHtml}
+    `;
+    if (window.lucide) lucide.createIcons();
+  }
+
+  function askAiTutorCurrent(evt) {
+    if (evt && typeof evt.stopPropagation === 'function') evt.stopPropagation();
     const q = currentQuestions[currentQuestionIndex];
     if (!q) return;
     const expBox = document.getElementById('current-q-explanation');
@@ -9119,37 +9182,89 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     if (!btn || !expBox) return;
 
     const cachedExp = typeof q.explanation === 'string' ? q.explanation.trim() : '';
+    const isAdminOrAssistant = currentUserProfile && (currentUserProfile.role === 'admin' || currentUserProfile.role === 'assistant_admin');
+
+    if (isAdminOrAssistant) {
+      if (cachedExp && cachedExp !== 'ไม่มีคำอธิบายเพิ่มเติม') {
+        renderExplanationIntoBox(expBox, cachedExp);
+        expBox.classList.remove('hidden');
+      }
+      const dd = document.getElementById('ai-tutor-model-dropdown');
+      if (dd) dd.classList.toggle('hidden');
+      return;
+    }
+
     if (cachedExp && cachedExp !== 'ไม่มีคำอธิบายเพิ่มเติม') {
-      expBox.textContent = cachedExp;
+      renderExplanationIntoBox(expBox, cachedExp);
       expBox.classList.remove('hidden');
       return;
     }
 
+    askAiTutorWithProvider('auto', false);
+  }
+
+  function askAiTutorWithProvider(provider = 'auto', forceRegenerate = true) {
+    closeAiTutorDropdown();
+    const q = currentQuestions[currentQuestionIndex];
+    if (!q) return;
+    const expBox = document.getElementById('current-q-explanation');
+    const btn = document.getElementById('current-q-tutor-btn');
+    if (!btn || !expBox) return;
+
+    const isAdminOrAssistant = currentUserProfile && (currentUserProfile.role === 'admin' || currentUserProfile.role === 'assistant_admin');
+    const loadingText = provider === 'perplexity'
+      ? 'Perplexity กำลังค้นแหล่งอ้างอิง...'
+      : provider === 'claude'
+        ? 'Claude กำลังวิเคราะห์เฉลย...'
+        : provider === 'gemini'
+          ? 'Gemini กำลังวิเคราะห์เฉลย...'
+          : 'AI กำลังวิเคราะห์เฉลย...';
+
     const targetIdx = currentQuestionIndex;
     btn.disabled = true;
-    btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>AI กำลังวิเคราะห์เฉลย...</span>`;
+    btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>${loadingText}</span>`;
     if (window.lucide) lucide.createIcons();
 
     google.script.run
       .withSuccessHandler(txt => {
         btn.disabled = false;
-        btn.innerHTML = `<i data-lucide="sparkles" class="w-4 h-4"></i><span>ดูคำอธิบายเฉลย (AI Tutor)</span>`;
+        btn.innerHTML = `
+          <i data-lucide="sparkles" class="w-4 h-4"></i>
+          <span>ดูคำอธิบายเฉลย (AI Tutor)</span>
+          <i id="current-q-tutor-chevron" data-lucide="chevron-down" class="${isAdminOrAssistant ? '' : 'hidden '}w-3.5 h-3.5 opacity-75"></i>
+        `;
         if (window.lucide) lucide.createIcons();
         if (txt) {
           q.explanation = txt;
+          if (Array.isArray(originalExamQuestions)) {
+            const origQ = originalExamQuestions.find(oq => (q.id && oq.id === q.id) || (oq.row === q.row));
+            if (origQ) origQ.explanation = txt;
+          }
           if (currentQuestionIndex === targetIdx) {
-            expBox.textContent = txt;
+            renderExplanationIntoBox(expBox, txt);
             expBox.classList.remove('hidden');
           }
         }
       })
       .withFailureHandler(err => {
         btn.disabled = false;
-        btn.innerHTML = `<i data-lucide="sparkles" class="w-4 h-4"></i><span>ดูคำอธิบายเฉลย (AI Tutor)</span>`;
+        btn.innerHTML = `
+          <i data-lucide="sparkles" class="w-4 h-4"></i>
+          <span>ดูคำอธิบายเฉลย (AI Tutor)</span>
+          <i id="current-q-tutor-chevron" data-lucide="chevron-down" class="${isAdminOrAssistant ? '' : 'hidden '}w-3.5 h-3.5 opacity-75"></i>
+        `;
         if (window.lucide) lucide.createIcons();
         Swal.fire('ไม่สามารถขอคำอธิบายได้', err?.message || 'เกิดข้อผิดพลาดในการเชื่อมต่อ AI', 'error');
       })
-      .generateExplanation(q.row || 0, q);
+      .generateExplanation(q.row || 0, q, { provider, forceRegenerate });
+  }
+
+  if (typeof document !== 'undefined' && !window._aiTutorOutsideClickBound) {
+    window._aiTutorOutsideClickBound = true;
+    document.addEventListener('click', (e) => {
+      const wrap = document.getElementById('current-q-tutor-wrap');
+      if (wrap && !wrap.contains(e.target)) closeAiTutorDropdown();
+    });
   }
 
   // =========================================================================

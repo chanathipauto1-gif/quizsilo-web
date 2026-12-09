@@ -16,6 +16,7 @@ const CONFIG = Object.freeze({
   MODEL_SOLVER: 'anthropic/claude-haiku-5.5',
   MODEL_VISION_PRO: 'google/gemini-3.1-pro-preview',
   MODEL_FALLBACK: 'google/gemini-3-flash-preview',
+  MODEL_PERPLEXITY: 'perplexity/sonar',
   ADMIN_EMAIL: 'chanathipauto1@gmail.com',
   DEFAULT_CATEGORY: 'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน',
   GUEST_MAX_FILES: 3,
@@ -221,6 +222,68 @@ function filterAnalyticsResByUserMajor(rawRes) {
   };
 }
 
+function parseAiExplanationPayload(rawText) {
+  let body = String(rawText || '').trim();
+  let provider = '';
+  let label = '';
+  const sources = [];
+
+  const metaMatch = body.match(/^\[\[AI_META:([^|\]]+)\|([^\]]+)\]\]\s*\n?/);
+  if (metaMatch) {
+    provider = String(metaMatch[1] || '').trim().toLowerCase();
+    label = String(metaMatch[2] || '').trim();
+    body = body.slice(metaMatch[0].length).trim();
+  }
+
+  const srcMarkerIdx = body.indexOf('\n[[AI_SOURCES]]\n');
+  if (srcMarkerIdx !== -1) {
+    const srcBlock = body.slice(srcMarkerIdx + '\n[[AI_SOURCES]]\n'.length);
+    body = body.slice(0, srcMarkerIdx).trim();
+    srcBlock.split('\n').forEach((line) => {
+      const u = line.trim();
+      if (/^https?:\/\//i.test(u) && !sources.includes(u)) sources.push(u);
+    });
+  } else if (body.startsWith('[[AI_SOURCES]]\n')) {
+    const srcBlock = body.slice('[[AI_SOURCES]]\n'.length);
+    body = '';
+    srcBlock.split('\n').forEach((line) => {
+      const u = line.trim();
+      if (/^https?:\/\//i.test(u) && !sources.includes(u)) sources.push(u);
+    });
+  }
+
+  return { provider, label, body, sources };
+}
+
+function formatAiExplanationPayload(provider, label, bodyText, sources = []) {
+  const cleanBody = String(bodyText || '').trim();
+  const validUrls = (Array.isArray(sources) ? sources : [])
+    .map((u) => String(u || '').trim())
+    .filter((u) => /^https?:\/\//i.test(u))
+    .slice(0, 4);
+  let out = `[[AI_META:${provider}|${label}]]\n${cleanBody}`;
+  if (validUrls.length > 0) {
+    out += `\n\n[[AI_SOURCES]]\n${validUrls.join('\n')}`;
+  }
+  return out;
+}
+
+function shouldUsePerplexityForQuestion(qData) {
+  const cat = String(qData?.category || '').split('|')[0].trim();
+  const sub = String(qData?.subCategory || qData?.sub_category || '').trim();
+  if (
+    cat === 'ความรู้และลักษณะการเป็นข้าราชการที่ดี' ||
+    cat === 'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา' ||
+    cat === 'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน'
+  ) {
+    return true;
+  }
+  if (cat === 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)' && sub.startsWith('สังคมศึกษา')) {
+    return true;
+  }
+  return false;
+}
+
 const SUB_CATEGORIES_MAP = Object.freeze({
   'ความสามารถในการคิดวิเคราะห์': [
     'การคิดวิเคราะห์เชิงภาษา',
@@ -298,6 +361,7 @@ if (typeof window !== 'undefined') {
   window.getShortMajorLabel = getShortMajorLabel;
   window.getUserSelectedMajor = getUserSelectedMajor;
   window.filterAnalyticsResByUserMajor = filterAnalyticsResByUserMajor;
+  window.parseAiExplanationPayload = parseAiExplanationPayload;
 }
 
 // ==============================================================================
@@ -2287,19 +2351,36 @@ const ExamStatsService = {
     }
   },
 
-  async generateExplanation(row, qData) {
+  async generateExplanation(row, qData, options = {}) {
     try {
-      const prompt = [
-        `คุณคือครูผู้เชี่ยวชาญการติวสอบ อธิบายเฉลยข้อนี้แบบกระชับ ชัดเจน เข้าใจง่าย เป็นภาษาไทยล้วน ว่าทำไมถึงตอบข้อ "${qData.answer}":`,
-        `โจทย์: ${qData.text}`,
-        `ก. ${qData.a || ''}`,
-        `ข. ${qData.b || ''}`,
-        `ค. ${qData.c || ''}`,
-        `ง. ${qData.d || ''}${qData.e ? `\nจ. ${qData.e}` : ''}${qData.f ? `\nฉ. ${qData.f}` : ''}`,
-        '',
-        'รูปแบบคำตอบ:',
-        'ให้สรุปเหตุผลสั้นๆ 2-4 บรรทัด ว่าทำไมตัวเลือกที่ถูกต้องจึงถูก และข้ออื่นผิดอย่างไร'
-      ].join('\n');
+      const requested = String(options?.provider || 'auto').trim().toLowerCase();
+      const chosenProvider = ['claude', 'gemini', 'perplexity'].includes(requested)
+        ? requested
+        : (shouldUsePerplexityForQuestion(qData) ? 'perplexity' : 'claude');
+
+      const PROVIDER_META = {
+        claude: { provider: 'claude', model: CONFIG.MODEL_SOLVER, label: 'Claude (เริ่มต้น)', isSearch: false },
+        gemini: { provider: 'gemini', model: CONFIG.MODEL_FALLBACK, label: 'Gemini (มาตรฐาน)', isSearch: false },
+        perplexity: { provider: 'perplexity', model: CONFIG.MODEL_PERPLEXITY, label: 'Perplexity (มีแหล่งอ้างอิง)', isSearch: true }
+      };
+
+      const buildPromptForProvider = (isSearch) => {
+        const lines = [
+          `คุณคือครูผู้เชี่ยวชาญการติวสอบ อธิบายเฉลยข้อนี้แบบกระชับ ชัดเจน เข้าใจง่าย เป็นภาษาไทยล้วน ว่าทำไมถึงตอบข้อ "${qData?.answer || ''}":`,
+          `โจทย์: ${qData?.text || ''}`,
+          `ก. ${qData?.a || ''}`,
+          `ข. ${qData?.b || ''}`,
+          `ค. ${qData?.c || ''}`,
+          `ง. ${qData?.d || ''}${qData?.e ? `\nจ. ${qData.e}` : ''}${qData?.f ? `\nฉ. ${qData.f}` : ''}`,
+          '',
+          'รูปแบบคำตอบ:',
+          'ให้สรุปเหตุผลสั้นๆ 2-4 บรรทัด ว่าทำไมตัวเลือกที่ถูกต้องจึงถูก และข้ออื่นผิดอย่างไร'
+        ];
+        if (isSearch) {
+          lines.push('หากเป็นข้อสอบกฎหมาย ระเบียบราชการ นโยบาย หรือข้อเท็จจริง ให้ค้นหาและยืนยันเลขมาตรา/ปี พ.ศ./ข้อมูลล่าสุดจากแหล่งราชการหรือแหล่งวิชาการที่น่าเชื่อถือ (เช่น สำนักงานคณะกรรมการกฤษฎีกา ราชกิจจานุเบกษา กระทรวงศึกษาธิการ สพฐ.)');
+        }
+        return lines.join('\n');
+      };
 
       const extractResponseText = (resJson) => {
         const msg = resJson?.choices?.[0]?.message;
@@ -2314,44 +2395,95 @@ const ExamStatsService = {
         return '';
       };
 
-      const requestExplain = async (model) => {
-        const resJson = await callOpenRouterApi(
-          {
-            model,
-            messages: [{ role: 'user', content: prompt }],
-            temperature: 0.2,
-            max_tokens: 2048,
-            reasoning: { enabled: false }
-          },
-          'QuizSilo Auto Explain'
-        );
-        return extractResponseText(resJson);
+      const extractCitations = (resJson) => {
+        const urls = [];
+        const addUrl = (u) => {
+          const s = String(u || '').trim();
+          if (/^https?:\/\//i.test(s) && !urls.includes(s)) urls.push(s);
+        };
+        if (Array.isArray(resJson?.citations)) resJson.citations.forEach(addUrl);
+        const anns = resJson?.choices?.[0]?.message?.annotations;
+        if (Array.isArray(anns)) {
+          anns.forEach((a) => addUrl(a?.url_citation?.url || a?.url));
+        }
+        return urls.slice(0, 4);
       };
 
-      let explanationText = '';
+      const requestExplain = async (meta) => {
+        const payload = {
+          model: meta.model,
+          messages: [{ role: 'user', content: buildPromptForProvider(meta.isSearch) }],
+          temperature: 0.2,
+          max_tokens: 2048
+        };
+        if (meta.isSearch) {
+          payload.web_search_options = { search_context_size: 'low' };
+        } else {
+          payload.reasoning = { enabled: false };
+        }
+        const resJson = await callOpenRouterApi(payload, 'QuizSilo Auto Explain');
+        return {
+          text: extractResponseText(resJson),
+          sources: meta.isSearch ? extractCitations(resJson) : []
+        };
+      };
+
+      let usedMeta = PROVIDER_META[chosenProvider] || PROVIDER_META.claude;
+      let explainRes = { text: '', sources: [] };
       try {
-        explanationText = await requestExplain(CONFIG.MODEL_SOLVER);
+        explainRes = await requestExplain(usedMeta);
       } catch (primaryErr) {
-        console.warn('generateExplanation primary model failed, trying fallback:', primaryErr);
+        console.warn(`generateExplanation (${usedMeta.provider}) failed, trying fallback:`, primaryErr);
       }
 
-      if (!explanationText && CONFIG.MODEL_FALLBACK && CONFIG.MODEL_FALLBACK !== CONFIG.MODEL_SOLVER) {
-        explanationText = await requestExplain(CONFIG.MODEL_FALLBACK);
+      if (!explainRes.text && usedMeta.provider !== 'gemini') {
+        usedMeta = PROVIDER_META.gemini;
+        explainRes = await requestExplain(usedMeta);
       }
 
-      if (!explanationText || explanationText === 'ไม่มีคำอธิบายเพิ่มเติม') {
+      if (!explainRes.text || explainRes.text === 'ไม่มีคำอธิบายเพิ่มเติม') {
         throw new Error('AI ไม่สามารถสร้างคำอธิบายได้ในขณะนี้ กรุณาลองกดใหม่อีกครั้ง');
       }
 
-      if (qData?.id && sbClient) {
-        try {
-          await sbClient.from('questions').update({ explanation: explanationText }).eq('id', qData.id);
-        } catch (cacheErr) {
-          console.warn('Could not cache explanation:', cacheErr);
+      const formattedExplanation = formatAiExplanationPayload(
+        usedMeta.provider,
+        usedMeta.label,
+        explainRes.text,
+        explainRes.sources
+      );
+
+      if (qData?.id) {
+        let savedDirect = false;
+        if (sbClient) {
+          try {
+            const { data: upData, error: upErr } = await sbClient
+              .from('questions')
+              .update({ explanation: formattedExplanation })
+              .eq('id', qData.id)
+              .select('id');
+            if (!upErr && Array.isArray(upData) && upData.length > 0) savedDirect = true;
+          } catch (cacheErr) {
+            console.warn('Could not cache explanation via direct client:', cacheErr);
+          }
+        }
+        if (!savedDirect) {
+          const prof = getActiveProfile();
+          if (prof && (prof.role === 'admin' || prof.role === 'assistant_admin')) {
+            try {
+              await fetchJsonApi('/api/batch-flag', {
+                method: 'POST',
+                body: {
+                  flag: 'bulk_update_questions',
+                  items: [{ id: qData.id, explanation: formattedExplanation }],
+                  userProfile: prof
+                }
+              });
+            } catch (_) {}
+          }
         }
       }
 
-      return notifySuccess(this, explanationText);
+      return notifySuccess(this, formattedExplanation);
     } catch (err) {
       console.error('generateExplanation error:', err);
       return notifyFailure(this, err);
