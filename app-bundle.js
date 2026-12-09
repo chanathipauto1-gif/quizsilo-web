@@ -596,6 +596,18 @@
       }
     }
 
+    const isSuperAdmin = Boolean(currentUserProfile && currentUserProfile.role === 'admin');
+    const libViewSwitcher = document.getElementById('lib-view-switcher');
+    if (libViewSwitcher) libViewSwitcher.classList.toggle('hidden', !isSuperAdmin);
+    if (!isSuperAdmin && typeof libraryViewMode !== 'undefined' && libraryViewMode !== 'pool') {
+      libraryViewMode = 'pool';
+      if (typeof activePublicFolder !== 'undefined') activePublicFolder = null;
+      const libPage = document.getElementById('page-library');
+      if (libPage && !libPage.classList.contains('hidden') && typeof filterBatches === 'function') {
+        filterBatches();
+      }
+    }
+
     updateUserTierAndQuotaUI();
 
     if (window.lucide) lucide.createIcons();
@@ -3725,7 +3737,18 @@
     return 'ทั่วไป';
   }
 
+  function isPublicLibraryAdmin() {
+    return Boolean(currentUserProfile && currentUserProfile.role === 'admin');
+  }
+
   function setLibraryViewMode(mode) {
+    if (!isPublicLibraryAdmin()) {
+      libraryViewMode = 'pool';
+      activePublicFolder = null;
+      clearLibSelection();
+      filterBatches();
+      return;
+    }
     libraryViewMode = (mode === 'table' || mode === 'folder' || mode === 'pool') ? mode : 'pool';
     localStorage.setItem('quizsilo_lib_view_mode_v2', libraryViewMode);
     if (libraryViewMode !== 'folder') activePublicFolder = null;
@@ -3736,7 +3759,7 @@
   function refreshCurrentLibraryView() {
     if (typeof _masteryAnalyticsCache !== 'undefined') _masteryAnalyticsCache = null;
     loadBatches(true);
-    if (libraryViewMode === 'pool') {
+    if (!isPublicLibraryAdmin() || libraryViewMode === 'pool') {
       loadPublicPoolView(true);
     }
   }
@@ -4260,7 +4283,11 @@
 
   function renderLibraryTable(batches) {
     renderLibraryAnalyticsChart();
-    const isAdmin = currentUserProfile && currentUserProfile.role === 'admin';
+    const isAdmin = isPublicLibraryAdmin();
+    if (!isAdmin && libraryViewMode !== 'pool') {
+      libraryViewMode = 'pool';
+      activePublicFolder = null;
+    }
     lastFilteredLibBatches = batches || [];
     let displayBatches = batches || [];
     if (!isAdmin) {
@@ -4268,6 +4295,8 @@
     }
 
     // Sync view mode buttons & admin folder button
+    const viewSwitcher = document.getElementById('lib-view-switcher');
+    if (viewSwitcher) viewSwitcher.classList.toggle('hidden', !isAdmin);
     const btnPool = document.getElementById('lib-view-toggle-pool');
     const btnFolder = document.getElementById('lib-view-toggle-folder');
     const btnTable = document.getElementById('lib-view-toggle-table');
@@ -4275,8 +4304,8 @@
     const batchFilterBar = document.getElementById('lib-batch-filter-bar');
     const poolContainer = document.getElementById('lib-pool-container');
     if (btnFolder && btnTable) {
-      const act = 'px-2.5 py-1.5 rounded-lg bg-white text-brand-700 shadow-2xs transition-all flex items-center gap-1 cursor-pointer';
-      const inact = 'px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition-all flex items-center gap-1 cursor-pointer';
+      const act = 'px-2.5 py-1.5 rounded-lg bg-white text-brand-700 shadow-2xs transition-all flex items-center justify-center gap-1 cursor-pointer';
+      const inact = 'px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition-all flex items-center justify-center gap-1 cursor-pointer';
       if (btnPool) btnPool.className = libraryViewMode === 'pool' ? act : inact;
       btnFolder.className = libraryViewMode === 'folder' ? act : inact;
       btnTable.className = libraryViewMode === 'table' ? act : inact;
