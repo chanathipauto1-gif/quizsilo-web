@@ -136,7 +136,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 09.12.11.01</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 09.12.11.51</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 dark:text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -2549,7 +2549,7 @@
             <div class="flex-1 min-w-0 flex items-center justify-between bg-slate-50/80 dark:bg-slate-800/80 px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-slate-200/80 dark:border-slate-700/60">
               <span class="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 font-medium flex items-center gap-1">
                 <i data-lucide="timer" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-brand-600 dark:text-brand-400"></i>
-                <span class="hidden sm:inline">เวลาที่ใช้</span>
+                <span id="exam-timer-label" class="hidden sm:inline">เวลาที่ใช้</span>
               </span>
               <span id="exam-timer-display" class="font-bold text-xs sm:text-sm text-brand-700 dark:text-brand-400 font-mono tracking-wide">00:00</span>
             </div>
@@ -2600,6 +2600,12 @@
           </div>
           <div id="exam-score-text" class="text-xl font-extrabold mt-0.5 tracking-tight">0 / 0 (0%)</div>
           <div id="exam-time-spent-text" class="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium mt-0.5">ใช้เวลา 00:00 นาที</div>
+
+          <!-- Flagship/Mock Exam Diagnostic Report Button -->
+          <button id="btn-open-flagship-report" type="button" onclick="openLatestFlagshipDiagnosticReport()" class="hidden w-full mt-2 py-2.5 px-3 bg-gradient-to-r from-indigo-600 to-brand-600 hover:from-indigo-700 hover:to-brand-700 text-white rounded-xl text-xs sm:text-sm font-extrabold transition-all flex items-center justify-center gap-1.5 shadow-sm shadow-indigo-500/20 cursor-pointer">
+            <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+            <span>📊 วิเคราะห์จุดอ่อนชุดนี้ (ภาค ก/ข)</span>
+          </button>
 
           <!-- สมาชิก/Admin: ปุ่มรีวิวและออก -->
           <button id="btn-review-and-exit" onclick="openRatingModalAndExit()" class="w-full mt-2 py-2.5 px-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 shadow-sm shadow-amber-500/20 cursor-pointer">
@@ -2654,7 +2660,7 @@
             <!-- กลุ่มสวิตช์ซ้าย -->
             <div class="flex items-center gap-1.5">
               <!-- สวิตช์เฉลยทันที -->
-              <label class="min-h-[34px] sm:min-h-[36px] inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 sm:py-1.5 bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-xl cursor-pointer text-[11px] sm:text-xs font-bold text-slate-700 dark:text-slate-200 border border-transparent dark:border-slate-700 transition-colors select-none" title="เปิด/ปิด โหมดเฉลยทันทีเมื่อเลือกคำตอบ">
+              <label id="wrap-toggle-instant-reveal" class="min-h-[34px] sm:min-h-[36px] inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 sm:py-1.5 bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-xl cursor-pointer text-[11px] sm:text-xs font-bold text-slate-700 dark:text-slate-200 border border-transparent dark:border-slate-700 transition-colors select-none" title="เปิด/ปิด โหมดเฉลยทันทีเมื่อเลือกคำตอบ">
                 <span class="relative inline-flex items-center">
                   <input type="checkbox" id="toggle-instant-reveal" onchange="handleInstantRevealToggle(this.checked)" class="sr-only peer">
                   <span class="w-7 h-4 bg-slate-300 dark:bg-slate-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-amber-500 block"></span>
@@ -2682,6 +2688,14 @@
 
             <!-- กลุ่มปุ่มไอคอนขวา -->
             <div class="flex items-center gap-1.5 shrink-0">
+              <!-- ปุ่มทำเครื่องหมายทบทวนข้อนี้ -->
+              <button id="btn-exam-mark-q" onclick="toggleMarkCurrentQuestion()" type="button"
+                class="min-h-[32px] sm:min-h-[36px] px-2 sm:px-2.5 py-1 bg-slate-100 hover:bg-amber-50 dark:bg-slate-800 dark:hover:bg-amber-950/40 rounded-xl text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 transition-colors inline-flex items-center gap-1 cursor-pointer select-none shrink-0"
+                title="ทำเครื่องหมายข้อนี้ไว้กลับมาทบทวน">
+                <i data-lucide="bookmark" class="w-3.5 h-3.5 text-amber-500 shrink-0"></i>
+                <span class="hidden lg:inline">ทำเครื่องหมาย</span>
+              </button>
+
               <!-- ปุ่มสลับโหมดมืด -->
               <button id="btn-exam-dark-toggle" onclick="toggleExamDarkMode()" type="button" 
                 class="w-8 h-8 sm:w-9 sm:h-9 inline-flex items-center justify-center bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-xl text-slate-700 dark:text-slate-200 border border-transparent dark:border-slate-700 transition-colors cursor-pointer select-none shrink-0" 
@@ -3536,9 +3550,9 @@
               <i data-lucide="wrench" class="w-4 h-4"></i>
               <span id="mastery-all-wrong-label">ซ่อมข้อผิดทั้งหมด (0)</span>
             </button>
-            <button type="button" onclick="startSmartRandomDrill('blueprint', [], 50)" class="min-h-[42px] flex-1 sm:flex-initial px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer">
+            <button type="button" onclick="openFlagshipExamModal()" class="min-h-[42px] flex-1 sm:flex-initial px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer">
               <i data-lucide="award" class="w-4 h-4"></i>
-              <span>จำลองสอบจริง (Blueprint)</span>
+              <span>ข้อสอบเสมือนจริง (Flagship)</span>
             </button>
           </div>
         </div>
@@ -5213,9 +5227,9 @@
               <div class="text-xs font-extrabold text-rose-700">🔧 ซ่อมข้อที่ผิด (Wrong)</div>
               <div class="text-[10px] text-slate-500 mt-0.5">เฉพาะข้อที่ตอบผิดล่าสุด</div>
             </button>
-            <button type="button" id="btn-pool-mode-blueprint" onclick="setCustomQuizPoolMode('blueprint')" class="quiz-pool-mode-btn p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-left transition-all cursor-pointer">
-              <div class="text-xs font-extrabold text-emerald-700">🎯 จำลองสอบ (Blueprint)</div>
-              <div class="text-[10px] text-slate-500 mt-0.5">จัดสัดส่วนวิชาตามเกณฑ์สอบจริง</div>
+            <button type="button" id="btn-pool-mode-blueprint" onclick="closeCustomQuizModal(); openFlagshipExamModal();" class="quiz-pool-mode-btn p-2.5 rounded-xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100/80 text-left transition-all cursor-pointer">
+              <div class="text-xs font-extrabold text-indigo-700">🏆 ข้อสอบเสมือนจริง (Flagship)</div>
+              <div class="text-[10px] text-slate-600 mt-0.5">ชุดมาตรฐานกลาง 80 ข้อ (คัดกรองแล้ว)</div>
             </button>
           </div>
         </div>
@@ -5482,8 +5496,8 @@
 
   <!-- รวมไฟล์ JavaScript -->
   
-  <script src="/supabase-adapter.js?v=09.12.11.01"></script>
-  <script src="/app-bundle.js?v=09.12.11.01"></script>
+  <script src="/supabase-adapter.js?v=09.12.11.51"></script>
+  <script src="/app-bundle.js?v=09.12.11.51"></script>
 
 
 </body>

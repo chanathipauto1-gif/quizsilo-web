@@ -1783,8 +1783,8 @@ const ExamStatsService = {
         answersJson = results;
       }
 
-      // Virtual/Random exam batches use batch_id = null because they do not exist in the 'batches' table (avoids Postgres FK 23503)
-      const isVirtualBatch = typeof batchId === 'string' && (batchId.startsWith('VIRTUAL-') || batchId.startsWith('VIRTUAL'));
+      // Virtual/Flagship exam batches use batch_id = null because they do not exist in the 'batches' table (avoids Postgres FK 23503)
+      const isVirtualBatch = typeof batchId === 'string' && (batchId.startsWith('VIRTUAL-') || batchId.startsWith('VIRTUAL') || batchId.startsWith('FLAGSHIP-'));
       const candidateBatchId = (!isVirtualBatch && typeof batchId === 'string' && batchId.trim().length > 0) ? batchId.trim() : null;
 
       // Always record activity log so Super Admin has 100% full visibility of all exam attempts (including Guests)
@@ -1835,11 +1835,48 @@ const ExamStatsService = {
       if (error) throw error;
       if (candidateBatchId) {
         AdminAuditService.clearCloudExamDraft(userId, candidateBatchId).catch(() => {});
+      } else if (isVirtualBatch && typeof batchId === 'string' && batchId.trim()) {
+        AdminAuditService.clearCloudExamDraft(userId, batchId.trim()).catch(() => {});
       }
       return notifySuccess(this, { success: true, id: data?.id || null });
     } catch (err) {
       console.error('recordExamAttempt error:', err);
       return notifyFailure(this, err);
+    }
+  },
+
+  async getExamAttemptDetail(attemptId) {
+    try {
+      const client = requireSupabaseClient();
+      if (!attemptId) return notifySuccess(this, { success: false, error: 'Missing attemptId' });
+      const { data, error } = await client
+        .from('exam_attempts')
+        .select('id, user_id, batch_id, batch_name, score, total_questions, percent, time_spent_str, created_at, answers_json')
+        .eq('id', attemptId)
+        .single();
+      if (error) throw error;
+      let parsedAnswers = data?.answers_json || [];
+      if (typeof parsedAnswers === 'string') {
+        try { parsedAnswers = JSON.parse(parsedAnswers); } catch (_) { parsedAnswers = []; }
+      }
+      return notifySuccess(this, {
+        success: true,
+        attempt: {
+          id: data.id,
+          batchId: data.batch_id,
+          batchName: data.batch_name,
+          correct: Number(data.score || 0),
+          totalQuestions: Number(data.total_questions || 0),
+          percentNum: Number(data.percent || 0),
+          timeSpent: data.time_spent_str || '-',
+          rawCreatedAt: data.created_at,
+          createdAt: formatThaiDateTimeShort(data.created_at),
+          results: Array.isArray(parsedAnswers) ? parsedAnswers : []
+        }
+      });
+    } catch (err) {
+      console.error('getExamAttemptDetail error:', err);
+      return notifyFailure(this, err, { success: false, error: err?.message || String(err) });
     }
   },
 
@@ -2624,10 +2661,11 @@ const ExamStatsService = {
       if (activePoolMode === 'blueprint') {
         const blueprintWeights = [
           { cat: 'ความสามารถในการคิดวิเคราะห์', weight: 0.25 },
-          { cat: 'ทักษะภาษาอังกฤษ', weight: 0.25 },
-          { cat: 'ความรู้และลักษณะการเป็นข้าราชการที่ดี', weight: 0.20 },
-          { cat: 'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน', weight: 0.20 },
-          { cat: 'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา', weight: 0.10 }
+          { cat: 'ทักษะภาษาอังกฤษ', weight: 0.125 },
+          { cat: 'ความรู้และลักษณะการเป็นข้าราชการที่ดี', weight: 0.125 },
+          { cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', weight: 0.25 },
+          { cat: 'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน', weight: 0.1875 },
+          { cat: 'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา', weight: 0.0625 }
         ];
         const pickedIds = new Set();
         blueprintWeights.forEach(({ cat, weight }) => {
@@ -3841,6 +3879,7 @@ const adapterImpl = {
 
   // Exam, Custom Quiz & Stats
   recordExamAttempt: ExamStatsService.recordExamAttempt,
+  getExamAttemptDetail: ExamStatsService.getExamAttemptDetail,
   saveExamAttempt: ExamStatsService.saveExamAttempt,
   deleteUserExamAttempt: ExamStatsService.deleteUserExamAttempt,
   getUserDashboardStats: ExamStatsService.getUserDashboardStats,

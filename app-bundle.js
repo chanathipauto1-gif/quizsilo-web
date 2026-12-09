@@ -1196,7 +1196,8 @@
           const data = JSON.parse(raw);
           const batchId = key.replace(prefix, '');
           const ansKeys = Object.keys(data.answers || {});
-          const isVirtDraft = Boolean(data.isVirtual || String(batchId).startsWith('VIRTUAL-'));
+          const isFlagshipDraft = Boolean(data.isFlagship || String(batchId).startsWith('FLAGSHIP-'));
+          const isVirtDraft = Boolean(data.isVirtual || isFlagshipDraft || String(batchId).startsWith('VIRTUAL-'));
           const hasVirtQuestions = (Array.isArray(data.questionIds) && data.questionIds.length > 0) || (Array.isArray(data.questions) && data.questions.length > 0);
           if (ansKeys.length > 0 || (isVirtDraft && hasVirtQuestions)) {
             const batch = (allBatches || []).find(b => b.batchId === batchId);
@@ -1204,9 +1205,14 @@
             const bName = (batch && batch.batchName) || data.batchName || `ชุดข้อสอบ #${batchId.slice(-4)}`;
             const remaining = Math.max(0, totalQ - ansKeys.length);
 
-            // คำนวณเวลาที่ใช้ไปแล้ว
+            // คำนวณเวลาที่ใช้ไปแล้ว / เวลาคงเหลือสำหรับ Flagship
             let timeStr = '-';
-            if (data.seconds) {
+            if (isFlagshipDraft && Number(data.timeLimitSeconds) > 0) {
+              const remSec = Number(data.timeLimitSeconds) - Number(data.seconds || 0);
+              timeStr = remSec >= 0
+                ? `เหลืออีก ${Math.ceil(remSec / 60)} นาที`
+                : `เกินเวลา ${Math.ceil((-remSec) / 60)} นาที`;
+            } else if (data.seconds) {
               const m = Math.floor(data.seconds / 60);
               const s = data.seconds % 60;
               timeStr = `${m}:${String(s).padStart(2, '0')} นาที`;
@@ -1216,6 +1222,7 @@
               batchId: batchId,
               batchName: bName,
               isVirtual: isVirtDraft,
+              isFlagship: isFlagshipDraft,
               answered: ansKeys.length,
               total: totalQ,
               remaining: remaining,
@@ -1239,7 +1246,9 @@
         '<div class="space-y-1.5 flex-1">' +
           '<div class="flex items-center gap-2 flex-wrap">' +
             '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500 text-white tracking-wide">ทำค้างไว้</span>' +
-            (d.isVirtual ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700">ชุดจัดฝึกทำ • ซิงค์คลาวด์</span>' : '') +
+            (d.isFlagship
+              ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white">🏆 Flagship • ซิงค์คลาวด์</span>'
+              : (d.isVirtual ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700">ชุดจัดฝึกทำ • ซิงค์คลาวด์</span>' : '')) +
             '<h4 class="text-sm sm:text-base font-bold text-slate-900">' + escapeHtml(d.batchName) + '</h4>' +
           '</div>' +
           '<div class="flex flex-wrap items-center gap-3 text-xs text-slate-500">' +
@@ -1470,6 +1479,10 @@
   }
 
   function startSmartRandomDrill(poolMode, categories, count = 20) {
+    if (poolMode === 'blueprint' && typeof openFlagshipExamModal === 'function') {
+      openFlagshipExamModal();
+      return;
+    }
     if (typeof openCustomQuizModal === 'function') {
       const targets = Array.isArray(categories) && categories.length > 0 ? categories : null;
       openCustomQuizModal(poolMode || 'all', targets, count || 20);
@@ -2850,18 +2863,29 @@
       filtered.forEach((item, idx) => {
         const attId = item.id ? String(item.id) : '';
         const isChecked = attId && selectedAttemptIds.has(attId);
-        const isPass = parseFloat(item.percent) >= 50;
-        const scoreBadgeCls = isPass 
-          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' 
+        const isFlagshipRow = typeof isFlagshipAttemptItem === 'function' ? isFlagshipAttemptItem(item) : /flagship/i.test(String(item.batchName || ''));
+        const isPass = parseFloat(item.percent) >= (isFlagshipRow ? 60 : 50);
+        const scoreBadgeCls = isPass
+          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
           : 'bg-rose-50 text-rose-700 border border-rose-200';
-        
+
         const userDisplay = (currentDashScope === 'all' && currentUserProfile && currentUserProfile.role === 'admin')
           ? `<span class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full mr-2">${item.avatar || ''} ${escapeHtml(item.userName || '')}</span>`
+          : '';
+
+        const flagshipBadge = isFlagshipRow
+          ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-600 text-white shadow-2xs">🏆 Flagship</span>`
           : '';
 
         const repeatBadge = item.attemptCount > 1
           ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/70" title="ทำซ้ำ ${item.attemptCount} รอบ • สูงสุด ${item.bestPercentNum.toFixed(1)}%">ทำ ${item.attemptCount} รอบ${item.bestPercentNum > Number(item.percentNum || 0) ? ` • สูงสุด ${item.bestPercentNum.toFixed(0)}%` : ''}</span>`
           : '';
+
+        const encodedAllIds = encodeURIComponent(JSON.stringify(item.allIds || (attId ? [attId] : [])));
+        const encodedBatchName = encodeURIComponent(item.batchName || '');
+        const retakeAction = isFlagshipRow
+          ? `retakeFlagshipFromHistory(decodeURIComponent('${encodedBatchName}'))`
+          : `startExam('${item.batchId}', true)`;
 
         rowsHtml += `
           <tr class="hover:bg-slate-50/80 transition-colors">
@@ -2872,6 +2896,7 @@
             <td class="py-3 px-4 font-bold text-slate-800">
               <div class="flex items-center gap-1.5 flex-wrap">
                 ${userDisplay}
+                ${flagshipBadge}
                 <span>${escapeHtml(item.batchName)}</span>
                 ${repeatBadge}
               </div>
@@ -2886,12 +2911,17 @@
               ${item.timeSpent && item.timeSpent !== '-' ? (item.timeSpent.includes('นาที') ? item.timeSpent : item.timeSpent + ' นาที') : '-'}
             </td>
             <td class="py-3 px-4 text-center">
-              <div class="flex justify-center items-center gap-1.5">
-                <button onclick="startExam('${item.batchId}', true)" class="inline-flex items-center gap-1 px-3 py-1.5 bg-brand-50 hover:bg-brand-600 hover:text-white text-brand-700 text-xs font-bold rounded-xl transition-all shadow-xs cursor-pointer" title="ฝึกซ้อมซ้ำ">
+              <div class="flex justify-center items-center gap-1.5 flex-wrap">
+                ${isFlagshipRow && attId ? `
+                  <button onclick="openFlagshipDiagnosticFromHistory('${attId}', decodeURIComponent('${encodedAllIds}'))" class="inline-flex items-center gap-1 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-600 hover:text-white text-indigo-700 border border-indigo-200/80 text-xs font-extrabold rounded-xl transition-all shadow-xs cursor-pointer" title="ดูรายงานวิเคราะห์จุดอ่อน-จุดแข็งเฉพาะชุดนี้">
+                    <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>
+                    <span>วิเคราะห์ผล</span>
+                  </button>` : ''}
+                <button onclick="${retakeAction}" class="inline-flex items-center gap-1 px-3 py-1.5 bg-brand-50 hover:bg-brand-600 hover:text-white text-brand-700 text-xs font-bold rounded-xl transition-all shadow-xs cursor-pointer" title="ฝึกซ้อมซ้ำ">
                   <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
                   <span>ฝึกซ้อมซ้ำ</span>
                 </button>
-                <button onclick="confirmDeleteExamAttempt('${item.id || ''}', '${item.batchId || ''}', decodeURIComponent('${encodeURIComponent(item.batchName || '')}'))" class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-rose-50 hover:bg-rose-600 hover:text-white text-rose-600 text-xs font-bold rounded-xl transition-all shadow-xs cursor-pointer" title="ลบสถิติและรีเซ็ตประวัติ">
+                <button onclick="confirmDeleteExamAttempt('${item.id || ''}', '${item.batchId || ''}', decodeURIComponent('${encodedBatchName}'))" class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-rose-50 hover:bg-rose-600 hover:text-white text-rose-600 text-xs font-bold rounded-xl transition-all shadow-xs cursor-pointer" title="ลบสถิติและรีเซ็ตประวัติ">
                   <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                   <span class="hidden sm:inline">ลบสถิติ</span>
                 </button>
@@ -3860,7 +3890,7 @@
               <i data-lucide="wrench" class="w-3.5 h-3.5 shrink-0"></i>
               <span class="truncate">ซ่อมข้อผิด (${s.wrongCount})</span>
             </button>` : ''}
-          <button type="button" onclick="openCustomQuizModal('blueprint', null, 50)"
+          <button type="button" onclick="openFlagshipExamModal()"
             class="${hasGlobalWrong ? '' : 'col-span-2 '}min-h-[40px] sm:min-h-0 px-3.5 py-2 rounded-xl text-xs font-extrabold bg-brand-600 hover:bg-brand-700 text-white shadow-xs transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5">
             <i data-lucide="award" class="w-3.5 h-3.5 shrink-0"></i>
             <span class="truncate">จำลองสอบจริง</span>
@@ -3983,7 +4013,8 @@
       `;
     }).join('');
 
-    container.innerHTML = summaryBarHtml + `<div class="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4 items-start">${cardsHtml}</div>`;
+    const flagshipHeroHtml = typeof getFlagshipHeroCardHtml === 'function' ? getFlagshipHeroCardHtml() : '';
+    container.innerHTML = flagshipHeroHtml + summaryBarHtml + `<div class="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4 items-start">${cardsHtml}</div>`;
     if (typeof lucide !== 'undefined') lucide.createIcons();
   }
 
@@ -4954,6 +4985,1268 @@
   }
 
 
+// ============================================================================
+// QuizSilo Flagship Mock Exam (สพฐ. ครูผู้ช่วย 2568 • 80 ข้อ • Pointer Architecture)
+// Zero-Duplication: อ้างอิง question.id เดิมใน Supabase โดยไม่เพิ่มแถวซ้ำในคลังข้อสอบ
+// ============================================================================
+
+const FLAGSHIP_PREF_MAJOR_KEY = 'quizsilo_preferred_major';
+const FLAGSHIP_SUMMARY_CACHE_PREFIX = 'quizsilo_flagship_last_summary_';
+
+const QUIZSILO_FLAGSHIP_MANIFESTS = {
+  'FLAGSHIP-2568-S1': {
+    id: 'FLAGSHIP-2568-S1',
+    title: 'Flagship Mock Exam — ข้อสอบเสมือนจริง สพฐ. ครูผู้ช่วย 2568 (ชุดที่ 1)',
+    shortTitle: 'Flagship สพฐ. 2568 (ชุดที่ 1)',
+    subtitle: 'ข้อสอบมาตรฐานเดียวกันทั้งระบบ • คัดกรองทุกข้อแล้ว (ไม่มีบทความผูกหลายข้อ) • สัดส่วน 4:2:2:4:3:1',
+    totalQuestions: 80,
+    timeLimitSeconds: 114 * 60, // 114 นาที (ภาค ก 60 นาที + ภาค ข 54 นาที)
+    defaultMajor: 'สังคมศึกษา',
+    corePartA: {
+      // 40 ข้อ: คิดวิเคราะห์ 20 + ภาษาอังกฤษ 10 + ข้าราชการที่ดี 10
+      analyticalIds: [
+        'BATCH-1796230395910-of3u-Q21', 'BATCH-1796751889992-c5vc-Q2', 'BATCH-1796312158628-yrxu-Q35', 'QS-1794989951863-15',
+        'QS-1794990012165-55', 'BATCH-1796315124033-giw3-Q41', 'BATCH-1796230395957-av0j-Q1', 'BATCH-1796315110605-t6cc-Q2',
+        'BATCH-1796230395958-53l9-Q6', 'BATCH-1796230395958-7p28-Q2', 'BATCH-1796230395956-e0xc-Q31', 'BATCH-1796230395957-46y3-Q21',
+        'BATCH-1796315110605-t6cc-Q38', 'BATCH-1796315124033-giw3-Q2', 'BATCH-1796230395910-of3u-Q15',
+        'BATCH-1796230395910-of3u-Q22', 'BATCH-1796750966271-khu5-Q8', 'BATCH-1796751173639-e9vt-Q2', 'BATCH-1796315124033-giw3-Q35', 'BATCH-1796230395958-53l9-Q16'
+      ],
+      englishIds: [
+        'BATCH-1795978564373-4ujc-Q3', 'BATCH-1796140036370-6fig-Q2', 'BATCH-1796133075806-kfgl-Q20',
+        'BATCH-1796134637554-yb1q-Q10', 'BATCH-1796230094074-9syc-Q31', 'BATCH-1796230094055-ze1w-Q21',
+        'BATCH-1796140036370-6fig-Q48', 'BATCH-1796135312545-ivgj-Q3',
+        'BATCH-1795955324425-01w2-Q6', 'BATCH-1796140036370-6fig-Q32'
+      ],
+      goodOfficialIds: [
+        'BATCH-1796149394447-vx4p-Q45', 'BATCH-1796149398049-ogzw-Q93',
+        'BATCH-1795690786300-apc2-Q34', 'BATCH-1796316737623-x5hh-Q4',
+        'BATCH-1796148376709-0hhg-Q27', 'BATCH-1796149398049-ogzw-Q51',
+        'BATCH-1796149394447-vx4p-Q8', 'BATCH-1796149398049-ogzw-Q53',
+        'BATCH-1796149394447-vx4p-Q24', 'BATCH-1796230836578-wcxc-Q42'
+      ]
+    },
+    corePartBShared: {
+      // 20 ข้อส่วนกลางภาค ข: การสอน 15 + กฎหมายการศึกษาฯ 5
+      teachingIds: [
+        'BATCH-1795451142585-Q16', 'BATCH-1795690786275-9cv8-Q39', 'BATCH-1796438279119-mk6x-Q28', 'BATCH-1795543632702-Q30',
+        'BATCH-1795689413404-yinu-Q14', 'BATCH-1795690786300-x4dw-Q11', 'BATCH-1795690786300-1t4n-Q16', 'QS-1794969450153-4',
+        'BATCH-1795542980020-Q45', 'BATCH-1795690786299-m0oi-Q8', 'BATCH-1795689413401-7yj9-Q16',
+        'BATCH-1795689413402-b2r2-Q12', 'BATCH-1795690786302-kigm-Q47',
+        'BATCH-1795543632702-Q8', 'BATCH-1795543632702-Q7'
+      ],
+      edLawIds: [
+        'BATCH-1795539948190-Q2', 'BATCH-1796747223625-tvdh-Q21', 'BATCH-1795449886048-Q27',
+        'BATCH-1795450155842-Q7', 'BATCH-1796312829957-c4kc-Q6'
+      ]
+    },
+    majors: {
+      'สังคมศึกษา': {
+        enabled: true,
+        label: 'สังคมศึกษา',
+        subtitle: '20 ข้อคัดกรองแล้ว (ครบ 5 สาระ)',
+        targetTimeMin: 30,
+        questionIds: [
+          'QS-1794991668106-24', 'QS-1794985410313-10', 'BATCH-1796387244885-cn6h-Q5', 'BATCH-1796386563551-9lca-Q1',
+          'QS-1794991668106-8', 'BATCH-1796385337472-j909-Q8', 'QS-1794985485623-82', 'QS-1794985410313-12',
+          'BATCH-1796386563551-9lca-Q22', 'BATCH-1796386563551-9lca-Q24', 'BATCH-1796387245716-zeeb-Q1', 'BATCH-1796387245716-zeeb-Q2',
+          'QS-1794985410313-13', 'BATCH-1796387244885-cn6h-Q3', 'BATCH-1796385337472-j909-Q13', 'QS-1794985541207-103',
+          'BATCH-1796387244885-cn6h-Q2', 'QS-1794991668106-2', 'BATCH-1796384485040-5ogy-Q3', 'BATCH-1796384485040-5ogy-Q2'
+        ]
+      },
+      'ภาษาไทย': { enabled: false, label: 'ภาษาไทย', subtitle: 'กำลังจัดเตรียม', targetTimeMin: 30, questionIds: [] },
+      'คณิตศาสตร์': { enabled: false, label: 'คณิตศาสตร์', subtitle: 'กำลังจัดเตรียม', targetTimeMin: 30, questionIds: [] },
+      'วิทยาศาสตร์': { enabled: false, label: 'วิทยาศาสตร์', subtitle: 'กำลังจัดเตรียม', targetTimeMin: 30, questionIds: [] },
+      'ภาษาอังกฤษ': { enabled: false, label: 'ภาษาอังกฤษ', subtitle: 'กำลังจัดเตรียม', targetTimeMin: 30, questionIds: [] },
+      'ปฐมวัย': { enabled: false, label: 'ปฐมวัย', subtitle: 'กำลังจัดเตรียม', targetTimeMin: 30, questionIds: [] }
+    }
+  }
+};
+
+const FLAGSHIP_PART_A_CATS = new Set([
+  'ความสามารถในการคิดวิเคราะห์',
+  'ทักษะภาษาอังกฤษ',
+  'ความรู้และลักษณะการเป็นข้าราชการที่ดี'
+]);
+
+const FLAGSHIP_SECTION_BLUEPRINT = [
+  { part: 'A', cat: 'ความสามารถในการคิดวิเคราะห์', short: 'คิดวิเคราะห์', count: 20, range: '1–20', minutes: 30 },
+  { part: 'A', cat: 'ทักษะภาษาอังกฤษ', short: 'ภาษาอังกฤษ', count: 10, range: '21–30', minutes: 18 },
+  { part: 'A', cat: 'ความรู้และลักษณะการเป็นข้าราชการที่ดี', short: 'ข้าราชการที่ดี', count: 10, range: '31–40', minutes: 12 },
+  { part: 'B', cat: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', short: 'วิชาเอก', count: 20, range: '41–60', minutes: 30 },
+  { part: 'B', cat: 'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน', short: 'การสอน', count: 15, range: '61–75', minutes: 18 },
+  { part: 'B', cat: 'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา', short: 'กฎหมายฯ', count: 5, range: '76–80', minutes: 6 }
+];
+
+function getFlagshipManifest(flagshipId = 'FLAGSHIP-2568-S1') {
+  return QUIZSILO_FLAGSHIP_MANIFESTS[flagshipId] || QUIZSILO_FLAGSHIP_MANIFESTS['FLAGSHIP-2568-S1'];
+}
+
+function getPreferredFlagshipMajor(flagshipId = 'FLAGSHIP-2568-S1') {
+  const m = getFlagshipManifest(flagshipId);
+  try {
+    const saved = localStorage.getItem(FLAGSHIP_PREF_MAJOR_KEY);
+    if (saved && m.majors[saved] && m.majors[saved].enabled) return saved;
+  } catch (_) {}
+  return m.defaultMajor || 'สังคมศึกษา';
+}
+
+function setPreferredFlagshipMajor(majorKey, flagshipId = 'FLAGSHIP-2568-S1') {
+  const m = getFlagshipManifest(flagshipId);
+  if (!m.majors[majorKey] || !m.majors[majorKey].enabled) return;
+  try {
+    localStorage.setItem(FLAGSHIP_PREF_MAJOR_KEY, majorKey);
+  } catch (_) {}
+}
+
+function getFlagshipBatchId(flagshipId = 'FLAGSHIP-2568-S1', majorKey = null) {
+  const major = majorKey || getPreferredFlagshipMajor(flagshipId);
+  return `${flagshipId}::${major}`;
+}
+
+function getFlagshipOrderedQuestionIds(flagshipId = 'FLAGSHIP-2568-S1', majorKey = null) {
+  const m = getFlagshipManifest(flagshipId);
+  const major = majorKey && m.majors[majorKey]?.enabled ? majorKey : getPreferredFlagshipMajor(flagshipId);
+  const majorIds = m.majors[major]?.questionIds || [];
+  return [
+    ...(m.corePartA?.analyticalIds || []),
+    ...(m.corePartA?.englishIds || []),
+    ...(m.corePartA?.goodOfficialIds || []),
+    ...majorIds,
+    ...(m.corePartBShared?.teachingIds || []),
+    ...(m.corePartBShared?.edLawIds || [])
+  ].filter(Boolean);
+}
+
+function isFlagshipAttemptItem(attempt) {
+  if (!attempt) return false;
+  const bId = String(attempt.batchId || '');
+  const bName = String(attempt.batchName || '');
+  return Boolean(attempt.isFlagship || bId.startsWith('FLAGSHIP-') || /flagship/i.test(bName));
+}
+
+function extractMajorFromFlagshipName(name) {
+  const m = String(name || '').match(/เอก([^\s•)]+)/);
+  return m && m[1] ? m[1].trim() : getPreferredFlagshipMajor();
+}
+
+function _getFlagshipSummaryStorageKey() {
+  const uid = typeof currentUserProfile !== 'undefined' && currentUserProfile?.uuid
+    ? currentUserProfile.uuid
+    : 'guest';
+  return `${FLAGSHIP_SUMMARY_CACHE_PREFIX}${uid}`;
+}
+
+function saveLatestFlagshipSummaryCache(attemptObj) {
+  if (!attemptObj || !Array.isArray(attemptObj.results)) return;
+  try {
+    const diag = computeFlagshipDiagnostics(attemptObj);
+    const compact = {
+      batchId: attemptObj.batchId || getFlagshipBatchId(),
+      batchName: attemptObj.batchName || '',
+      correct: diag.totalCorrect,
+      total: diag.totalQuestions,
+      pct: diag.totalPct,
+      partACorrect: diag.partA.correct,
+      partATotal: diag.partA.total,
+      partAPass: diag.partA.passed,
+      partBCorrect: diag.partB.correct,
+      partBTotal: diag.partB.total,
+      partBPass: diag.partB.passed,
+      savedAt: new Date().toISOString()
+    };
+    localStorage.setItem(_getFlagshipSummaryStorageKey(), JSON.stringify(compact));
+  } catch (_) {}
+}
+
+function getLatestFlagshipSummaryCache() {
+  try {
+    const raw = localStorage.getItem(_getFlagshipSummaryStorageKey());
+    if (raw) return JSON.parse(raw);
+  } catch (_) {}
+  if (typeof currentAttemptsData !== 'undefined' && Array.isArray(currentAttemptsData)) {
+    const found = currentAttemptsData.find(a => isFlagshipAttemptItem(a));
+    if (found) {
+      return {
+        id: found.id,
+        batchId: found.batchId || getFlagshipBatchId(),
+        batchName: found.batchName,
+        correct: Number(found.correct || 0),
+        total: Number(found.totalQuestions || 80),
+        pct: Number(found.percentNum != null ? found.percentNum : parseFloat(found.percent) || 0),
+        allIds: [found.id].filter(Boolean)
+      };
+    }
+  }
+  return null;
+}
+
+// ============================================================================
+// 1. PUBLIC LIBRARY HERO CARD (TOP OF POOL VIEW)
+// ============================================================================
+function getFlagshipHeroCardHtml() {
+  const manifest = getFlagshipManifest('FLAGSHIP-2568-S1');
+  const majorKey = getPreferredFlagshipMajor(manifest.id);
+  const flagshipBatchId = getFlagshipBatchId(manifest.id, majorKey);
+  const orderedIds = getFlagshipOrderedQuestionIds(manifest.id, majorKey);
+  const totalQ = orderedIds.length || manifest.totalQuestions;
+
+  const draft = typeof getProfileDraft === 'function' ? getProfileDraft(flagshipBatchId) : null;
+  const hasDraft = Boolean(draft && ((draft.answers && Object.keys(draft.answers).length > 0) || (Array.isArray(draft.questionIds) && draft.questionIds.length > 0)));
+  const draftAnswered = hasDraft ? Object.keys(draft.answers || {}).length : 0;
+  const draftPct = totalQ > 0 ? Math.round((draftAnswered / totalQ) * 100) : 0;
+  const draftRemSec = hasDraft && Number(draft.timeLimitSeconds || manifest.timeLimitSeconds) - Number(draft.seconds || 0);
+  const draftTimeLabel = hasDraft
+    ? (draftRemSec >= 0 ? `เหลือ ${Math.ceil(draftRemSec / 60)} นาที` : `เกินเวลา ${Math.ceil((-draftRemSec) / 60)} นาที`)
+    : '';
+
+  const latestFromHistory = (typeof currentAttemptsData !== 'undefined' && Array.isArray(currentAttemptsData))
+    ? currentAttemptsData.filter(a => isFlagshipAttemptItem(a))
+    : [];
+  const cachedSummary = getLatestFlagshipSummaryCache();
+  const latestAtt = latestFromHistory[0] || null;
+  const allFlagshipIds = latestFromHistory.map(a => a.id).filter(Boolean);
+
+  const legendHtml = FLAGSHIP_SECTION_BLUEPRINT.map(sec => {
+    const color = typeof getQuizSiloCatColorHex === 'function' ? getQuizSiloCatColorHex(sec.cat) : '#4f46e5';
+    const label = sec.short === 'วิชาเอก' ? `วิชาเอก (${majorKey})` : sec.short;
+    return `<span class="inline-flex items-center gap-1 text-[11px] text-slate-600 font-semibold">
+      <span class="w-2 h-2 rounded-full shrink-0" style="background:${color}"></span>
+      <span>${escapeHtml(label)} ${sec.count}</span>
+    </span>`;
+  }).join('');
+
+  const barHtml = FLAGSHIP_SECTION_BLUEPRINT.map(sec => {
+    const color = typeof getQuizSiloCatColorHex === 'function' ? getQuizSiloCatColorHex(sec.cat) : '#4f46e5';
+    const w = ((sec.count / 80) * 100).toFixed(2);
+    return `<div style="width:${w}%;background:${color}" title="${escapeHtml(sec.cat)} (${sec.count} ข้อ)"></div>`;
+  }).join('');
+
+  let ctaBoxHtml = '';
+  if (hasDraft) {
+    ctaBoxHtml = `
+      <div class="space-y-2.5">
+        <div class="flex items-center justify-between text-xs font-extrabold">
+          <span class="text-amber-700 inline-flex items-center gap-1">
+            <i data-lucide="pause-circle" class="w-3.5 h-3.5"></i>
+            <span>กำลังทำค้างไว้</span>
+          </span>
+          <span class="text-slate-800 tabular-nums">${draftAnswered} / ${totalQ} ข้อ</span>
+        </div>
+        <div class="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
+          <div class="h-full bg-amber-500 rounded-full" style="width:${draftPct}%"></div>
+        </div>
+        <div class="text-[11px] text-slate-500 flex items-center justify-between">
+          <span>วิชาเอก: <b class="text-slate-700">${escapeHtml(majorKey)}</b></span>
+          <span class="font-semibold text-amber-700">${draftTimeLabel}</span>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button type="button" onclick="startFlagshipExam('${manifest.id}', '${escapeHtml(majorKey)}')"
+            class="col-span-2 py-2.5 px-3 rounded-xl text-xs font-extrabold bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white shadow-xs transition-all cursor-pointer inline-flex items-center justify-center gap-1">
+            <i data-lucide="play" class="w-3.5 h-3.5 fill-white"></i>
+            <span>ทำต่อเลย</span>
+          </button>
+          <button type="button" onclick="openFlagshipExamModal('${manifest.id}')"
+            class="py-2.5 px-2 rounded-xl text-xs font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors cursor-pointer">
+            รายละเอียด
+          </button>
+        </div>
+      </div>
+    `;
+  } else if (latestAtt || cachedSummary) {
+    const score = latestAtt ? Number(latestAtt.correct || 0) : Number(cachedSummary.correct || 0);
+    const total = latestAtt ? Number(latestAtt.totalQuestions || totalQ) : Number(cachedSummary.total || totalQ);
+    const pct = latestAtt
+      ? Number(latestAtt.percentNum != null ? latestAtt.percentNum : parseFloat(latestAtt.percent) || 0)
+      : Number(cachedSummary.pct || 0);
+    const attId = latestAtt?.id || cachedSummary?.id || '';
+    const partBadges = (!latestAtt && cachedSummary && typeof cachedSummary.partAPass === 'boolean')
+      ? `<div class="flex items-center gap-1.5 text-[10.5px] font-bold">
+          <span class="px-2 py-0.5 rounded-full ${cachedSummary.partAPass ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'}">ภาค ก ${cachedSummary.partACorrect}/${cachedSummary.partATotal}</span>
+          <span class="px-2 py-0.5 rounded-full ${cachedSummary.partBPass ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'}">ภาค ข ${cachedSummary.partBCorrect}/${cachedSummary.partBTotal}</span>
+        </div>`
+      : `<div class="text-[11px] text-slate-500">ทำครบ ${latestFromHistory.length || 1} รอบ • กดดูจุดอ่อนรายหมวดได้</div>`;
+
+    const diagAction = attId
+      ? `openFlagshipDiagnosticFromHistory('${attId}', '${escapeHtml(JSON.stringify(allFlagshipIds))}')`
+      : `openLatestFlagshipDiagnosticReport()`;
+
+    ctaBoxHtml = `
+      <div class="space-y-2.5">
+        <div class="flex items-center justify-between text-xs font-extrabold">
+          <span class="text-slate-500">ผลสอบล่าสุด</span>
+          <span class="${pct >= 60 ? 'text-emerald-600' : 'text-rose-600'} tabular-nums">${score} / ${total} (${pct.toFixed(1)}%)</span>
+        </div>
+        ${partBadges}
+        <div class="grid grid-cols-2 gap-1.5">
+          <button type="button" onclick="${diagAction}"
+            class="py-2.5 px-2.5 rounded-xl text-xs font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition-colors cursor-pointer inline-flex items-center justify-center gap-1">
+            <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>
+            <span>วิเคราะห์ผล</span>
+          </button>
+          <button type="button" onclick="openFlagshipExamModal('${manifest.id}')"
+            class="py-2.5 px-2.5 rounded-xl text-xs font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors cursor-pointer">
+            สอบอีกครั้ง
+          </button>
+        </div>
+      </div>
+    `;
+  } else {
+    ctaBoxHtml = `
+      <div class="space-y-2.5">
+        <div class="flex items-center justify-between text-xs font-bold">
+          <span class="text-slate-500">สถานะของคุณ</span>
+          <span class="text-indigo-700">ยังไม่เคยทดสอบ</span>
+        </div>
+        <div class="text-[11px] text-slate-500">วิชาเอก: <b class="text-slate-800">${escapeHtml(majorKey)}</b> • เวลารวม 114 นาที</div>
+        <button type="button" onclick="openFlagshipExamModal('${manifest.id}')"
+          class="w-full py-2.5 px-3.5 rounded-xl text-xs sm:text-sm font-extrabold bg-gradient-to-r from-indigo-600 to-brand-600 hover:from-indigo-700 hover:to-brand-700 text-white shadow-sm shadow-indigo-500/20 transition-all cursor-pointer inline-flex items-center justify-center gap-1.5">
+          <i data-lucide="award" class="w-4 h-4"></i>
+          <span>เริ่มทำ Flagship 80 ข้อ</span>
+        </button>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="bg-gradient-to-br from-white via-indigo-50/35 to-amber-50/25 rounded-2xl border-2 border-indigo-200/90 p-4 sm:p-5 shadow-xs space-y-3">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="min-w-0 flex-1 space-y-2">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold bg-indigo-600 text-white inline-flex items-center gap-1 shadow-2xs">
+              <i data-lucide="award" class="w-3 h-3"></i>
+              <span>แนะนำสำหรับทุกคน • Flagship</span>
+            </span>
+            <span class="px-2.5 py-0.5 rounded-full text-[10.5px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+              สัดส่วนจริง สพฐ. 2568
+            </span>
+            <span class="px-2.5 py-0.5 rounded-full text-[10.5px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+              จับเวลาจริง 114 นาที
+            </span>
+          </div>
+
+          <h2 class="text-sm sm:text-lg font-extrabold text-slate-900 leading-snug">
+            ${escapeHtml(manifest.title)}
+          </h2>
+          <p class="text-[11.5px] sm:text-xs text-slate-600 leading-relaxed">
+            วัดระดับจุดอ่อน-จุดแข็งครบ 6 หมวด (ภาค ก 40 ข้อ + ภาค ข 40 ข้อ) ข้อสอบคัดกรองมาตรฐานเดียวกันทั้งเว็บ • พักข้อสอบข้ามอุปกรณ์ได้ตลอดเวลา
+          </p>
+
+          <div class="pt-0.5 space-y-1.5">
+            <div class="w-full h-2.5 rounded-full overflow-hidden flex bg-slate-100 border border-slate-200/70">
+              ${barHtml}
+            </div>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+              ${legendHtml}
+            </div>
+          </div>
+        </div>
+
+        <div class="w-full lg:w-72 shrink-0 bg-slate-50/90 border border-slate-200/90 rounded-2xl p-3.5">
+          ${ctaBoxHtml}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// ============================================================================
+// 2. FLAGSHIP LAUNCH MODAL + ADMIN 80Q INSPECTOR
+// ============================================================================
+let _activeFlagshipModalId = 'FLAGSHIP-2568-S1';
+let _selectedModalMajorKey = 'สังคมศึกษา';
+
+function ensureFlagshipModalHost(id) {
+  let el = document.getElementById(id);
+  if (!el) {
+    el = document.createElement('div');
+    el.id = id;
+    el.className = 'hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4';
+    document.body.appendChild(el);
+  }
+  return el;
+}
+
+function closeFlagshipExamModal() {
+  const el = document.getElementById('modal-flagship-launch');
+  if (el) el.classList.add('hidden');
+}
+
+function selectFlagshipModalMajor(majorKey) {
+  const m = getFlagshipManifest(_activeFlagshipModalId);
+  if (!m.majors[majorKey] || !m.majors[majorKey].enabled) return;
+  _selectedModalMajorKey = majorKey;
+  setPreferredFlagshipMajor(majorKey, _activeFlagshipModalId);
+  openFlagshipExamModal(_activeFlagshipModalId);
+}
+
+function openFlagshipExamModal(flagshipId = 'FLAGSHIP-2568-S1') {
+  _activeFlagshipModalId = flagshipId;
+  const m = getFlagshipManifest(flagshipId);
+  _selectedModalMajorKey = getPreferredFlagshipMajor(flagshipId);
+  const flagshipBatchId = getFlagshipBatchId(flagshipId, _selectedModalMajorKey);
+  const draft = typeof getProfileDraft === 'function' ? getProfileDraft(flagshipBatchId) : null;
+  const hasDraft = Boolean(draft && ((draft.answers && Object.keys(draft.answers).length > 0) || (Array.isArray(draft.questionIds) && draft.questionIds.length > 0)));
+  const draftAnswered = hasDraft ? Object.keys(draft.answers || {}).length : 0;
+
+  const isAdmin = Boolean(typeof currentUserProfile !== 'undefined' && currentUserProfile && currentUserProfile.role === 'admin');
+  const majorBtnsHtml = Object.entries(m.majors).map(([key, info]) => {
+    const active = key === _selectedModalMajorKey;
+    if (!info.enabled) {
+      return `
+        <div class="p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 opacity-60 cursor-not-allowed">
+          <div class="flex items-center justify-between text-xs font-bold text-slate-600">
+            <span>${escapeHtml(info.label)}</span>
+            <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-600">เร็วๆ นี้</span>
+          </div>
+          <div class="text-[10.5px] text-slate-400 mt-0.5">${escapeHtml(info.subtitle)}</div>
+        </div>
+      `;
+    }
+    return `
+      <button type="button" onclick="selectFlagshipModalMajor('${escapeHtml(key)}')"
+        class="p-2.5 rounded-xl text-left transition-all cursor-pointer ${active ? 'border-2 border-indigo-600 bg-indigo-50/80 shadow-2xs' : 'border border-slate-200 bg-white hover:bg-slate-50'}">
+        <div class="flex items-center justify-between text-xs font-extrabold text-slate-900">
+          <span>${escapeHtml(info.label)}</span>
+          <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold">พร้อมสอบ</span>
+        </div>
+        <div class="text-[10.5px] text-slate-500 mt-0.5">${escapeHtml(info.subtitle)}</div>
+      </button>
+    `;
+  }).join('');
+
+  const buildSectionRows = (part) => FLAGSHIP_SECTION_BLUEPRINT
+    .filter(s => s.part === part)
+    .map(s => {
+      const color = typeof getQuizSiloCatColorHex === 'function' ? getQuizSiloCatColorHex(s.cat) : '#4f46e5';
+      const label = s.short === 'วิชาเอก' ? `วิชาเอก: ${_selectedModalMajorKey}` : s.cat;
+      return `
+        <div class="flex items-center justify-between gap-2 text-xs py-1">
+          <span class="inline-flex items-center gap-1.5 min-w-0 text-slate-700">
+            <span class="w-2 h-2 rounded-full shrink-0" style="background:${color}"></span>
+            <span class="truncate">${escapeHtml(label)} <span class="text-slate-400">(ข้อ ${s.range})</span></span>
+          </span>
+          <span class="font-bold text-slate-800 shrink-0 tabular-nums">${s.count} ข้อ</span>
+        </div>
+      `;
+    }).join('');
+
+  const host = ensureFlagshipModalHost('modal-flagship-launch');
+  host.innerHTML = `
+    <div class="bg-white rounded-3xl border border-slate-200/90 shadow-2xl w-full max-w-2xl overflow-hidden animate-in fade-in duration-150">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-start justify-between gap-3 bg-gradient-to-r from-indigo-50/80 via-white to-amber-50/50">
+        <div>
+          <div class="text-[11px] font-extrabold text-indigo-600 uppercase tracking-wide flex items-center gap-1.5">
+            <i data-lucide="award" class="w-3.5 h-3.5"></i>
+            <span>QuizSilo Flagship Mock Exam</span>
+          </div>
+          <h3 class="text-base sm:text-lg font-extrabold text-slate-900 mt-0.5">${escapeHtml(m.title)}</h3>
+          <p class="text-[11.5px] text-slate-500 mt-0.5">${escapeHtml(m.subtitle)}</p>
+        </div>
+        <button type="button" onclick="closeFlagshipExamModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer shrink-0">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-4 sm:p-5 space-y-4 max-h-[75vh] overflow-y-auto custom-scrollbar">
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-extrabold text-slate-800">1. เลือกวิชาเอกของคุณ (20 ข้อในภาค ข)</label>
+            <span class="text-[11px] text-slate-400">บันทึกค่าให้อัตโนมัติ</span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            ${majorBtnsHtml}
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+            <div class="flex items-center justify-between text-xs font-extrabold text-slate-900 pb-1 border-b border-slate-200/70">
+              <span>ภาค ก — ความรู้ความสามารถทั่วไป</span>
+              <span class="text-indigo-600">40 ข้อ • 60 นาที</span>
+            </div>
+            ${buildSectionRows('A')}
+            <div class="text-[11px] text-slate-500 pt-1.5 border-t border-slate-200/70">เกณฑ์ผ่าน สพฐ.: <b class="text-slate-800">≥ 60% (24/40 ข้อ)</b></div>
+          </div>
+
+          <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+            <div class="flex items-center justify-between text-xs font-extrabold text-slate-900 pb-1 border-b border-slate-200/70">
+              <span>ภาค ข — มาตรฐานความรู้วิชาชีพ</span>
+              <span class="text-emerald-700">40 ข้อ • 54 นาที</span>
+            </div>
+            ${buildSectionRows('B')}
+            <div class="text-[11px] text-slate-500 pt-1.5 border-t border-slate-200/70">เกณฑ์ผ่าน สพฐ.: <b class="text-slate-800">≥ 60% (24/40 ข้อ)</b></div>
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-200/80 text-xs text-slate-700 space-y-1.5">
+          <div class="font-extrabold text-indigo-900 flex items-center gap-1.5">
+            <i data-lucide="timer" class="w-4 h-4 text-indigo-600"></i>
+            <span>กติกาห้องสอบเสมือนจริง (Flagship Real-Time Mode)</span>
+          </div>
+          <ul class="text-[11.5px] text-slate-600 space-y-1 list-disc list-inside leading-relaxed">
+            <li>จับเวลาถอยหลังตามอัตราส่วนจริง <b>114 นาที</b> (ครบแล้วยังทำต่อจนจบได้ แต่บันทึกเวลาจริงในผลวิเคราะห์)</li>
+            <li>ปิดระบบเฉลยทันทีระหว่างทำ และจัดเรียงข้อเป็น <b>Sectioned Mini Grid แยก 6 หมวด</b></li>
+            <li>ทำไม่จบในรอบเดียว กดปุ่ม <b>"พักข้อสอบ"</b> ได้ทุกเมื่อ คำตอบและเวลาจะถูกซิงก์ไว้กลับมาทำต่อได้</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50/80 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          ${isAdmin ? `
+            <button type="button" onclick="openFlagshipAdminInspector('${flagshipId}', '${escapeHtml(_selectedModalMajorKey)}')"
+              class="px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold cursor-pointer inline-flex items-center justify-center gap-1.5">
+              <i data-lucide="search" class="w-3.5 h-3.5"></i>
+              <span>ตรวจรายการ 80 ข้อ (Admin)</span>
+            </button>` : ''}
+        </div>
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+          ${hasDraft ? `
+            <button type="button" onclick="closeFlagshipExamModal(); startFlagshipExam('${flagshipId}', '${escapeHtml(_selectedModalMajorKey)}', { forceRetake: true })"
+              class="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 text-xs font-bold cursor-pointer">
+              เริ่มสอบใหม่
+            </button>
+            <button type="button" onclick="closeFlagshipExamModal(); startFlagshipExam('${flagshipId}', '${escapeHtml(_selectedModalMajorKey)}')"
+              class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-xs sm:text-sm font-extrabold shadow-sm cursor-pointer inline-flex items-center justify-center gap-1.5">
+              <i data-lucide="play" class="w-4 h-4 fill-white"></i>
+              <span>ทำต่อ (${draftAnswered}/80 ข้อ)</span>
+            </button>
+          ` : `
+            <button type="button" onclick="closeFlagshipExamModal(); startFlagshipExam('${flagshipId}', '${escapeHtml(_selectedModalMajorKey)}')"
+              class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-brand-600 hover:from-indigo-700 hover:to-brand-700 text-white text-xs sm:text-sm font-extrabold shadow-md shadow-indigo-500/20 cursor-pointer inline-flex items-center justify-center gap-1.5">
+              <i data-lucide="rocket" class="w-4 h-4"></i>
+              <span>เริ่มทำข้อสอบ Flagship (80 ข้อ)</span>
+            </button>
+          `}
+        </div>
+      </div>
+    </div>
+  `;
+  host.classList.remove('hidden');
+  if (window.lucide) lucide.createIcons();
+}
+
+function startFlagshipExamFromBatchId(batchId, isRetake = false) {
+  const parts = String(batchId || '').split('::');
+  const flagshipId = parts[0] || 'FLAGSHIP-2568-S1';
+  const majorKey = parts[1] || getPreferredFlagshipMajor(flagshipId);
+  startFlagshipExam(flagshipId, majorKey, { forceRetake: Boolean(isRetake) });
+}
+
+function startFlagshipExam(flagshipId = 'FLAGSHIP-2568-S1', majorKey = null, options = {}) {
+  const manifest = getFlagshipManifest(flagshipId);
+  const resolvedMajor = majorKey && manifest.majors[majorKey]?.enabled
+    ? majorKey
+    : getPreferredFlagshipMajor(flagshipId);
+  setPreferredFlagshipMajor(resolvedMajor, flagshipId);
+
+  const flagshipBatchId = getFlagshipBatchId(flagshipId, resolvedMajor);
+  const forceRetake = Boolean(options.forceRetake);
+  const startAtIndex = Number.isFinite(Number(options.startAtIndex)) ? Math.max(0, Number(options.startAtIndex)) : null;
+
+  if (forceRetake && typeof clearProfileDraft === 'function') {
+    clearProfileDraft(flagshipBatchId);
+  }
+
+  const localDraft = (!forceRetake && startAtIndex === null && typeof getProfileDraft === 'function')
+    ? getProfileDraft(flagshipBatchId)
+    : null;
+
+  const orderedIds = getFlagshipOrderedQuestionIds(flagshipId, resolvedMajor);
+  if (orderedIds.length === 0) {
+    Swal.fire('ยังไม่พบข้อสอบ', 'ยังไม่ได้กำหนดรายการข้อสอบในชุด Flagship นี้', 'warning');
+    return;
+  }
+
+  Swal.fire({
+    title: localDraft ? 'กำลังโหลดชุด Flagship ที่ค้างไว้...' : 'กำลังเตรียมข้อสอบ Flagship (80 ข้อ)...',
+    text: 'ดึงโจทย์มาตรฐานจากคลังกลางตามสัดส่วนจริง สพฐ. 2568',
+    allowOutsideClick: false,
+    didOpen: () => Swal.showLoading()
+  });
+
+  google.script.run
+    .withSuccessHandler(questions => {
+      Swal.close();
+      if (!Array.isArray(questions) || questions.length === 0) {
+        Swal.fire('โหลดข้อสอบไม่สำเร็จ', 'ไม่พบข้อสอบในฐานข้อมูล', 'error');
+        return;
+      }
+
+      if (localDraft && typeof restoreVirtualExamFromDraft === 'function') {
+        restoreVirtualExamFromDraft(flagshipBatchId, Object.assign({}, localDraft, {
+          isFlagship: true,
+          flagshipId,
+          majorKey: resolvedMajor,
+          timeLimitSeconds: Number(localDraft.timeLimitSeconds || manifest.timeLimitSeconds)
+        }), questions);
+        return;
+      }
+
+      const compositionMap = Object.create(null);
+      questions.forEach(q => {
+        const bName = q.originBatchName || 'คลังข้อสอบกลาง';
+        compositionMap[bName] = (compositionMap[bName] || 0) + 1;
+      });
+      const sourceSummary = Object.entries(compositionMap)
+        .map(([batchName, count]) => ({
+          batchName,
+          count,
+          percent: ((count / questions.length) * 100).toFixed(1)
+        }))
+        .sort((a, b) => b.count - a.count);
+
+      currentExamBatch = {
+        batchId: flagshipBatchId,
+        batchName: `Flagship สพฐ. 2568 ชุดที่ 1 (เอก${resolvedMajor})`,
+        batchCategory: `เสมือนจริง 6 หมวด • เอก${resolvedMajor}`,
+        sourceSummary,
+        totalQuestions: questions.length,
+        isVirtual: true,
+        isFlagship: true,
+        flagshipId,
+        majorKey: resolvedMajor,
+        timeLimitSeconds: manifest.timeLimitSeconds,
+        savedState: ''
+      };
+
+      originalExamQuestions = cloneExamQuestionsList(questions);
+      isShuffleQuestions = false;
+      isShuffleChoices = false;
+      examShufflePlan = null;
+      currentQuestions = cloneExamQuestionsList(originalExamQuestions);
+      currentQuestionIndex = startAtIndex !== null ? Math.min(startAtIndex, currentQuestions.length - 1) : 0;
+      userAnswers = {};
+      revealedQuestions = {};
+      markedQuestions = new Set();
+      isExamSubmitted = false;
+      isReviewMode = false;
+      examSecondsElapsed = 0;
+      if (typeof _flagshipOvertimeNotified !== 'undefined') _flagshipOvertimeNotified = false;
+      isInstantRevealMode = false;
+
+      document.getElementById('exam-batch-title').textContent = currentExamBatch.batchName;
+      document.getElementById('exam-sub-info').textContent = `ภาค ก 40 ข้อ + ภาค ข 40 ข้อ • เวลามาตรฐาน 114 นาที`;
+      document.getElementById('exam-score-banner').classList.add('hidden');
+      const reportBtn = document.getElementById('btn-open-flagship-report');
+      if (reportBtn) reportBtn.classList.add('hidden');
+      document.getElementById('btn-submit-exam').classList.remove('hidden');
+      const pauseBtn = document.getElementById('btn-pause-exam');
+      if (pauseBtn) pauseBtn.classList.remove('hidden');
+      const pauseBtnMobile = document.getElementById('btn-pause-exam-mobile');
+      if (pauseBtnMobile) pauseBtnMobile.classList.remove('hidden');
+
+      startExamTimer();
+      updateExamSidebar();
+      renderCurrentQuestion();
+      switchPage('exam');
+    })
+    .withFailureHandler(err => {
+      Swal.close();
+      Swal.fire('เกิดข้อผิดพลาด', err?.message || String(err), 'error');
+    })
+    .getQuestionsByIds(orderedIds);
+}
+
+// Admin 80Q Inspector on Dev/Prod
+let _inspectorQuestionsCache = [];
+let _inspectorActiveCat = 'ALL';
+
+function closeFlagshipAdminInspector() {
+  const el = document.getElementById('modal-flagship-inspector');
+  if (el) el.classList.add('hidden');
+}
+
+function filterFlagshipAdminInspector(catFilter) {
+  _inspectorActiveCat = catFilter || 'ALL';
+  renderFlagshipAdminInspectorList();
+}
+
+function renderFlagshipAdminInspectorList() {
+  const listEl = document.getElementById('flagship-inspector-list');
+  const tabsEl = document.getElementById('flagship-inspector-tabs');
+  if (!listEl || !tabsEl) return;
+
+  const tabs = [
+    { key: 'ALL', label: `ทั้งหมด (${_inspectorQuestionsCache.length})` },
+    ...FLAGSHIP_SECTION_BLUEPRINT.map(s => ({ key: s.cat, label: `${s.short} (${s.count})` }))
+  ];
+
+  tabsEl.innerHTML = tabs.map(t => {
+    const active = _inspectorActiveCat === t.key;
+    return `<button type="button" onclick="filterFlagshipAdminInspector('${escapeHtml(t.key).replace(/'/g, "\\'")}')"
+      class="px-2.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer border transition-colors ${active ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'}">${escapeHtml(t.label)}</button>`;
+  }).join('');
+
+  const items = _inspectorQuestionsCache
+    .map((q, idx) => ({ q, idx }))
+    .filter(({ q }) => _inspectorActiveCat === 'ALL' || (q.category || '').trim() === _inspectorActiveCat);
+
+  listEl.innerHTML = items.map(({ q, idx }) => {
+    const color = typeof getQuizSiloCatColorHex === 'function' ? getQuizSiloCatColorHex(q.category) : '#4f46e5';
+    const choicesHtml = ['ก', 'ข', 'ค', 'ง'].map((k, ci) => {
+      const val = [q.a, q.b, q.c, q.d][ci] || '';
+      const isCorr = q.answer === k;
+      return `<div class="px-2.5 py-1 rounded-lg text-[11.5px] ${isCorr ? 'bg-emerald-50 border border-emerald-300 text-emerald-900 font-bold' : 'bg-slate-50 border border-slate-200/70 text-slate-700'}">${k}. ${escapeHtml(val)} ${isCorr ? '✅' : ''}</div>`;
+    }).join('');
+    return `
+      <div class="p-3.5 rounded-2xl border border-slate-200 bg-white space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 flex-wrap text-xs">
+            <span class="px-2 py-0.5 rounded-lg bg-slate-900 text-white font-extrabold">ข้อ ${idx + 1}</span>
+            <span class="w-2 h-2 rounded-full" style="background:${color}"></span>
+            <span class="font-bold text-slate-800">${escapeHtml(q.subCategory || q.category)}</span>
+            <span class="text-[11px] text-slate-400">• จากชุด: ${escapeHtml(q.originBatchName || '-')}</span>
+          </div>
+          <button type="button" onclick="closeFlagshipAdminInspector(); closeFlagshipExamModal(); startFlagshipExam('${_activeFlagshipModalId}', '${escapeHtml(_selectedModalMajorKey)}', { startAtIndex: ${idx} })"
+            class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-bold cursor-pointer">
+            เปิดข้อนี้ในห้องสอบ / แก้ด่วน
+          </button>
+        </div>
+        <div class="text-xs sm:text-[13px] text-slate-900 font-medium leading-relaxed whitespace-pre-line">${escapeHtml(q.text || '')}</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${choicesHtml}</div>
+        ${q.explanation ? `<div class="text-[11px] text-slate-500 bg-indigo-50/50 border border-indigo-100 rounded-xl p-2"><b>คำอธิบาย:</b> ${escapeHtml(q.explanation)}</div>` : ''}
+      </div>
+    `;
+  }).join('');
+}
+
+function openFlagshipAdminInspector(flagshipId = 'FLAGSHIP-2568-S1', majorKey = null) {
+  const orderedIds = getFlagshipOrderedQuestionIds(flagshipId, majorKey);
+  Swal.fire({ title: 'กำลังโหลดรายการทั้ง 80 ข้อ...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+
+  google.script.run
+    .withSuccessHandler(questions => {
+      Swal.close();
+      _inspectorQuestionsCache = Array.isArray(questions) ? questions : [];
+      _inspectorActiveCat = 'ALL';
+
+      const host = ensureFlagshipModalHost('modal-flagship-inspector');
+      host.innerHTML = `
+        <div class="bg-slate-50 rounded-3xl border border-slate-200 shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
+          <div class="px-5 py-3.5 bg-white border-b border-slate-200 flex items-center justify-between gap-3 shrink-0">
+            <div>
+              <h3 class="text-sm sm:text-base font-extrabold text-slate-900">🔍 Admin 80Q Quality Inspector — ${_inspectorQuestionsCache.length}/${orderedIds.length} ข้อ</h3>
+              <p class="text-[11px] text-slate-500">ตรวจสอบโจทย์ ช้อยส์ เฉลย และกดเปิดแก้รายข้อแบบ Quick Edit ได้ทันทีโดยไม่ซ้ำซ้อนในคลัง</p>
+            </div>
+            <button type="button" onclick="closeFlagshipAdminInspector()" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">
+              <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+          </div>
+          <div id="flagship-inspector-tabs" class="px-4 py-2.5 bg-white border-b border-slate-100 flex items-center gap-1.5 overflow-x-auto shrink-0"></div>
+          <div id="flagship-inspector-list" class="p-4 space-y-3 overflow-y-auto custom-scrollbar flex-1"></div>
+        </div>
+      `;
+      renderFlagshipAdminInspectorList();
+      host.classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    })
+    .withFailureHandler(err => {
+      Swal.close();
+      Swal.fire('โหลดข้อมูลไม่สำเร็จ', err?.message || String(err), 'error');
+    })
+    .getQuestionsByIds(orderedIds);
+}
+
+// ============================================================================
+// 3. PER-EXAM FLAGSHIP DIAGNOSTIC REPORT (60% PART A/B + RADAR + REPAIR)
+// ============================================================================
+function parseTimeStrToSeconds(timeStr) {
+  if (!timeStr || timeStr === '-') return 0;
+  const cleaned = String(timeStr).replace(/[^\d:]/g, '');
+  const parts = cleaned.split(':').map(n => parseInt(n, 10) || 0);
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  return 0;
+}
+
+function computeFlagshipDiagnostics(attemptObj) {
+  const results = Array.isArray(attemptObj?.results) ? attemptObj.results : [];
+  const totalQuestions = results.length || Number(attemptObj?.totalQuestions || attemptObj?.total || 80);
+  const totalCorrect = results.length > 0 ? results.filter(r => r.isCorrect).length : Number(attemptObj?.correct || 0);
+  const totalPct = totalQuestions > 0 ? (totalCorrect / totalQuestions) * 100 : 0;
+
+  let partACorrect = 0, partATotal = 0;
+  let partBCorrect = 0, partBTotal = 0;
+
+  const catMap = Object.create(null);
+  const CANONICAL = [
+    'ความสามารถในการคิดวิเคราะห์',
+    'ทักษะภาษาอังกฤษ',
+    'ความรู้และลักษณะการเป็นข้าราชการที่ดี',
+    'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)',
+    'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน',
+    'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา'
+  ];
+  CANONICAL.forEach(name => {
+    catMap[name] = { name, total: 0, correct: 0, wrong: 0, subMap: Object.create(null) };
+  });
+
+  const wrongQuestionIds = [];
+  results.forEach(r => {
+    const rawCat = String(r.category || 'ทั่วไป').trim();
+    const isPartA = FLAGSHIP_PART_A_CATS.has(rawCat);
+    if (isPartA) {
+      partATotal++;
+      if (r.isCorrect) partACorrect++;
+    } else {
+      partBTotal++;
+      if (r.isCorrect) partBCorrect++;
+    }
+
+    if (!catMap[rawCat]) {
+      catMap[rawCat] = { name: rawCat, total: 0, correct: 0, wrong: 0, subMap: Object.create(null) };
+    }
+    const cNode = catMap[rawCat];
+    cNode.total++;
+    if (r.isCorrect) cNode.correct++;
+    else {
+      cNode.wrong++;
+      if (r.questionId) wrongQuestionIds.push(r.questionId);
+    }
+
+    const subName = String(r.subCategory || 'ทั่วไป').trim();
+    if (!cNode.subMap[subName]) {
+      cNode.subMap[subName] = { name: subName, total: 0, correct: 0, wrong: 0 };
+    }
+    cNode.subMap[subName].total++;
+    if (r.isCorrect) cNode.subMap[subName].correct++;
+    else cNode.subMap[subName].wrong++;
+  });
+
+  const partAPct = partATotal > 0 ? (partACorrect / partATotal) * 100 : 0;
+  const partBPct = partBTotal > 0 ? (partBCorrect / partBTotal) * 100 : 0;
+  const partAPassTarget = Math.ceil(partATotal * 0.6);
+  const partBPassTarget = Math.ceil(partBTotal * 0.6);
+
+  const categories = Object.values(catMap)
+    .filter(c => c.total > 0)
+    .map(c => {
+      const pct = (c.correct / c.total) * 100;
+      const subCategories = Object.values(c.subMap)
+        .map(s => ({ ...s, pct: s.total > 0 ? (s.correct / s.total) * 100 : 0 }))
+        .sort((a, b) => a.pct - b.pct || b.wrong - a.wrong);
+      return {
+        ...c,
+        part: FLAGSHIP_PART_A_CATS.has(c.name) ? 'ภาค ก' : 'ภาค ข',
+        pct,
+        subCategories
+      };
+    })
+    .sort((a, b) => a.pct - b.pct || b.wrong - a.wrong);
+
+  const elapsedSecs = Number(attemptObj?.elapsedSeconds || parseTimeStrToSeconds(attemptObj?.timeSpent || attemptObj?.timeStr));
+
+  return {
+    totalCorrect,
+    totalQuestions,
+    totalPct,
+    partA: { correct: partACorrect, total: partATotal, pct: partAPct, passed: partAPct >= 60, passTarget: partAPassTarget },
+    partB: { correct: partBCorrect, total: partBTotal, pct: partBPct, passed: partBPct >= 60, passTarget: partBPassTarget },
+    overallPassed: partATotal > 0 && partBTotal > 0 ? (partAPct >= 60 && partBPct >= 60) : (totalPct >= 60),
+    elapsedSecs,
+    categories,
+    catMap,
+    wrongQuestionIds
+  };
+}
+
+let _currentDiagAttempt = null;
+let _currentDiagAllIds = [];
+
+function closeFlagshipDiagnosticModal() {
+  const el = document.getElementById('modal-flagship-diagnostic');
+  if (el) el.classList.add('hidden');
+}
+
+function openLatestFlagshipDiagnosticReport() {
+  if (window.lastCompletedExamAttempt && Array.isArray(window.lastCompletedExamAttempt.results)) {
+    const allIds = (typeof currentAttemptsData !== 'undefined' && Array.isArray(currentAttemptsData))
+      ? currentAttemptsData.filter(a => isFlagshipAttemptItem(a)).map(a => a.id).filter(Boolean)
+      : [];
+    openFlagshipDiagnosticModal(window.lastCompletedExamAttempt, allIds);
+    return;
+  }
+  const cache = getLatestFlagshipSummaryCache();
+  if (cache?.id) {
+    openFlagshipDiagnosticFromHistory(cache.id, cache.allIds || [cache.id]);
+    return;
+  }
+  showToast('info', 'ยังไม่มีประวัติการทำข้อสอบ Flagship ที่บันทึกไว้');
+}
+
+function openFlagshipDiagnosticFromHistory(attemptId, allIdsInput = []) {
+  let allIds = [];
+  if (Array.isArray(allIdsInput)) allIds = allIdsInput;
+  else if (typeof allIdsInput === 'string' && allIdsInput.trim().startsWith('[')) {
+    try { allIds = JSON.parse(allIdsInput); } catch (_) {}
+  }
+
+  Swal.fire({ title: 'กำลังโหลดรายงานวิเคราะห์จุดอ่อน...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+
+  google.script.run
+    .withSuccessHandler(res => {
+      Swal.close();
+      if (!res || !res.success || !res.attempt) {
+        Swal.fire('ไม่พบข้อมูลรอบสอบ', res?.error || 'ไม่สามารถโหลดผลสอบรอบนี้ได้', 'error');
+        return;
+      }
+      openFlagshipDiagnosticModal(res.attempt, allIds);
+    })
+    .withFailureHandler(err => {
+      Swal.close();
+      Swal.fire('โหลดข้อมูลไม่สำเร็จ', err?.message || String(err), 'error');
+    })
+    .getExamAttemptDetail(attemptId);
+}
+
+function retakeFlagshipFromHistory(batchName) {
+  const majorKey = extractMajorFromFlagshipName(batchName);
+  startFlagshipExam('FLAGSHIP-2568-S1', majorKey, { forceRetake: true });
+}
+
+function startFlagshipWrongRepairDrill() {
+  if (!_currentDiagAttempt) return;
+  const diag = computeFlagshipDiagnostics(_currentDiagAttempt);
+  const wrongIds = diag.wrongQuestionIds || [];
+  if (wrongIds.length === 0) {
+    showToast('success', '🎉 คุณตอบถูกครบทุกข้อในชุดนี้แล้ว ไม่มีข้อผิดให้ซ่อม!');
+    return;
+  }
+  closeFlagshipDiagnosticModal();
+  Swal.fire({ title: `กำลังเตรียม ${wrongIds.length} ข้อที่ผิดเฉพาะชุดนี้...`, allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+  google.script.run
+    .withSuccessHandler(questions => {
+      Swal.close();
+      if (!Array.isArray(questions) || questions.length === 0) {
+        Swal.fire('ไม่พบข้อสอบเดิม', 'ข้อสอบบางข้ออาจถูกลบออกจากคลังแล้ว', 'warning');
+        return;
+      }
+      const now = new Date();
+      const virtualBatch = {
+        batchId: `VIRTUAL-FLAGSHIP-REPAIR-${now.getTime()}`,
+        batchName: `ซ่อมข้อผิดเฉพาะชุด Flagship (${questions.length} ข้อ)`,
+        batchCategory: 'ซ่อมข้อผิดเฉพาะชุด Flagship',
+        totalQuestions: questions.length,
+        createdAt: now.toISOString(),
+        isVirtual: true,
+        isFlagship: false,
+        questions
+      };
+      if (typeof startCustomExam === 'function') {
+        startCustomExam(virtualBatch);
+      }
+    })
+    .withFailureHandler(err => {
+      Swal.close();
+      Swal.fire('เกิดข้อผิดพลาด', err?.message || String(err), 'error');
+    })
+    .getQuestionsByIds(wrongIds);
+}
+
+function reviewFlagshipAttemptInExamRoom() {
+  if (!_currentDiagAttempt) return;
+  const results = Array.isArray(_currentDiagAttempt.results) ? _currentDiagAttempt.results : [];
+  // If we are already viewing this exact submitted attempt in the exam room, just close the report modal!
+  if (typeof isExamSubmitted !== 'undefined' && isExamSubmitted && typeof currentExamBatch !== 'undefined' && currentExamBatch?.isFlagship && results.length === currentQuestions.length) {
+    closeFlagshipDiagnosticModal();
+    return;
+  }
+
+  const qIds = results.map(r => r.questionId).filter(Boolean);
+  if (qIds.length === 0) {
+    closeFlagshipDiagnosticModal();
+    return;
+  }
+
+  Swal.fire({ title: 'กำลังเปิดโหมดดูเฉลยรายข้อ...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+  google.script.run
+    .withSuccessHandler(questions => {
+      Swal.close();
+      if (!Array.isArray(questions) || questions.length === 0) {
+        Swal.fire('ไม่พบข้อสอบเดิม', 'ไม่สามารถดึงเฉลยย้อนหลังได้', 'warning');
+        return;
+      }
+
+      const majorKey = extractMajorFromFlagshipName(_currentDiagAttempt.batchName);
+      currentExamBatch = {
+        batchId: getFlagshipBatchId('FLAGSHIP-2568-S1', majorKey),
+        batchName: _currentDiagAttempt.batchName || `Flagship สพฐ. 2568 ชุดที่ 1 (เอก${majorKey})`,
+        batchCategory: `ย้อนหลังดูเฉลย • เอก${majorKey}`,
+        totalQuestions: questions.length,
+        isVirtual: true,
+        isFlagship: true,
+        flagshipId: 'FLAGSHIP-2568-S1',
+        majorKey,
+        timeLimitSeconds: 0,
+        savedState: ''
+      };
+
+      originalExamQuestions = cloneExamQuestionsList(questions);
+      isShuffleQuestions = false;
+      isShuffleChoices = false;
+      examShufflePlan = null;
+      currentQuestions = cloneExamQuestionsList(originalExamQuestions);
+
+      const ansByQid = new Map();
+      results.forEach((r, i) => {
+        if (r.questionId) ansByQid.set(String(r.questionId), r.userChoice || '');
+      });
+      userAnswers = {};
+      currentQuestions.forEach((q, idx) => {
+        const ch = q.id && ansByQid.has(String(q.id)) ? ansByQid.get(String(q.id)) : (results[idx]?.userChoice || '');
+        if (ch && ch !== 'ข้อฟรี') userAnswers[idx] = ch;
+      });
+      revealedQuestions = {};
+      markedQuestions = new Set();
+      currentQuestionIndex = 0;
+      isExamSubmitted = true;
+      isReviewMode = true;
+      stopExamTimer();
+
+      const diag = computeFlagshipDiagnostics(_currentDiagAttempt);
+      document.getElementById('exam-batch-title').textContent = currentExamBatch.batchName;
+      document.getElementById('exam-sub-info').textContent = `โหมดดูเฉลยย้อนหลัง • ${currentQuestions.length} ข้อ`;
+      document.getElementById('exam-score-text').textContent = `${diag.totalCorrect} / ${diag.totalQuestions} (${diag.totalPct.toFixed(1)}%)`;
+      document.getElementById('exam-time-spent-text').textContent = `ใช้เวลา ${_currentDiagAttempt.timeSpent || _currentDiagAttempt.timeStr || '-'} นาที`;
+      document.getElementById('exam-score-banner').classList.remove('hidden');
+      const reportBtn = document.getElementById('btn-open-flagship-report');
+      if (reportBtn) reportBtn.classList.remove('hidden');
+      document.getElementById('btn-submit-exam').classList.add('hidden');
+      const pauseBtn = document.getElementById('btn-pause-exam');
+      if (pauseBtn) pauseBtn.classList.add('hidden');
+      const pauseBtnMobile = document.getElementById('btn-pause-exam-mobile');
+      if (pauseBtnMobile) pauseBtnMobile.classList.add('hidden');
+
+      closeFlagshipDiagnosticModal();
+      updateExamTimerDisplayUI();
+      updateExamSidebar();
+      renderCurrentQuestion();
+      switchPage('exam');
+    })
+    .withFailureHandler(err => {
+      Swal.close();
+      Swal.fire('เกิดข้อผิดพลาด', err?.message || String(err), 'error');
+    })
+    .getQuestionsByIds(qIds);
+}
+
+function openFlagshipDiagnosticModal(attemptObj, allAttemptIds = []) {
+  if (!attemptObj) return;
+  _currentDiagAttempt = attemptObj;
+  _currentDiagAllIds = Array.isArray(allAttemptIds) ? allAttemptIds : [];
+
+  const diag = computeFlagshipDiagnostics(attemptObj);
+  const majorKey = attemptObj.majorKey || extractMajorFromFlagshipName(attemptObj.batchName);
+
+  // Build 6-axis Radar SVG using existing buildGenericRadarSvg (with minSample: 1!)
+  const RADAR_AXES = [
+    { key: 'ความสามารถในการคิดวิเคราะห์', label: 'คิดวิเคราะห์' },
+    { key: 'ทักษะภาษาอังกฤษ', label: 'ภาษาอังกฤษ' },
+    { key: 'ความรู้และลักษณะการเป็นข้าราชการที่ดี', label: 'ข้าราชการที่ดี' },
+    { key: 'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน', label: 'การสอน' },
+    { key: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', label: `วิชาเอก` },
+    { key: 'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา', label: 'กฎหมายฯ' }
+  ];
+  const radarAxes = RADAR_AXES.map(ax => {
+    const c = diag.catMap[ax.key];
+    const total = c ? c.total : 0;
+    const correct = c ? c.correct : 0;
+    const accuracyPct = total > 0 ? Number(((correct / total) * 100).toFixed(1)) : null;
+    return {
+      fullName: ax.key,
+      label: ax.label,
+      seen: total,
+      total,
+      correct,
+      wrong: total - correct,
+      accuracyPct,
+      coveragePct: 100
+    };
+  });
+  const radarSvgHtml = typeof buildGenericRadarSvg === 'function'
+    ? buildGenericRadarSvg(radarAxes, { mode: 'accuracy', minSample: 1, ariaLabel: 'Flagship Exam Radar' })
+    : '';
+
+  const elapsedMin = Math.floor(diag.elapsedSecs / 60);
+  const elapsedSec = diag.elapsedSecs % 60;
+  const avgSecPerQ = diag.totalQuestions > 0 ? Math.round(diag.elapsedSecs / diag.totalQuestions) : 0;
+  const timeText = diag.elapsedSecs > 0
+    ? `${elapsedMin} นาที ${String(elapsedSec).padStart(2, '0')} วิ`
+    : (attemptObj.timeSpent || attemptObj.timeStr || '-');
+  const overtimeDiffSec = diag.elapsedSecs > 0 ? (diag.elapsedSecs - (114 * 60)) : 0;
+  const timeStatusHtml = diag.elapsedSecs > 0
+    ? (overtimeDiffSec > 0
+        ? `<span class="text-rose-600 font-bold">เกินเวลามาตรฐาน ${Math.ceil(overtimeDiffSec / 60)} นาที</span>`
+        : `<span class="text-emerald-600 font-bold">ทันเวลา (เหลือ ${Math.floor((-overtimeDiffSec) / 60)} นาที)</span>`)
+    : '<span class="text-slate-400">เวลามาตรฐาน 114 นาที</span>';
+
+  const breakdownHtml = diag.categories.map((c, idx) => {
+    const color = typeof getQuizSiloCatColorHex === 'function' ? getQuizSiloCatColorHex(c.name) : '#4f46e5';
+    const badgeCls = c.pct < 60
+      ? 'bg-rose-50 text-rose-700 border border-rose-200'
+      : (c.pct < 75 ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200');
+    const badgeTxt = c.pct < 60 ? 'ต้องเร่งซ่อม' : (c.pct < 75 ? 'พอใช้' : 'จุดแข็ง');
+    const subsHtml = c.subCategories.map(s => {
+      const sp = Math.round(s.pct);
+      return `
+        <div class="flex items-center justify-between gap-2 text-[11.5px] py-1.5 border-t border-slate-100">
+          <span class="text-slate-600 truncate">${escapeHtml(s.name)}</span>
+          <span class="font-extrabold tabular-nums shrink-0 ${sp < 60 ? 'text-rose-600' : (sp >= 75 ? 'text-emerald-600' : 'text-slate-800')}">${s.correct}/${s.total} (${sp}%)</span>
+        </div>
+      `;
+    }).join('');
+    return `
+      <details ${idx < 2 ? 'open' : ''} class="rounded-2xl border border-slate-200/90 bg-white p-3">
+        <summary class="list-none cursor-pointer space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-slate-800 inline-flex items-center gap-1.5 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${color}"></span>
+              <span class="truncate">${escapeHtml(c.name)}</span>
+              <span class="text-[10.5px] font-semibold text-slate-400 shrink-0">(${c.part})</span>
+            </span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${badgeCls}">${badgeTxt}</span>
+              <span class="text-xs font-extrabold text-slate-900 tabular-nums">${c.correct}/${c.total} (${Math.round(c.pct)}%)</span>
+            </div>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+            <div class="h-full rounded-full transition-all" style="width:${Math.round(c.pct)}%; background:${color}"></div>
+          </div>
+        </summary>
+        <div class="mt-2 pt-0.5">${subsHtml}</div>
+      </details>
+    `;
+  }).join('');
+
+  const attemptSwitcherHtml = _currentDiagAllIds.length > 1
+    ? `<div class="flex items-center gap-1.5 flex-wrap">
+        <span class="text-[11px] font-bold text-slate-500">สลับดูรอบสอบ:</span>
+        ${_currentDiagAllIds.slice(0, 6).map((aid, i) => {
+          const isCur = String(attemptObj.id || '') === String(aid);
+          const roundNo = _currentDiagAllIds.length - i;
+          return `<button type="button" onclick="openFlagshipDiagnosticFromHistory('${aid}', '${escapeHtml(JSON.stringify(_currentDiagAllIds))}')"
+            class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer border ${isCur ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'}">รอบที่ ${roundNo}</button>`;
+        }).join('')}
+      </div>`
+    : '';
+
+  const wrongCount = diag.wrongQuestionIds.length;
+  const host = ensureFlagshipModalHost('modal-flagship-diagnostic');
+  host.innerHTML = `
+    <div class="bg-slate-50 rounded-3xl border border-slate-200 shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
+      <!-- Header -->
+      <div class="px-5 py-4 bg-white border-b border-slate-200 flex items-start justify-between gap-3 shrink-0">
+        <div class="space-y-1 min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold bg-indigo-600 text-white">📊 รายงานวิเคราะห์เฉพาะชุด Flagship</span>
+            <span class="text-[11px] text-slate-400 font-medium">${escapeHtml(attemptObj.createdAt || 'เพิ่งส่งคำตอบ')}</span>
+          </div>
+          <h3 class="text-sm sm:text-lg font-extrabold text-slate-900 truncate">${escapeHtml(attemptObj.batchName || `Flagship สพฐ. 2568 ชุดที่ 1 (เอก${majorKey})`)}</h3>
+          ${attemptSwitcherHtml}
+        </div>
+        <button type="button" onclick="closeFlagshipDiagnosticModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer shrink-0">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Scroll Body -->
+      <div class="p-4 sm:p-5 space-y-4 overflow-y-auto custom-scrollbar flex-1">
+        <!-- 3 KPI Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="p-3.5 rounded-2xl border ${diag.partA.passed ? 'bg-emerald-50/70 border-emerald-200' : 'bg-rose-50/70 border-rose-200'} space-y-1">
+            <div class="flex items-center justify-between text-xs font-extrabold">
+              <span class="text-slate-800">ภาค ก (เกณฑ์ ≥ 60%)</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold text-white ${diag.partA.passed ? 'bg-emerald-600' : 'bg-rose-600'}">${diag.partA.passed ? 'ผ่านเกณฑ์' : 'ยังไม่ผ่าน'}</span>
+            </div>
+            <div class="text-2xl font-extrabold text-slate-900 tabular-nums">${diag.partA.correct} / ${diag.partA.total} <span class="text-sm font-bold ${diag.partA.passed ? 'text-emerald-700' : 'text-rose-700'}">(${diag.partA.pct.toFixed(1)}%)</span></div>
+            <div class="text-[11px] text-slate-600">${diag.partA.passed ? `สูงกว่าเกณฑ์ +${diag.partA.correct - diag.partA.passTarget} ข้อ` : `ขาดอีก ${diag.partA.passTarget - diag.partA.correct} ข้อจะผ่าน (${diag.partA.passTarget}/${diag.partA.total})`}</div>
+          </div>
+
+          <div class="p-3.5 rounded-2xl border ${diag.partB.passed ? 'bg-emerald-50/70 border-emerald-200' : 'bg-rose-50/70 border-rose-200'} space-y-1">
+            <div class="flex items-center justify-between text-xs font-extrabold">
+              <span class="text-slate-800">ภาค ข (เกณฑ์ ≥ 60%)</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold text-white ${diag.partB.passed ? 'bg-emerald-600' : 'bg-rose-600'}">${diag.partB.passed ? 'ผ่านเกณฑ์' : 'ยังไม่ผ่าน'}</span>
+            </div>
+            <div class="text-2xl font-extrabold text-slate-900 tabular-nums">${diag.partB.correct} / ${diag.partB.total} <span class="text-sm font-bold ${diag.partB.passed ? 'text-emerald-700' : 'text-rose-700'}">(${diag.partB.pct.toFixed(1)}%)</span></div>
+            <div class="text-[11px] text-slate-600">${diag.partB.passed ? `สูงกว่าเกณฑ์ +${diag.partB.correct - diag.partB.passTarget} ข้อ` : `ขาดอีก ${diag.partB.passTarget - diag.partB.correct} ข้อจะผ่าน (${diag.partB.passTarget}/${diag.partB.total})`}</div>
+          </div>
+
+          <div class="p-3.5 rounded-2xl bg-white border border-slate-200 space-y-1">
+            <div class="flex items-center justify-between text-xs font-extrabold">
+              <span class="text-slate-800">สรุปรวม &amp; เวลาที่ใช้</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${diag.overallPassed ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${diag.overallPassed ? 'สอบผ่านทั้ง 2 ภาค' : 'ต้องผ่าน ≥60% ทั้ง 2 ภาค'}</span>
+            </div>
+            <div class="text-2xl font-extrabold text-slate-900 tabular-nums">${diag.totalCorrect} / ${diag.totalQuestions} <span class="text-sm font-bold text-indigo-600">(${diag.totalPct.toFixed(1)}%)</span></div>
+            <div class="text-[11px] text-slate-600">${escapeHtml(timeText)}${avgSecPerQ > 0 ? ` (${avgSecPerQ} วิ/ข้อ)` : ''} • ${timeStatusHtml}</div>
+          </div>
+        </div>
+
+        <!-- Radar + Weak-to-Strong Breakdown -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
+            <div class="flex items-center justify-between">
+              <h4 class="text-xs sm:text-sm font-extrabold text-slate-900">เรดาร์ความแม่นยำ (เฉพาะรอบนี้)</h4>
+              <span class="text-[10.5px] text-slate-400">เส้นประ = 70% • เกณฑ์หลัก 60%</span>
+            </div>
+            <div class="max-w-[330px] mx-auto">${radarSvgHtml}</div>
+          </div>
+
+          <div class="lg:col-span-7 space-y-2.5">
+            <div class="flex items-center justify-between px-1">
+              <h4 class="text-xs sm:text-sm font-extrabold text-slate-900">จัดอันดับจุดอ่อน → จุดแข็ง (กดกางดูหมวดย่อยได้)</h4>
+              <span class="text-[11px] text-slate-400">เรียงจาก % ต่ำสุดขึ้นก่อน</span>
+            </div>
+            <div class="space-y-2">${breakdownHtml}</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action Footer -->
+      <div class="px-5 py-3.5 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="reviewFlagshipAttemptInExamRoom()"
+            class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5">
+            <i data-lucide="book-open" class="w-3.5 h-3.5"></i>
+            <span>ดูเฉลยละเอียดรายข้อ</span>
+          </button>
+          <button type="button" onclick="closeFlagshipDiagnosticModal(); startFlagshipExam('FLAGSHIP-2568-S1', '${escapeHtml(majorKey)}', { forceRetake: true })"
+            class="px-3.5 py-2 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            <span>สอบชุดนี้อีกครั้ง</span>
+          </button>
+        </div>
+        <button type="button" onclick="startFlagshipWrongRepairDrill()" ${wrongCount === 0 ? 'disabled' : ''}
+          class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-xs sm:text-sm font-extrabold shadow-xs cursor-pointer inline-flex items-center gap-1.5">
+          <i data-lucide="wrench" class="w-4 h-4"></i>
+          <span>${wrongCount > 0 ? `ซ่อมข้อที่ผิดเฉพาะชุดนี้ (${wrongCount} ข้อ)` : 'ตอบถูกครบทั้งหมด! 🎉'}</span>
+        </button>
+      </div>
+    </div>
+  `;
+  host.classList.remove('hidden');
+  if (window.lucide) lucide.createIcons();
+}
+
+window.getFlagshipHeroCardHtml = getFlagshipHeroCardHtml;
+window.openFlagshipExamModal = openFlagshipExamModal;
+window.closeFlagshipExamModal = closeFlagshipExamModal;
+window.selectFlagshipModalMajor = selectFlagshipModalMajor;
+window.startFlagshipExam = startFlagshipExam;
+window.startFlagshipExamFromBatchId = startFlagshipExamFromBatchId;
+window.openFlagshipAdminInspector = openFlagshipAdminInspector;
+window.closeFlagshipAdminInspector = closeFlagshipAdminInspector;
+window.filterFlagshipAdminInspector = filterFlagshipAdminInspector;
+window.isFlagshipAttemptItem = isFlagshipAttemptItem;
+window.saveLatestFlagshipSummaryCache = saveLatestFlagshipSummaryCache;
+window.openLatestFlagshipDiagnosticReport = openLatestFlagshipDiagnosticReport;
+window.openFlagshipDiagnosticFromHistory = openFlagshipDiagnosticFromHistory;
+window.openFlagshipDiagnosticModal = openFlagshipDiagnosticModal;
+window.closeFlagshipDiagnosticModal = closeFlagshipDiagnosticModal;
+window.retakeFlagshipFromHistory = retakeFlagshipFromHistory;
+window.startFlagshipWrongRepairDrill = startFlagshipWrongRepairDrill;
+window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
+
   // ==========================================
   // Tier & Lifetime Upload Quota Engine
   // ==========================================
@@ -5564,7 +6857,12 @@
    * ---------------------------------------------------------- */
   function buildCurrentExamDraftPayload() {
     if (!currentExamBatch) return null;
-    const isVirt = Boolean(currentExamBatch.isVirtual || String(currentExamBatch.batchId || '').startsWith('VIRTUAL-'));
+    const isVirt = Boolean(
+      currentExamBatch.isVirtual ||
+      currentExamBatch.isFlagship ||
+      String(currentExamBatch.batchId || '').startsWith('VIRTUAL-') ||
+      String(currentExamBatch.batchId || '').startsWith('FLAGSHIP-')
+    );
     const base = {
       batchName: currentExamBatch.batchName || 'ชุดข้อสอบ',
       batchCategory: currentExamBatch.batchCategory || 'ทั่วไป',
@@ -5573,10 +6871,15 @@
       seconds: examSecondsElapsed,
       currentIndex: currentQuestionIndex,
       revealed: revealedQuestions,
+      marked: Array.from(markedQuestions || []),
       shufflePlan: examShufflePlan
     };
     if (isVirt) {
       base.isVirtual = true;
+      base.isFlagship = Boolean(currentExamBatch.isFlagship);
+      base.flagshipId = currentExamBatch.flagshipId || null;
+      base.majorKey = currentExamBatch.majorKey || null;
+      base.timeLimitSeconds = Number(currentExamBatch.timeLimitSeconds || 0);
       base.sourceSummary = currentExamBatch.sourceSummary || '';
       base.questionIds = currentQuestions.map(q => q && q.id).filter(Boolean);
     }
@@ -5584,6 +6887,7 @@
   }
 
   function restoreVirtualExamFromDraft(batchId, draft, questionsList) {
+    const isFlagshipDraft = Boolean(draft.isFlagship || String(batchId || '').startsWith('FLAGSHIP-'));
     currentExamBatch = {
       batchId: batchId,
       batchName: draft.batchName || 'ชุดฝึกทำแบบกำหนดเอง',
@@ -5591,6 +6895,10 @@
       sourceSummary: draft.sourceSummary || '',
       totalQuestions: questionsList.length,
       isVirtual: true,
+      isFlagship: isFlagshipDraft,
+      flagshipId: draft.flagshipId || (isFlagshipDraft ? String(batchId).split('::')[0] : null),
+      majorKey: draft.majorKey || (isFlagshipDraft ? (String(batchId).split('::')[1] || 'สังคมศึกษา') : null),
+      timeLimitSeconds: Number(draft.timeLimitSeconds || (isFlagshipDraft ? 6840 : 0)),
       savedState: ''
     };
     originalExamQuestions = cloneExamQuestionsList(questionsList);
@@ -5599,26 +6907,27 @@
     examShufflePlan = null;
     currentQuestions = cloneExamQuestionsList(originalExamQuestions);
     userAnswers = draft.answers || {};
-    revealedQuestions = draft.revealed || {};
+    revealedQuestions = isFlagshipDraft ? {} : (draft.revealed || {});
     examSecondsElapsed = Number(draft.seconds) || 0;
     currentQuestionIndex = Math.min(Math.max(0, Number(draft.currentIndex) || 0), currentQuestions.length - 1);
-    markedQuestions = new Set();
+    markedQuestions = new Set(Array.isArray(draft.marked) ? draft.marked.map(Number).filter(n => !Number.isNaN(n)) : []);
     isExamSubmitted = false;
     isReviewMode = false;
+    _flagshipOvertimeNotified = Boolean(isFlagshipDraft && currentExamBatch.timeLimitSeconds > 0 && examSecondsElapsed > currentExamBatch.timeLimitSeconds);
+    isInstantRevealMode = isFlagshipDraft ? false : (localStorage.getItem('quizsilo_instant_reveal') === 'true');
 
     document.getElementById('exam-batch-title').textContent = currentExamBatch.batchName;
-    document.getElementById('exam-sub-info').textContent = `${currentExamBatch.batchCategory} • ${currentQuestions.length} ข้อ (ชุดสุ่มฝึกซ้อม)`;
+    document.getElementById('exam-sub-info').textContent = isFlagshipDraft
+      ? `${currentExamBatch.batchCategory} • ${currentQuestions.length} ข้อ (สัดส่วนจริง สพฐ. 2568)`
+      : `${currentExamBatch.batchCategory} • ${currentQuestions.length} ข้อ (ชุดสุ่มฝึกซ้อม)`;
     document.getElementById('exam-score-banner').classList.add('hidden');
+    const reportBtn = document.getElementById('btn-open-flagship-report');
+    if (reportBtn) reportBtn.classList.add('hidden');
     document.getElementById('btn-submit-exam').classList.remove('hidden');
     const pauseBtn = document.getElementById('btn-pause-exam');
     if (pauseBtn) pauseBtn.classList.remove('hidden');
     const pauseBtnMobile = document.getElementById('btn-pause-exam-mobile');
     if (pauseBtnMobile) pauseBtnMobile.classList.remove('hidden');
-
-    const m = String(Math.floor(examSecondsElapsed / 60)).padStart(2, '0');
-    const s = String(examSecondsElapsed % 60).padStart(2, '0');
-    const timerEl = document.getElementById('exam-timer-display');
-    if (timerEl) timerEl.textContent = `${m}:${s}`;
 
     startExamTimer();
     updateExamSidebar();
@@ -5628,9 +6937,15 @@
   }
 
   function startExam(batchId, isRetake = false) {
-    // รองรับการเปิดทำต่อสำหรับชุดจัดฝึกทำแบบสุ่ม (Cloud + Local Draft โดยเก็บเฉพาะ questionIds)
+    if (String(batchId || '').startsWith('FLAGSHIP-') && (isRetake || !getProfileDraft(batchId))) {
+      if (typeof startFlagshipExamFromBatchId === 'function') {
+        startFlagshipExamFromBatchId(batchId, isRetake);
+        return;
+      }
+    }
+    // รองรับการเปิดทำต่อสำหรับชุดจัดฝึกทำแบบสุ่มและ Flagship (Cloud + Local Draft โดยเก็บเฉพาะ questionIds)
     const localDraftCheck = !isRetake ? getProfileDraft(batchId) : null;
-    const isVirtualId = Boolean((localDraftCheck && localDraftCheck.isVirtual) || String(batchId).startsWith('VIRTUAL-'));
+    const isVirtualId = Boolean((localDraftCheck && (localDraftCheck.isVirtual || localDraftCheck.isFlagship)) || String(batchId).startsWith('VIRTUAL-') || String(batchId).startsWith('FLAGSHIP-'));
     if (localDraftCheck && isVirtualId) {
       if (Array.isArray(localDraftCheck.questionIds) && localDraftCheck.questionIds.length > 0) {
         Swal.fire({ title: 'กำลังโหลดชุดฝึกทำที่ค้างไว้...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
@@ -5703,6 +7018,10 @@
         isExamSubmitted = false;
         isReviewMode = false;
         examSecondsElapsed = 0;
+        _flagshipOvertimeNotified = false;
+        isInstantRevealMode = localStorage.getItem('quizsilo_instant_reveal') === 'true';
+        const reportBtn = document.getElementById('btn-open-flagship-report');
+        if (reportBtn) reportBtn.classList.add('hidden');
 
         // ตรวจสอบ In-Progress Draft เฉพาะของ Profile ตนเอง
         const draft = !isRetake ? getProfileDraft(batchId) : null;
@@ -5717,6 +7036,9 @@
           examSecondsElapsed = draft.seconds || 0;
           currentQuestionIndex = Math.min(draft.currentIndex || 0, Math.max(0, currentQuestions.length - 1));
           revealedQuestions = draft.revealed || {};
+          if (Array.isArray(draft.marked)) {
+            markedQuestions = new Set(draft.marked.map(Number).filter(n => !Number.isNaN(n)));
+          }
           showToast('info', `โหลดข้อสอบที่คุณทำค้างไว้แล้ว (${Object.keys(userAnswers).length}/${currentQuestions.length} ข้อ)`);
         }
 
@@ -5764,17 +7086,61 @@
       .getQuestionsByBatch(batchId);
   }
 
+  let _flagshipOvertimeNotified = false;
+
   function getFormattedElapsedTime() {
     return `${String(Math.floor(examSecondsElapsed / 60)).padStart(2, '0')}:${String(examSecondsElapsed % 60).padStart(2, '0')}`;
   }
 
+  function formatCountdownHMS(totalSecs) {
+    const abs = Math.max(0, Math.floor(Math.abs(totalSecs)));
+    const hrs = Math.floor(abs / 3600);
+    const mins = Math.floor((abs % 3600) / 60);
+    const secs = abs % 60;
+    if (hrs > 0) {
+      return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
+
+  function updateExamTimerDisplayUI() {
+    const displayEl = document.getElementById('exam-timer-display');
+    const labelEl = document.getElementById('exam-timer-label');
+    if (!displayEl) return;
+
+    const limitSecs = Number(currentExamBatch?.timeLimitSeconds || 0);
+    const isCountdown = Boolean(currentExamBatch && currentExamBatch.isFlagship && limitSecs > 0 && !isExamSubmitted);
+
+    if (isCountdown) {
+      if (labelEl) labelEl.textContent = 'เวลาคงเหลือ';
+      const remaining = limitSecs - examSecondsElapsed;
+      if (remaining >= 0) {
+        displayEl.textContent = formatCountdownHMS(remaining);
+        displayEl.className = remaining <= 600
+          ? 'font-bold text-xs sm:text-sm text-amber-600 dark:text-amber-400 font-mono tracking-wide animate-pulse'
+          : 'font-bold text-xs sm:text-sm text-brand-700 dark:text-brand-400 font-mono tracking-wide';
+      } else {
+        displayEl.textContent = `+${formatCountdownHMS(-remaining)} เกินเวลา`;
+        displayEl.className = 'font-bold text-xs sm:text-sm text-rose-600 dark:text-rose-400 font-mono tracking-wide';
+        if (!_flagshipOvertimeNotified) {
+          _flagshipOvertimeNotified = true;
+          showToast('warning', '⏰ ครบเวลามาตรฐาน 114 นาทีแล้ว สามารถทำต่อจนจบได้ ระบบจะบันทึกเวลาจริงไว้ในผลวิเคราะห์', 5500);
+        }
+      }
+    } else {
+      if (labelEl) labelEl.textContent = 'เวลาที่ใช้';
+      displayEl.textContent = getFormattedElapsedTime();
+      displayEl.className = 'font-bold text-xs sm:text-sm text-brand-700 dark:text-brand-400 font-mono tracking-wide';
+    }
+  }
+
   function startExamTimer() {
     stopExamTimer();
-    document.getElementById('exam-timer-display').textContent = getFormattedElapsedTime();
+    updateExamTimerDisplayUI();
     examTimerInterval = setInterval(() => {
       if (isExamSubmitted) return;
       examSecondsElapsed++;
-      document.getElementById('exam-timer-display').textContent = getFormattedElapsedTime();
+      updateExamTimerDisplayUI();
     }, 1000);
   }
 
@@ -5956,6 +7322,42 @@
     });
   }
 
+  function buildExamGridButtonHtml(q, idx, isBatchVerified) {
+    const isCurrent = (idx === currentQuestionIndex);
+    const isAnswered = (userAnswers[idx] !== undefined);
+    const flagMeta = getSourceFlagMeta(q.sourceType);
+    const isFlagged = !isBatchVerified && flagMeta.isFlag;
+    const isMarked = markedQuestions && markedQuestions.has(idx);
+
+    const isRevealed = !!revealedQuestions[idx];
+    let cls = 'h-9 sm:h-10 rounded-xl font-bold text-xs flex items-center justify-center transition-all relative cursor-pointer ';
+    if (isExamSubmitted || isRevealed) {
+      if (userAnswers[idx] === q.answer) {
+        cls += isCurrent ? 'bg-emerald-600 text-white ring-2 ring-emerald-400 ring-offset-1 dark:ring-offset-slate-900' : 'bg-emerald-500 text-white';
+      } else {
+        cls += isCurrent ? 'bg-rose-600 text-white ring-2 ring-rose-400 ring-offset-1 dark:ring-offset-slate-900' : 'bg-rose-500 text-white';
+      }
+    } else {
+      cls += isCurrent
+        ? 'bg-white dark:bg-slate-800 text-brand-700 dark:text-brand-300 border-2 border-brand-600 dark:border-brand-500 shadow-sm'
+        : isAnswered
+          ? 'bg-brand-100 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 dark:border dark:border-brand-800/60'
+          : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700/80 hover:bg-slate-50 dark:hover:bg-slate-700';
+    }
+
+    const markBadge = isMarked
+      ? `<span class="w-2.5 h-2.5 rounded-full bg-amber-400 border-2 border-white dark:border-slate-900 absolute -top-0.5 -right-0.5 shadow-2xs" title="ทำเครื่องหมายทบทวน"></span>`
+      : '';
+    const flagBadge = isFlagged
+      ? `<span class="absolute -bottom-1 -right-1 text-[10px]" title="AI ไม่แน่ใจ/แนะนำต่าง">⚠️</span>`
+      : '';
+    const seqNo = idx + 1;
+    const origNo = q.qNo || q.no;
+    const btnTitle = (origNo && Number(origNo) !== seqNo) ? `ข้อ ${seqNo} (เลขเดิมในไฟล์ #${origNo})` : `ข้อ ${seqNo}`;
+
+    return `<button onclick="jumpToQuestion(${idx})" title="${btnTitle}" class="${cls}">${seqNo}${markBadge}${flagBadge}</button>`;
+  }
+
   function updateExamSidebar() {
     const total = currentQuestions.length;
     const answered = Object.keys(userAnswers).length;
@@ -5964,41 +7366,70 @@
     if (mobileRatioEl) mobileRatioEl.textContent = `${answered}/${total}`;
     document.getElementById('exam-answered-bar').style.width = `${total > 0 ? (answered / total) * 100 : 0}%`;
 
-    document.getElementById('exam-number-grid').innerHTML = currentQuestions.map((q, idx) => {
-      const isCurrent = (idx === currentQuestionIndex);
-      const isAnswered = (userAnswers[idx] !== undefined);
-      // ถ้าชุดข้อสอบ verify ครบแล้ว ไม่ต้อง flag
-      const isBatchVerified = currentExamBatch && (function() {
-        if (!currentExamBatch.verifiedSummary) return false;
-        const p = String(currentExamBatch.verifiedSummary).split('/');
-        return p.length === 2 && parseInt(p[0]) === parseInt(p[1]) && parseInt(p[0]) > 0;
-      })();
-      const flagMeta = getSourceFlagMeta(q.sourceType);
-      const isFlagged = !isBatchVerified && flagMeta.isFlag;
+    const isBatchVerified = currentExamBatch && (function() {
+      if (!currentExamBatch.verifiedSummary) return false;
+      const p = String(currentExamBatch.verifiedSummary).split('/');
+      return p.length === 2 && parseInt(p[0]) === parseInt(p[1]) && parseInt(p[0]) > 0;
+    })();
 
-      const isRevealed = !!revealedQuestions[idx];
-      let cls = 'h-10 rounded-xl font-bold text-xs flex items-center justify-center transition-all relative ';
-      if (isExamSubmitted || isRevealed) {
-        if (userAnswers[idx] === q.answer) {
-          cls += isCurrent ? 'bg-emerald-600 text-white ring-2 ring-emerald-400 ring-offset-1 dark:ring-offset-slate-900' : 'bg-emerald-500 text-white';
-        } else {
-          cls += isCurrent ? 'bg-rose-600 text-white ring-2 ring-rose-400 ring-offset-1 dark:ring-offset-slate-900' : 'bg-rose-500 text-white';
+    const gridEl = document.getElementById('exam-number-grid');
+    if (!gridEl) return;
+
+    const useSectioned = Boolean(currentExamBatch && currentExamBatch.isFlagship && total > 0);
+    if (useSectioned) {
+      gridEl.className = 'space-y-3';
+      const sections = [];
+      let curSec = null;
+      currentQuestions.forEach((q, idx) => {
+        const cat = (q.category || 'ทั่วไป').trim();
+        const isPartA = ['ความสามารถในการคิดวิเคราะห์', 'ทักษะภาษาอังกฤษ', 'ความรู้และลักษณะการเป็นข้าราชการที่ดี'].includes(cat);
+        const partLabel = isPartA ? 'ภาค ก • ความรู้ความสามารถทั่วไป' : 'ภาค ข • มาตรฐานความรู้วิชาชีพ';
+        if (!curSec || curSec.cat !== cat || curSec.partLabel !== partLabel) {
+          curSec = { cat, partLabel, items: [] };
+          sections.push(curSec);
         }
-      } else {
-        cls += isCurrent 
-          ? 'bg-white dark:bg-slate-800 text-brand-700 dark:text-brand-300 border-2 border-brand-600 dark:border-brand-500 shadow-sm' 
-          : isAnswered 
-            ? 'bg-brand-100 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 dark:border dark:border-brand-800/60' 
-            : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700/80 hover:bg-slate-50 dark:hover:bg-slate-700';
-      }
+        curSec.items.push({ q, idx });
+      });
 
-      const flagBadge = isFlagged ? `<span class="absolute -top-1 -right-1 text-[10px]" title="AI ไม่แน่ใจ/แนะนำต่าง">⚠️</span>` : '';
-      const seqNo = idx + 1;
-      const origNo = q.qNo || q.no;
-      const btnTitle = (origNo && Number(origNo) !== seqNo) ? `ข้อ ${seqNo} (เลขเดิมในไฟล์ #${origNo})` : `ข้อ ${seqNo}`;
+      const SHORT_CAT_NAMES = {
+        'ความสามารถในการคิดวิเคราะห์': 'คิดวิเคราะห์',
+        'ทักษะภาษาอังกฤษ': 'ภาษาอังกฤษ',
+        'ความรู้และลักษณะการเป็นข้าราชการที่ดี': 'ข้าราชการที่ดี',
+        'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)': currentExamBatch?.majorKey ? `วิชาเอก (${currentExamBatch.majorKey})` : 'วิชาเอก',
+        'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน': 'การสอน',
+        'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา': 'กฎหมายการศึกษาฯ'
+      };
 
-      return `<button onclick="jumpToQuestion(${idx})" title="${btnTitle}" class="${cls}">${seqNo}${flagBadge}</button>`;
-    }).join('');
+      let lastPart = '';
+      gridEl.innerHTML = sections.map(sec => {
+        const partBanner = sec.partLabel !== lastPart
+          ? `<div class="text-[10.5px] font-extrabold tracking-wide text-slate-500 dark:text-slate-400 uppercase ${lastPart ? 'pt-2.5 border-t border-slate-200/80 dark:border-slate-800' : ''}">${sec.partLabel}</div>`
+          : '';
+        lastPart = sec.partLabel;
+        const startNo = sec.items[0].idx + 1;
+        const endNo = sec.items[sec.items.length - 1].idx + 1;
+        const doneInSec = sec.items.filter(it => userAnswers[it.idx] !== undefined).length;
+        const dotColor = typeof getQuizSiloCatColorHex === 'function' ? getQuizSiloCatColorHex(sec.cat) : '#4f46e5';
+        const shortName = SHORT_CAT_NAMES[sec.cat] || sec.cat;
+        const btns = sec.items.map(it => buildExamGridButtonHtml(it.q, it.idx, isBatchVerified)).join('');
+        return `
+          ${partBanner}
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2 text-[11px]">
+              <span class="font-bold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 min-w-0 truncate">
+                <span class="w-2 h-2 rounded-full shrink-0" style="background:${dotColor}"></span>
+                <span class="truncate">${escapeHtml(shortName)} • ข้อ ${startNo}–${endNo}</span>
+              </span>
+              <span class="text-[10.5px] font-bold text-slate-400 dark:text-slate-500 tabular-nums shrink-0">${doneInSec}/${sec.items.length}</span>
+            </div>
+            <div class="grid grid-cols-5 gap-1.5">${btns}</div>
+          </div>
+        `;
+      }).join('');
+    } else {
+      gridEl.className = 'grid grid-cols-5 gap-2';
+      gridEl.innerHTML = currentQuestions.map((q, idx) => buildExamGridButtonHtml(q, idx, isBatchVerified)).join('');
+    }
   }
 
   function applyExamDarkMode(isDark) {
@@ -6063,12 +7494,28 @@
   }
 
   function syncExamTogglesUI() {
+    const isFlagshipActive = Boolean(currentExamBatch && currentExamBatch.isFlagship && !isExamSubmitted && !isReviewMode);
+    if (isFlagshipActive) {
+      isInstantRevealMode = false;
+    }
     const tReveal = document.getElementById('toggle-instant-reveal');
+    const wrapReveal = document.getElementById('wrap-toggle-instant-reveal');
+    if (wrapReveal) wrapReveal.classList.toggle('hidden', isFlagshipActive);
     const tNext = document.getElementById('toggle-auto-next');
     if (tReveal && tReveal.checked !== isInstantRevealMode) tReveal.checked = isInstantRevealMode;
     if (tNext && tNext.checked !== isAutoNextMode) tNext.checked = isAutoNextMode;
+
+    const markBtn = document.getElementById('btn-exam-mark-q');
+    if (markBtn) {
+      const isMarked = Boolean(markedQuestions && markedQuestions.has(currentQuestionIndex));
+      markBtn.className = isMarked
+        ? 'min-h-[32px] sm:min-h-[36px] px-2 sm:px-2.5 py-1 bg-amber-100 dark:bg-amber-950/60 rounded-xl text-[11px] sm:text-xs font-extrabold text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 transition-colors inline-flex items-center gap-1 cursor-pointer select-none shrink-0'
+        : 'min-h-[32px] sm:min-h-[36px] px-2 sm:px-2.5 py-1 bg-slate-100 hover:bg-amber-50 dark:bg-slate-800 dark:hover:bg-amber-950/40 rounded-xl text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 transition-colors inline-flex items-center gap-1 cursor-pointer select-none shrink-0';
+    }
+
     applyExamDarkMode(isExamDarkMode);
     syncExamShuffleButtonsUI();
+    updateExamTimerDisplayUI();
   }
 
   let originalExamQuestions = [];
@@ -6152,7 +7599,7 @@
 
   function syncExamShuffleButtonsUI() {
     const btnQ = document.getElementById('btn-shuffle-questions');
-    const hideControls = Boolean(isExamSubmitted || isReviewMode);
+    const hideControls = Boolean(isExamSubmitted || isReviewMode || (currentExamBatch && currentExamBatch.isFlagship));
     if (btnQ) {
       btnQ.className = (hideControls ? 'hidden ' : 'inline-flex ') +
         'items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer select-none ' +
@@ -6223,7 +7670,15 @@
     }
     nextQuestion();
   }
-  function toggleMarkCurrentQuestion() { markedQuestions.has(currentQuestionIndex) ? markedQuestions.delete(currentQuestionIndex) : markedQuestions.add(currentQuestionIndex); updateExamSidebar(); }
+  function toggleMarkCurrentQuestion() {
+    markedQuestions.has(currentQuestionIndex) ? markedQuestions.delete(currentQuestionIndex) : markedQuestions.add(currentQuestionIndex);
+    if (currentExamBatch && !isExamSubmitted) {
+      const draftPayload = buildCurrentExamDraftPayload();
+      if (draftPayload) saveProfileDraft(currentExamBatch.batchId, draftPayload);
+    }
+    syncExamTogglesUI();
+    updateExamSidebar();
+  }
   function toggleExamFontSize() { isLargeFont = !isLargeFont; renderCurrentQuestion(); }
 
   function parseQuestionRichContent(rawText) {
@@ -6696,10 +8151,11 @@
       if (typeof lucide !== 'undefined') lucide.createIcons({ root: nextBtn });
     }
 
-    // ปุ่มตรวจเฉลยข้อนี้ (Instant Reveal Button - แสดงเฉพาะเมื่อปิดโหมดเฉลยทันที)
+    // ปุ่มตรวจเฉลยข้อนี้ (Instant Reveal Button - แสดงเฉพาะเมื่อปิดโหมดเฉลยทันที และไม่ใช่ Flagship ก่อนส่ง)
     const btnReveal = document.getElementById('btn-instant-reveal');
     if (btnReveal) {
-      if (!isInstantRevealMode && !isRevealed && !isExamSubmitted && !isReviewMode && userAns) {
+      const isFlagshipActive = Boolean(currentExamBatch && currentExamBatch.isFlagship && !isExamSubmitted && !isReviewMode);
+      if (!isFlagshipActive && !isInstantRevealMode && !isRevealed && !isExamSubmitted && !isReviewMode && userAns) {
         btnReveal.classList.remove('hidden');
       } else {
         btnReveal.classList.add('hidden');
@@ -6913,10 +8369,16 @@
       if (guestConvBox) guestConvBox.classList.add('hidden');
     }
 
-    // Cache completed exam data for instant sync if guest converts
+    // Cache completed exam data for instant sync if guest converts & Flagship diagnostic report
+    const isFlagshipAttempt = Boolean(currentExamBatch && currentExamBatch.isFlagship);
     window.lastCompletedExamAttempt = {
       batchId: currentExamBatch ? currentExamBatch.batchId : null,
       batchName: currentExamBatch ? (currentExamBatch.batchName || 'ชุดข้อสอบ') : 'ชุดข้อสอบ',
+      isFlagship: isFlagshipAttempt,
+      flagshipId: currentExamBatch ? (currentExamBatch.flagshipId || null) : null,
+      majorKey: currentExamBatch ? (currentExamBatch.majorKey || null) : null,
+      timeLimitSeconds: currentExamBatch ? Number(currentExamBatch.timeLimitSeconds || 0) : 0,
+      elapsedSeconds: examSecondsElapsed,
       results: results,
       timeStr: timeStr,
       correct: correct,
@@ -6924,10 +8386,22 @@
       pct: pct
     };
 
+    const reportBtn = document.getElementById('btn-open-flagship-report');
+    if (reportBtn) reportBtn.classList.toggle('hidden', !isFlagshipAttempt);
+
+    if (isFlagshipAttempt && typeof saveLatestFlagshipSummaryCache === 'function') {
+      saveLatestFlagshipSummaryCache(window.lastCompletedExamAttempt);
+    }
+
     if (window.lucide) lucide.createIcons();
 
+    updateExamTimerDisplayUI();
     updateExamSidebar();
     renderCurrentQuestion();
+
+    if (isFlagshipAttempt && typeof openLatestFlagshipDiagnosticReport === 'function') {
+      setTimeout(() => openLatestFlagshipDiagnosticReport(), 350);
+    }
     
     if (currentExamBatch) {
       if (typeof _masteryAnalyticsCache !== 'undefined') _masteryAnalyticsCache = null;
@@ -8912,11 +10386,15 @@
     isExamSubmitted = false;
     isReviewMode = false;
     examSecondsElapsed = 0;
+    if (typeof _flagshipOvertimeNotified !== 'undefined') _flagshipOvertimeNotified = false;
+    isInstantRevealMode = localStorage.getItem('quizsilo_instant_reveal') === 'true';
 
     document.getElementById('exam-batch-title').textContent = virtualBatch.batchName;
     document.getElementById('exam-sub-info').textContent = `${virtualBatch.batchCategory} • ${currentQuestions.length} ข้อ (ชุดสุ่มฝึกซ้อม)`;
 
     document.getElementById('exam-score-banner').classList.add('hidden');
+    const reportBtn = document.getElementById('btn-open-flagship-report');
+    if (reportBtn) reportBtn.classList.add('hidden');
     document.getElementById('btn-submit-exam').classList.remove('hidden');
 
     startExamTimer();

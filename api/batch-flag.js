@@ -863,7 +863,12 @@ module.exports = async function handler(req, res) {
       }
       // Replace any previous draft row for this user + batch so scan_ledger stays 1 row per paused batch
       await deleteMatchingCloudDrafts(userId, targetBatchId);
-      const isVirt = Boolean(draftData.isVirtual || String(targetBatchId).startsWith('VIRTUAL-'));
+      const isVirt = Boolean(
+        draftData.isVirtual ||
+        draftData.isFlagship ||
+        String(targetBatchId).startsWith('VIRTUAL-') ||
+        String(targetBatchId).startsWith('FLAGSHIP-')
+      );
       const qIds = isVirt && Array.isArray(draftData.questionIds) ? draftData.questionIds.filter(Boolean) : undefined;
       const payload = {
         ownerId: String(userId),
@@ -872,6 +877,11 @@ module.exports = async function handler(req, res) {
         batchCategory: isVirt ? (draftData.batchCategory || 'รวมทุกวิชา') : (draftData.batchCategory || ''),
         sourceSummary: isVirt ? (draftData.sourceSummary || '') : '',
         isVirtual: isVirt,
+        isFlagship: Boolean(draftData.isFlagship || String(targetBatchId).startsWith('FLAGSHIP-')),
+        flagshipId: draftData.flagshipId || null,
+        majorKey: draftData.majorKey || null,
+        timeLimitSeconds: Number(draftData.timeLimitSeconds || 0),
+        marked: Array.isArray(draftData.marked) ? draftData.marked : [],
         questionIds: qIds,
         totalQuestions: Number(draftData.totalQuestions || (qIds ? qIds.length : 0)),
         answers: draftData.answers || {},
