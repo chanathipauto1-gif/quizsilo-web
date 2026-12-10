@@ -1175,7 +1175,7 @@ const BatchesQuestionsService = {
 
       // 1. Prefer Serverless API
       try {
-        const apiData = await fetchJsonApi('/api/batches-list');
+        const apiData = await fetchJsonApi('/api/batches?op=list');
         if (apiData?.success && Array.isArray(apiData.batches)) {
           batches = apiData.batches;
           profileMap = apiData.profileMap || {};
@@ -1215,7 +1215,7 @@ const BatchesQuestionsService = {
           }
         }
       } catch (apiErr) {
-        console.warn('/api/batches-list failed, falling back to direct client query:', apiErr);
+        console.warn('/api/batches?op=list failed, falling back to direct client query:', apiErr);
       }
 
       // 2. Fallback to direct Supabase query
@@ -1242,12 +1242,12 @@ const BatchesQuestionsService = {
       // Fetch attempted profiles per batch
       let batchAttemptsMap = {};
       try {
-        const atData = await fetchJsonApi('/api/batch-attempts');
+        const atData = await fetchJsonApi('/api/batches?op=attempts');
         if (atData?.batchAttempts) {
           batchAttemptsMap = atData.batchAttempts;
         }
       } catch (atErr) {
-        console.warn('Could not fetch /api/batch-attempts:', atErr);
+        console.warn('Could not fetch /api/batches?op=attempts:', atErr);
       }
 
       if (Object.keys(batchAttemptsMap).length === 0 && sbClient) {
@@ -1505,13 +1505,13 @@ const BatchesQuestionsService = {
   async deleteExamBatch(batchId, userProfile) {
     try {
       try {
-        const data = await fetchJsonApi('/api/batch-delete', {
+        const data = await fetchJsonApi('/api/batches?op=delete', {
           method: 'POST',
           body: { batchId, userProfile }
         });
         if (data) return notifySuccess(this, data);
       } catch (apiErr) {
-        console.warn('/api/batch-delete error, falling back to direct delete:', apiErr);
+        console.warn('/api/batches?op=delete error, falling back to direct delete:', apiErr);
       }
 
       if (sbClient) {
@@ -1645,7 +1645,7 @@ const BatchesQuestionsService = {
   async saveReviewedQuestions(batchId, updatedData, verifiedRows, extraMeta) {
     try {
       try {
-        const apiRes = await fetchJsonApi('/api/batch-review-save', {
+        const apiRes = await fetchJsonApi('/api/batches?op=review_save', {
           method: 'POST',
           body: {
             batchId,
@@ -1657,7 +1657,7 @@ const BatchesQuestionsService = {
         });
         if (apiRes?.success) return notifySuccess(this, apiRes);
       } catch (apiErr) {
-        console.warn('/api/batch-review-save failed, falling back to direct client update:', apiErr);
+        console.warn('/api/batches?op=review_save failed, falling back to direct client update:', apiErr);
       }
 
       const client = requireSupabaseClient();
@@ -3896,13 +3896,13 @@ const UploadQueueService = {
       let savedViaApi = false;
 
       try {
-        const saveRes = await fetchJsonApi('/api/batch-save', {
+        const saveRes = await fetchJsonApi('/api/batches?op=save', {
           method: 'POST',
           body: { batch: batchPayload, questions: questionsToInsert, userProfile: latestProfile }
         });
         savedViaApi = Boolean(saveRes?.success);
       } catch (apiErr) {
-        console.warn('/api/batch-save failed, attempting direct insert fallback:', apiErr);
+        console.warn('/api/batches?op=save failed, attempting direct insert fallback:', apiErr);
       }
 
       if (!savedViaApi) {
@@ -4030,10 +4030,10 @@ const AdminAuditService = {
     try {
       // 1. Prefer Serverless API (bypasses RLS via Service Role Key)
       try {
-        const apiRes = await fetchJsonApi('/api/admin-stats');
+        const apiRes = await fetchJsonApi('/api/admin?op=stats');
         if (apiRes?.success) return notifySuccess(this, apiRes);
       } catch (apiErr) {
-        console.warn('/api/admin-stats failed, falling back to direct client query:', apiErr);
+        console.warn('/api/admin?op=stats failed, falling back to direct client query:', apiErr);
       }
 
       const client = requireSupabaseClient();
@@ -4155,13 +4155,13 @@ const AdminAuditService = {
   async resetBatchStats(batchId, adminProfile) {
     try {
       try {
-        const data = await fetchJsonApi('/api/admin-reset-stats', {
+        const data = await fetchJsonApi('/api/admin?op=reset_stats', {
           method: 'POST',
           body: { batchId, adminProfile }
         });
         if (data) return notifySuccess(this, data);
       } catch (apiErr) {
-        console.warn('/api/admin-reset-stats error, falling back to direct delete:', apiErr);
+        console.warn('/api/admin?op=reset_stats error, falling back to direct delete:', apiErr);
       }
 
       if (sbClient) {
@@ -4178,13 +4178,13 @@ const AdminAuditService = {
   async setUserRole(targetUserId, newRole) {
     try {
       try {
-        const data = await fetchJsonApi('/api/admin-set-role', {
+        const data = await fetchJsonApi('/api/admin?op=set_role', {
           method: 'POST',
           body: { targetUserId, newRole }
         });
         if (data) return notifySuccess(this, data);
       } catch (apiErr) {
-        console.warn('/api/admin-set-role error, falling back to direct update:', apiErr);
+        console.warn('/api/admin?op=set_role error, falling back to direct update:', apiErr);
       }
 
       if (sbClient) {
@@ -4201,7 +4201,7 @@ const AdminAuditService = {
   async setUserQuota(targetUserId, action, files, questions, adminProfile) {
     try {
       const activeAdmin = getActiveProfile(adminProfile);
-      const data = await fetchJsonApi('/api/admin-set-role', {
+      const data = await fetchJsonApi('/api/admin?op=set_role', {
         method: 'POST',
         body: { targetUserId, action, files, questions, adminProfile: activeAdmin }
       });
@@ -4216,10 +4216,10 @@ const AdminAuditService = {
   async getActivityLogs() {
     try {
       try {
-        const data = await fetchJsonApi('/api/activity-logs');
+        const data = await fetchJsonApi('/api/admin?op=activity_logs');
         if (data) return notifySuccess(this, data);
       } catch (apiErr) {
-        console.warn('/api/activity-logs error:', apiErr);
+        console.warn('/api/admin?op=activity_logs error:', apiErr);
       }
 
       return notifySuccess(this, { success: true, logs: [] });
@@ -4231,7 +4231,7 @@ const AdminAuditService = {
 
   async logActivity(payload) {
     try {
-      await fetchJsonApi('/api/activity-logs', {
+      await fetchJsonApi('/api/admin?op=activity_logs', {
         method: 'POST',
         body: payload
       });
