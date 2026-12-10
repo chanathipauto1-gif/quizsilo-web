@@ -130,17 +130,22 @@
     <div class="max-w-7xl mx-auto px-3 sm:px-6">
       <div class="flex flex-wrap sm:flex-nowrap justify-between items-center py-1.5 sm:py-0 min-h-12 sm:h-16 gap-y-1.5">
         
-        <!-- Row 1 Left (Mobile & Desktop): Logo -->
-        <div id="brand-logo" class="order-1 flex items-center space-x-1.5 sm:space-x-3 cursor-pointer shrink-0 group" onclick="handleLogoClick()">
-          <div class="bg-gradient-to-tr from-brand-700 via-brand-600 to-brand-500 text-white p-1.5 sm:p-2 rounded-xl shadow-md shadow-brand-500/25 flex items-center justify-center transition-transform group-hover:scale-105">
-            <i data-lucide="layers" class="w-4 h-4 sm:w-5 sm:h-5"></i>
-          </div>
-          <div>
-            <div class="flex items-center gap-1.5">
-              <span class="text-base sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 10.12.23.31</span>
+        <!-- Row 1 Left (Mobile & Desktop): Hamburger + Logo -->
+        <div class="order-1 flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <button id="btn-sidebar-toggle" type="button" onclick="toggleAppSidebar()" class="p-1.5 sm:p-2 rounded-xl bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 transition-colors cursor-pointer shrink-0" title="เปิดเมนูทั้งหมด" aria-label="เปิดเมนูทั้งหมด">
+            <i data-lucide="menu" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+          </button>
+          <div id="brand-logo" class="flex items-center space-x-1.5 sm:space-x-3 cursor-pointer shrink-0 group" onclick="handleLogoClick()">
+            <div class="bg-gradient-to-tr from-brand-700 via-brand-600 to-brand-500 text-white p-1.5 sm:p-2 rounded-xl shadow-md shadow-brand-500/25 flex items-center justify-center transition-transform group-hover:scale-105">
+              <i data-lucide="layers" class="w-4 h-4 sm:w-5 sm:h-5"></i>
             </div>
-            <span class="hidden sm:block text-[10px] text-slate-400 dark:text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="text-base sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight">QuizSilo</span>
+                <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 10.12.23.55</span>
+              </div>
+              <span class="hidden sm:block text-[10px] text-slate-400 dark:text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
+            </div>
           </div>
         </div>
 
@@ -175,7 +180,7 @@
               <button id="btn-navbar-profile" onclick="toggleProfileDropdown(event)" class="flex items-center gap-1.5 sm:gap-2 px-1.5 sm:px-3 py-1 sm:py-1.5 bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-full shadow-xs transition-all cursor-pointer">
                 <img id="nav-user-avatar-img" src="" class="w-5 h-5 sm:w-6 sm:h-6 rounded-full border border-indigo-200 object-cover hidden" alt="Avatar">
                 <span id="nav-user-avatar-fallback" class="text-xs sm:text-sm">👤</span>
-                <span id="nav-user-name" class="text-[11px] sm:text-sm font-bold text-slate-800 dark:text-slate-100 max-w-[64px] sm:max-w-[130px] truncate">ผู้ใช้งาน</span>
+                <span id="nav-user-name" class="text-[11px] sm:text-sm font-bold text-slate-800 dark:text-slate-100 max-w-[54px] sm:max-w-[130px] truncate">ผู้ใช้งาน</span>
                 <i data-lucide="chevron-down" class="w-3 h-3 sm:w-3.5 sm:h-3.5 text-slate-400 shrink-0"></i>
               </button>
 
@@ -244,6 +249,97 @@
       </div>
     </div>
   </header>
+
+  <!-- APP SLIDE-OVER SIDEBAR DRAWER -->
+  <div id="app-sidebar-backdrop" onclick="closeAppSidebar()" class="hidden fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-xs transition-opacity"></div>
+  <aside id="app-sidebar-drawer" class="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 shadow-2xl transform -translate-x-full transition-transform duration-200 ease-out flex flex-col">
+    <!-- Drawer Header -->
+    <div class="px-4 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 cursor-pointer" onclick="switchPage('library'); closeAppSidebar();">
+        <div class="bg-gradient-to-tr from-brand-700 via-brand-600 to-brand-500 text-white p-1.5 rounded-xl shadow-sm flex items-center justify-center">
+          <i data-lucide="layers" class="w-4 h-4"></i>
+        </div>
+        <div>
+          <div class="text-sm font-black text-slate-900 dark:text-white tracking-tight leading-none">QuizSilo</div>
+          <div class="text-[10px] text-slate-400 font-medium mt-0.5">เมนูนำทางทั้งหมด</div>
+        </div>
+      </div>
+      <button type="button" onclick="closeAppSidebar()" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer" aria-label="ปิดเมนู">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <!-- Drawer Navigation Groups -->
+    <div class="flex-1 overflow-y-auto custom-scrollbar p-3.5 space-y-5">
+      <!-- Group 1: การฝึกซ้อม & คลังข้อสอบ -->
+      <div class="space-y-1">
+        <div class="px-2.5 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">การฝึกซ้อม &amp; คลังข้อสอบ</div>
+        <button id="sidebar-nav-library" type="button" onclick="switchPage('library'); closeAppSidebar();" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer bg-brand-50 text-brand-700">
+          <i data-lucide="book-open" class="w-4 h-4 shrink-0"></i>
+          <span>คลังข้อสอบ</span>
+        </button>
+        <button id="sidebar-nav-upload" type="button" onclick="switchPage('upload'); closeAppSidebar();" class="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer text-slate-700 hover:bg-slate-100">
+          <span class="flex items-center gap-2.5">
+            <i data-lucide="cloud-upload" class="w-4 h-4 shrink-0"></i>
+            <span>นำเข้าไฟล์ AI</span>
+          </span>
+        </button>
+        <button id="sidebar-nav-dashboard" type="button" onclick="switchPage('dashboard'); closeAppSidebar();" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer text-slate-700 hover:bg-slate-100">
+          <i data-lucide="bar-chart-3" class="w-4 h-4 shrink-0"></i>
+          <span>แดชบอร์ดสถิติ</span>
+        </button>
+      </div>
+
+      <!-- Group 2: สมาชิก & สิทธิ์ใช้งาน -->
+      <div class="space-y-1">
+        <div class="px-2.5 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">สมาชิก &amp; สิทธิ์ใช้งาน</div>
+        <button id="sidebar-nav-pricing" type="button" onclick="switchPage('pricing'); closeAppSidebar();" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer text-slate-700 hover:bg-amber-50 hover:text-amber-800">
+          <i data-lucide="crown" class="w-4 h-4 text-amber-500 shrink-0"></i>
+          <span>แพ็กเกจทั้งหมด</span>
+        </button>
+        <button type="button" onclick="closeAppSidebar(); openRedeemCodeModal();" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer text-slate-700 hover:bg-indigo-50 hover:text-indigo-700">
+          <i data-lucide="ticket" class="w-4 h-4 text-indigo-600 shrink-0"></i>
+          <span>ใช้โค้ดทีม / โค้ดแจกฟรี</span>
+        </button>
+        <button type="button" onclick="closeAppSidebar(); openOnboardingModal(true);" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer text-slate-700 hover:bg-slate-100">
+          <i data-lucide="user-cog" class="w-4 h-4 text-slate-500 shrink-0"></i>
+          <span>ข้อมูลส่วนตัว &amp; เป้าหมายสอบ</span>
+        </button>
+      </div>
+
+      <!-- Group 3: ระบบ & ข้อมูล -->
+      <div class="space-y-1">
+        <div class="px-2.5 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">ระบบ &amp; ข้อมูล</div>
+        <button id="sidebar-nav-about" type="button" onclick="switchPage('about'); closeAppSidebar();" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer text-slate-700 hover:bg-slate-100">
+          <i data-lucide="sparkles" class="w-4 h-4 text-amber-500 shrink-0"></i>
+          <span>เกี่ยวกับเรา (About Us)</span>
+        </button>
+        <button id="sidebar-btn-pwa-install" type="button" onclick="closeAppSidebar(); triggerPwaInstall();" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer text-slate-700 hover:bg-indigo-50 hover:text-indigo-700">
+          <i data-lucide="smartphone" class="w-4 h-4 text-indigo-600 shrink-0"></i>
+          <span>ติดตั้งแอปลงหน้าจอโฮม</span>
+        </button>
+        <button id="sidebar-nav-admin" type="button" onclick="switchPage('admin'); closeAppSidebar();" class="hidden w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer text-amber-700 hover:bg-amber-50">
+          <i data-lucide="shield-check" class="w-4 h-4 text-amber-600 shrink-0"></i>
+          <span>แอดมินคอนโซล</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Drawer Footer: Live Tier & Quota Card -->
+    <div class="p-3.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/80">
+      <div class="p-3 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700 space-y-2 shadow-2xs">
+        <div class="flex items-center justify-between gap-2">
+          <span id="sidebar-tier-badge" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold border bg-brand-50 text-brand-700 border-brand-200 truncate">🎓 สมาชิกฟรี</span>
+        </div>
+        <div id="sidebar-tier-summary" class="text-[11px] font-semibold text-slate-600 dark:text-slate-300 leading-snug">
+          ทำฟรี 50 ข้อ/วัน • AI ฟรี 30 ข้อ/วัน
+        </div>
+        <button type="button" onclick="switchPage('pricing'); closeAppSidebar();" class="w-full py-1.5 px-3 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white rounded-xl text-[11px] font-extrabold transition-all cursor-pointer">
+          ดูแพ็กเกจ / อัปเกรด
+        </button>
+      </div>
+    </div>
+  </aside>
 
   <!-- Auth Syncing Global Banner & Animation (Right below Navbar) -->
   <div id="auth-sync-loading-overlay" class="hidden w-full bg-gradient-to-r from-brand-600 via-indigo-600 to-purple-600 text-white py-2.5 px-4 shadow-sm border-b border-indigo-700/50 transition-all duration-300">
@@ -4508,8 +4604,8 @@
 
   <!-- รวมไฟล์ JavaScript -->
   
-  <script src="/supabase-adapter.js?v=10.12.23.31"></script>
-  <script src="/app-bundle.js?v=10.12.23.31"></script>
+  <script src="/supabase-adapter.js?v=10.12.23.55"></script>
+  <script src="/app-bundle.js?v=10.12.23.55"></script>
 
 
 </body>

@@ -1075,6 +1075,7 @@
 
     const tabAdmin = document.getElementById('tab-admin');
     const mainNav = document.getElementById('main-nav');
+    const sidebarToggleBtn = document.getElementById('btn-sidebar-toggle');
     const appHeader = document.getElementById('app-header');
     const appFooter = document.getElementById('app-footer');
     const examIndicator = document.getElementById('exam-mode-indicator');
@@ -1112,6 +1113,30 @@
         tabAdmin.className = 'hidden';
       }
     }
+
+    // Sync Slide-over Sidebar Drawer active state & Admin visibility
+    const sideActiveCls = 'w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer bg-brand-50 text-brand-700 border border-brand-200/70';
+    const sideInactiveCls = 'w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer text-slate-700 hover:bg-slate-100';
+    const sideMap = {
+      library: document.getElementById('sidebar-nav-library'),
+      upload: document.getElementById('sidebar-nav-upload'),
+      dashboard: document.getElementById('sidebar-nav-dashboard'),
+      pricing: document.getElementById('sidebar-nav-pricing'),
+      about: document.getElementById('sidebar-nav-about'),
+      admin: document.getElementById('sidebar-nav-admin')
+    };
+    Object.entries(sideMap).forEach(([key, el]) => {
+      if (!el) return;
+      if (key === 'admin' && !isAdminOrAssistant) {
+        el.className = 'hidden';
+        return;
+      }
+      el.className = page === key ? sideActiveCls : sideInactiveCls;
+    });
+    if (sidebarToggleBtn) {
+      sidebarToggleBtn.classList.toggle('hidden', page === 'exam');
+    }
+    if (typeof closeAppSidebar === 'function') closeAppSidebar();
 
     if (page === 'landing') {
       stopExamTimer();
@@ -1214,6 +1239,42 @@
     if (window.lucide) lucide.createIcons();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
+
+  function openAppSidebar() {
+    const backdrop = document.getElementById('app-sidebar-backdrop');
+    const drawer = document.getElementById('app-sidebar-drawer');
+    if (backdrop) backdrop.classList.remove('hidden');
+    if (drawer) drawer.classList.remove('-translate-x-full');
+    if (window.lucide) lucide.createIcons();
+  }
+
+  function closeAppSidebar() {
+    const backdrop = document.getElementById('app-sidebar-backdrop');
+    const drawer = document.getElementById('app-sidebar-drawer');
+    if (drawer) drawer.classList.add('-translate-x-full');
+    if (backdrop) backdrop.classList.add('hidden');
+  }
+
+  function toggleAppSidebar() {
+    const drawer = document.getElementById('app-sidebar-drawer');
+    if (!drawer) return;
+    if (drawer.classList.contains('-translate-x-full')) {
+      openAppSidebar();
+    } else {
+      closeAppSidebar();
+    }
+  }
+
+  if (typeof document !== 'undefined' && !window._appSidebarEscBound) {
+    window._appSidebarEscBound = true;
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeAppSidebar();
+    });
+  }
+
+  window.openAppSidebar = openAppSidebar;
+  window.closeAppSidebar = closeAppSidebar;
+  window.toggleAppSidebar = toggleAppSidebar;
 
 
   // ==========================================
@@ -1459,6 +1520,26 @@
       else if (tier.isUnlimited) upCountPill.textContent = 'ไม่จำกัด';
       else upCountPill.textContent = `${usage.files}/${tier.maxFiles} ไฟล์`;
     }
+
+    // 4. Sidebar Drawer Tier & Quota Card
+    const sideBadge = document.getElementById('sidebar-tier-badge');
+    const sideSummary = document.getElementById('sidebar-tier-summary');
+    if (sideBadge) {
+      sideBadge.textContent = tier.badgeText;
+      sideBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold border truncate ' + tier.badgeCls;
+    }
+    if (sideSummary) {
+      if (tier.isUnlimited) {
+        sideSummary.textContent = 'สิทธิ์ผู้ดูแลระบบ (ไม่จำกัด)';
+      } else if (tier.isPaidActive) {
+        sideSummary.textContent = `ทำข้อสอบ & Perplexity ไม่จำกัด (เหลือ ${Number(tier.daysLeft || 0)} วัน)`;
+      } else {
+        const usedQ = typeof getTodayQuestionUsage === 'function' ? getTodayQuestionUsage(prof) : 0;
+        const usedAi = typeof getTodayAiUsage === 'function' ? getTodayAiUsage(prof) : 0;
+        sideSummary.textContent = `วันนี้: ข้อสอบ ${usedQ}/50 ข้อ • AI ${usedAi}/30 ข้อ`;
+      }
+    }
+
     if (typeof renderMembershipBanners === 'function') {
       renderMembershipBanners();
     }
