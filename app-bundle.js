@@ -2830,6 +2830,294 @@
 
   let _masteryRadarMode = 'layers3';
   let _lastMasteryRadarCats = [];
+
+  // ==========================================
+  // User-Configurable Readiness Goals (Fixed Denominator vs Full Library)
+  // ==========================================
+  const DEFAULT_MASTERY_GOALS_STANDARD = {
+    'ความสามารถในการคิดวิเคราะห์': 200,
+    'ทักษะภาษาอังกฤษ': 150,
+    'ความรู้และลักษณะการเป็นข้าราชการที่ดี': 150,
+    'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน': 200,
+    'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)': 200,
+    'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา': 100
+  };
+  const DEFAULT_MASTERY_GOALS_FAST = {
+    'ความสามารถในการคิดวิเคราะห์': 100,
+    'ทักษะภาษาอังกฤษ': 75,
+    'ความรู้และลักษณะการเป็นข้าราชการที่ดี': 75,
+    'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน': 100,
+    'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)': 100,
+    'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา': 50
+  };
+
+  function _getMasteryGoalStorageKey() {
+    const uid = (typeof currentUserProfile !== 'undefined' && currentUserProfile && !currentUserProfile.isGuest && currentUserProfile.uuid)
+      ? currentUserProfile.uuid
+      : 'guest';
+    return `quizsilo_mastery_goals_v1_${uid}`;
+  }
+
+  function getUserMasteryGoalConfig() {
+    const fallback = { mode: 'custom', targets: { ...DEFAULT_MASTERY_GOALS_STANDARD } };
+    try {
+      const raw = localStorage.getItem(_getMasteryGoalStorageKey());
+      if (!raw) return fallback;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return fallback;
+      const mode = parsed.mode === 'all' ? 'all' : 'custom';
+      const targets = { ...DEFAULT_MASTERY_GOALS_STANDARD };
+      if (parsed.targets && typeof parsed.targets === 'object') {
+        Object.keys(targets).forEach(k => {
+          const val = parsed.targets[k];
+          if (val === 0 || val === 'all') {
+            targets[k] = 0; // 0 = ทั้งหมดของคลัง (per-category)
+          } else if (Number.isFinite(Number(val)) && Number(val) >= 10) {
+            targets[k] = Math.round(Number(val));
+          }
+        });
+      }
+      return { mode, targets };
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  function saveUserMasteryGoalConfig(cfg) {
+    try {
+      localStorage.setItem(_getMasteryGoalStorageKey(), JSON.stringify(cfg));
+    } catch (_) {}
+  }
+
+  function resolveCategoryGoalInfo(catName, poolTotal, cfgArg) {
+    const cfg = cfgArg || getUserMasteryGoalConfig();
+    const total = Math.max(0, Number(poolTotal) || 0);
+    if (cfg.mode === 'all') {
+      return { target: total, isFullPool: true };
+    }
+    const rawVal = cfg.targets && Object.prototype.hasOwnProperty.call(cfg.targets, catName)
+      ? cfg.targets[catName]
+      : (DEFAULT_MASTERY_GOALS_STANDARD[catName] || 150);
+    if (rawVal === 0 || rawVal === 'all') {
+      return { target: total, isFullPool: true };
+    }
+    const target = Math.max(10, Math.round(Number(rawVal) || 150));
+    return { target, isFullPool: false };
+  }
+
+  function isMasteryGoalUsingAllPool(cfgArg) {
+    const cfg = cfgArg || getUserMasteryGoalConfig();
+    if (cfg.mode === 'all') return true;
+    return Object.keys(DEFAULT_MASTERY_GOALS_STANDARD).every(k => cfg.targets[k] === 0);
+  }
+
+  function openMasteryGoalModal() {
+    const cfg = getUserMasteryGoalConfig();
+    const selectedMajor = typeof getUserSelectedMajor === 'function' ? getUserSelectedMajor() : 'สังคมศึกษา';
+    const shortMajor = typeof getShortMajorLabel === 'function' ? getShortMajorLabel(selectedMajor) : selectedMajor;
+
+    // Lookup current library pool size per category from last rendered analytics
+    const poolByCat = Object.create(null);
+    (_lastMasteryRadarCats || []).forEach(c => { poolByCat[c.name] = Number(c.total) || 0; });
+
+    const CAT_ROWS = [
+      { key: 'ความสามารถในการคิดวิเคราะห์', label: 'ความสามารถในการคิดวิเคราะห์' },
+      { key: 'ทักษะภาษาอังกฤษ', label: 'ทักษะภาษาอังกฤษ' },
+      { key: 'ความรู้และลักษณะการเป็นข้าราชการที่ดี', label: 'ข้าราชการที่ดี' },
+      { key: 'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน', label: 'มาตรฐานการสอน' },
+      { key: 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)', label: `วิชาเอก (${shortMajor})` },
+      { key: 'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา', label: 'กฎหมายการศึกษา' }
+    ];
+
+    const rowsHtml = CAT_ROWS.map((row, i) => {
+      const poolCnt = poolByCat[row.key] || 0;
+      const gInfo = resolveCategoryGoalInfo(row.key, poolCnt, cfg);
+      const isFull = gInfo.isFullPool;
+      const inputVal = isFull ? (poolCnt || DEFAULT_MASTERY_GOALS_STANDARD[row.key]) : gInfo.target;
+      const colorHex = typeof getQuizSiloCatColorHex === 'function' ? getQuizSiloCatColorHex(row.key) : '#4f46e5';
+      return `
+        <div class="flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80" data-goal-row="${i}" data-cat-key="${escapeHtml(row.key)}" data-pool="${poolCnt}">
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${colorHex}"></span>
+              <span class="text-xs font-extrabold text-slate-800 truncate">${escapeHtml(row.label)}</span>
+            </div>
+            <div class="text-[10.5px] text-slate-400 pl-4 tabular-nums">ในคลังมี ${poolCnt.toLocaleString()} ข้อ</div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <input type="number" min="10" max="9999" step="10"
+              id="goal-input-${i}"
+              value="${inputVal}"
+              ${isFull ? 'disabled' : ''}
+              class="w-20 px-2 py-1.5 rounded-lg border text-xs font-extrabold text-center tabular-nums transition-colors ${isFull ? 'bg-slate-100 text-slate-400 border-slate-200' : 'bg-white text-slate-900 border-slate-300 focus:border-brand-500 focus:outline-none'}" />
+            <button type="button" id="goal-all-btn-${i}" data-is-full="${isFull ? '1' : '0'}"
+              class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-all cursor-pointer shrink-0 ${isFull ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'}">
+              ทั้งคลัง
+            </button>
+          </div>
+        </div>`;
+    }).join('');
+
+    Swal.fire({
+      width: '540px',
+      showCloseButton: true,
+      showCancelButton: true,
+      confirmButtonText: 'บันทึกเป้าหมาย',
+      cancelButtonText: 'ยกเลิก',
+      confirmButtonColor: '#4f46e5',
+      customClass: { popup: 'rounded-3xl p-4 sm:p-6' },
+      html: `
+        <div class="text-left space-y-3.5">
+          <div class="pr-6">
+            <h3 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
+              <span>🎯 กำหนดเป้าหมายความพร้อม</span>
+            </h3>
+            <p class="text-xs text-slate-500 mt-0.5 leading-relaxed">
+              แยก <b>ระดับความพร้อม</b> ออกจากขนาดคลัง — ตัวหารจะนิ่งแม้มีการอัปโหลดข้อสอบใหม่เพิ่ม หรือเลือก <b>ทั้งคลัง</b> ก็ได้
+            </p>
+          </div>
+
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" id="goal-preset-standard" class="px-2 py-2 rounded-xl border border-brand-200 bg-brand-50 hover:bg-brand-100 text-brand-700 text-[11px] font-extrabold transition cursor-pointer">
+              มาตรฐาน<div class="text-[10px] font-semibold opacity-80">1,000 ข้อ (แนะนำ)</div>
+            </button>
+            <button type="button" id="goal-preset-fast" class="px-2 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-extrabold transition cursor-pointer">
+              เร่งด่วน<div class="text-[10px] font-semibold text-slate-400">500 ข้อ</div>
+            </button>
+            <button type="button" id="goal-preset-all" class="px-2 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-extrabold transition cursor-pointer">
+              ทั้งคลัง<div class="text-[10px] font-semibold text-slate-400">ตามจำนวนจริง</div>
+            </button>
+          </div>
+
+          <div class="space-y-2 max-h-[46vh] overflow-y-auto pr-0.5">${rowsHtml}</div>
+
+          <div class="flex items-center justify-between px-3 py-2.5 rounded-xl bg-indigo-50/70 border border-indigo-200/80 text-xs">
+            <span class="font-bold text-indigo-900">เป้าหมายรวมทั้ง 6 หมวด</span>
+            <span id="goal-modal-total-label" class="font-black text-indigo-700 tabular-nums">-</span>
+          </div>
+        </div>
+      `,
+      didOpen: () => {
+        const popup = Swal.getPopup();
+        if (!popup) return;
+        const rows = Array.from(popup.querySelectorAll('[data-goal-row]'));
+        const totalLbl = popup.querySelector('#goal-modal-total-label');
+
+        const syncRowVisual = (rowEl, isFull) => {
+          const idx = rowEl.getAttribute('data-goal-row');
+          const inp = popup.querySelector(`#goal-input-${idx}`);
+          const btn = popup.querySelector(`#goal-all-btn-${idx}`);
+          if (!inp || !btn) return;
+          btn.setAttribute('data-is-full', isFull ? '1' : '0');
+          btn.className = isFull
+            ? 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-all cursor-pointer shrink-0 bg-brand-600 text-white border-brand-600'
+            : 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-all cursor-pointer shrink-0 bg-white text-slate-600 border-slate-200 hover:bg-slate-100';
+          inp.disabled = isFull;
+          inp.className = isFull
+            ? 'w-20 px-2 py-1.5 rounded-lg border text-xs font-extrabold text-center tabular-nums transition-colors bg-slate-100 text-slate-400 border-slate-200'
+            : 'w-20 px-2 py-1.5 rounded-lg border text-xs font-extrabold text-center tabular-nums transition-colors bg-white text-slate-900 border-slate-300 focus:border-brand-500 focus:outline-none';
+          if (isFull) {
+            const p = Number(rowEl.getAttribute('data-pool')) || 0;
+            if (p > 0) inp.value = p;
+          }
+        };
+
+        const updateTotal = () => {
+          let sum = 0;
+          let allFull = true;
+          rows.forEach((rowEl) => {
+            const idx = rowEl.getAttribute('data-goal-row');
+            const inp = popup.querySelector(`#goal-input-${idx}`);
+            const btn = popup.querySelector(`#goal-all-btn-${idx}`);
+            const isFull = btn?.getAttribute('data-is-full') === '1';
+            if (!isFull) allFull = false;
+            const poolCnt = Number(rowEl.getAttribute('data-pool')) || 0;
+            const val = isFull ? poolCnt : Math.max(10, parseInt(inp?.value, 10) || 0);
+            sum += val;
+          });
+          if (totalLbl) {
+            totalLbl.textContent = allFull
+              ? `ทั้งหมดของคลัง (${sum.toLocaleString()} ข้อ)`
+              : `${sum.toLocaleString()} ข้อ`;
+          }
+        };
+
+        rows.forEach((rowEl) => {
+          const idx = rowEl.getAttribute('data-goal-row');
+          const inp = popup.querySelector(`#goal-input-${idx}`);
+          const btn = popup.querySelector(`#goal-all-btn-${idx}`);
+          btn?.addEventListener('click', () => {
+            const nextFull = btn.getAttribute('data-is-full') !== '1';
+            syncRowVisual(rowEl, nextFull);
+            if (!nextFull && inp) {
+              const key = rowEl.getAttribute('data-cat-key');
+              inp.value = DEFAULT_MASTERY_GOALS_STANDARD[key] || 150;
+              inp.focus();
+            }
+            updateTotal();
+          });
+          inp?.addEventListener('input', updateTotal);
+        });
+
+        const applyPreset = (presetMap, isAll) => {
+          rows.forEach((rowEl) => {
+            const idx = rowEl.getAttribute('data-goal-row');
+            const key = rowEl.getAttribute('data-cat-key');
+            const inp = popup.querySelector(`#goal-input-${idx}`);
+            syncRowVisual(rowEl, isAll);
+            if (!isAll && inp && presetMap[key]) {
+              inp.value = presetMap[key];
+            }
+          });
+          updateTotal();
+        };
+
+        popup.querySelector('#goal-preset-standard')?.addEventListener('click', () => applyPreset(DEFAULT_MASTERY_GOALS_STANDARD, false));
+        popup.querySelector('#goal-preset-fast')?.addEventListener('click', () => applyPreset(DEFAULT_MASTERY_GOALS_FAST, false));
+        popup.querySelector('#goal-preset-all')?.addEventListener('click', () => applyPreset({}, true));
+
+        updateTotal();
+      },
+      preConfirm: () => {
+        const popup = Swal.getPopup();
+        if (!popup) return null;
+        const rows = Array.from(popup.querySelectorAll('[data-goal-row]'));
+        const targets = {};
+        let allFull = true;
+        rows.forEach((rowEl) => {
+          const idx = rowEl.getAttribute('data-goal-row');
+          const key = rowEl.getAttribute('data-cat-key');
+          const inp = popup.querySelector(`#goal-input-${idx}`);
+          const btn = popup.querySelector(`#goal-all-btn-${idx}`);
+          const isFull = btn?.getAttribute('data-is-full') === '1';
+          if (isFull) {
+            targets[key] = 0;
+          } else {
+            allFull = false;
+            const n = Math.max(10, Math.min(9999, parseInt(inp?.value, 10) || DEFAULT_MASTERY_GOALS_STANDARD[key] || 150));
+            targets[key] = n;
+          }
+        });
+        return { mode: allFull ? 'all' : 'custom', targets };
+      }
+    }).then((result) => {
+      if (result.isConfirmed && result.value) {
+        saveUserMasteryGoalConfig(result.value);
+        if (typeof rerenderMasteryForCurrentMajor === 'function') {
+          rerenderMasteryForCurrentMajor();
+        }
+        Swal.fire({
+          toast: true,
+          position: 'top-end',
+          icon: 'success',
+          title: result.value.mode === 'all' ? 'ตั้งเป้าหมายเป็น "ทั้งหมดของคลัง" แล้ว' : 'บันทึกเป้าหมายความพร้อมแล้ว',
+          showConfirmButton: false,
+          timer: 2000
+        });
+      }
+    });
+  }
+  window.openMasteryGoalModal = openMasteryGoalModal;
   let _prevMasteryAxesMap = null;
   let _prevMasterySummary = null;
   let _prevMasteryUserId = null;
@@ -2876,13 +3164,16 @@
 
       const values = axesList.map(ax => {
         const total = Math.max(0, Number(ax.total) || 0);
-        const seen = Math.min(total, Math.max(0, Number(ax.seen) || 0));
+        const denom = Math.max(0, Number(ax.goalTarget ?? ax.total) || 0);
+        const seen = Math.max(0, Number(ax.seen) || 0);
         const correct = Math.min(seen, Math.max(0, Number(ax.correct) || 0));
-        const seenRatio = total > 0 ? (seen / total) : 0;
-        const correctRatio = total > 0 ? (correct / total) : 0;
+        const seenRatio = denom > 0 ? Math.min(1, seen / denom) : 0;
+        const correctRatio = denom > 0 ? Math.min(1, correct / denom) : 0;
         return {
           label: ax.label,
           total,
+          denom,
+          isFullPool: Boolean(ax.isFullPool),
           seen,
           correct,
           seenPct: Math.round(seenRatio * 100),
@@ -2916,9 +3207,10 @@
         const dy = ly < effCy - (effMaxR * 0.55) ? (expanded ? -6 : -3) : (ly > effCy + (effMaxR * 0.55) ? (expanded ? 10 : 7) : 2);
         const titleFs = expanded ? '13' : '11';
         const subFs = expanded ? '11' : '9.2';
+        const denomLbl = v.isFullPool ? 'คลัง' : 'เป้า';
         const subLine = expanded
-          ? `<tspan fill="#059669">ถูก ${v.correct}</tspan><tspan fill="#94a3b8"> / </tspan><tspan fill="#0284c7">ทำ ${v.seen}</tspan><tspan fill="#94a3b8"> / </tspan><tspan fill="#64748b">คลัง ${v.total}</tspan>`
-          : `<tspan fill="#059669">${v.correct}</tspan><tspan fill="#94a3b8">/</tspan><tspan fill="#0284c7">${v.seen}</tspan><tspan fill="#94a3b8">/</tspan><tspan fill="#64748b">${v.total}</tspan>`;
+          ? `<tspan fill="#059669">ถูก ${v.correct}</tspan><tspan fill="#94a3b8"> / </tspan><tspan fill="#0284c7">ทำ ${v.seen}</tspan><tspan fill="#94a3b8"> / </tspan><tspan fill="#64748b">${denomLbl} ${v.denom}</tspan>`
+          : `<tspan fill="#059669">${v.correct}</tspan><tspan fill="#94a3b8">/</tspan><tspan fill="#0284c7">${v.seen}</tspan><tspan fill="#94a3b8">/</tspan><tspan fill="#64748b">${v.denom}</tspan>`;
         const dInfo = deltas && deltas[v.label];
         const deltaTag = dInfo && dInfo.dSeen > 0
           ? ` <tspan fill="#059669" font-weight="900" font-size="${expanded ? '12.5' : '10.8'}">(+${dInfo.dSeen})</tspan>`
@@ -2951,7 +3243,7 @@
     }).join('');
 
     const values = axesList.map(ax => {
-      const total = Number(ax.total) || 0;
+      const total = Number(ax.goalTarget ?? ax.total) || 0;
       const seen = Number(ax.seen) || 0;
       const covPct = total > 0 ? Math.max(0, Math.min(100, Number(ax.coveragePct ?? ((seen / total) * 100)))) : 0;
       const hasCov = seen > 0 && total > 0;
@@ -3037,40 +3329,50 @@
     const catByName = Object.create(null);
     (cats || []).forEach(c => { catByName[c.name] = c; });
 
+    const goalCfg = getUserMasteryGoalConfig();
     return AXES.map(ax => {
       const c = catByName[ax.key];
       const seen = c ? (c.seen || 0) : 0;
       const total = c ? (c.total || 0) : 0;
       const wrong = c ? (c.wrong || 0) : 0;
       const correct = c && typeof c.correct === 'number' ? c.correct : Math.max(0, seen - wrong);
+      const gInfo = resolveCategoryGoalInfo(ax.key, total, goalCfg);
+      const goalTarget = gInfo.target;
       return {
         fullName: ax.key,
         label: ax.label,
         seen,
         total,
+        goalTarget,
+        isFullPool: gInfo.isFullPool,
         correct,
         wrong,
         accuracyPct: c ? c.accuracyPct : null,
-        coveragePct: total > 0 ? Math.round((seen / total) * 1000) / 10 : 0
+        coveragePct: goalTarget > 0 ? Math.min(100, Math.round((seen / goalTarget) * 1000) / 10) : 0
       };
     });
   }
 
   function getMasteryRadarLegendHtml(mode) {
+    const isAllPool = isMasteryGoalUsingAllPool();
     if (mode === 'layers3') {
+      const outerText = isAllPool ? 'คลังทั้งหมด (100% ทุกหมวด)' : 'เป้าหมายที่ตั้งไว้ (100% ทุกหมวด)';
+      const denomText = isAllPool ? 'คลัง' : 'เป้า';
       return `
         <div class="bg-white/90 rounded-xl border border-slate-200/80 px-2.5 py-2 space-y-1">
           <div class="flex items-center justify-center gap-x-3 gap-y-1 flex-wrap text-[10px] font-bold text-slate-600">
-            <span class="inline-flex items-center gap-1"><span class="w-3 h-0.5 border-t-2 border-dashed border-slate-500 inline-block"></span>คลังทั้งหมด (100% ทุกหมวด)</span>
+            <span class="inline-flex items-center gap-1"><span class="w-3 h-0.5 border-t-2 border-dashed border-slate-500 inline-block"></span>${outerText}</span>
             <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-500 inline-block"></span>% ทำไปแล้ว</span>
             <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-600 inline-block"></span>% ตอบถูก</span>
           </div>
-          <div class="text-[9.5px] text-slate-400 text-center">ตัวเลขปลายแกน = <span class="text-emerald-600 font-bold">ถูก</span> / <span class="text-sky-600 font-bold">ทำแล้ว</span> / <span class="text-slate-500 font-bold">ทั้งหมด</span> • ช่องว่างฟ้า→เขียวคือข้อที่ยังผิด</div>
+          <div class="text-[9.5px] text-slate-400 text-center">ตัวเลขปลายแกน = <span class="text-emerald-600 font-bold">ถูก</span> / <span class="text-sky-600 font-bold">ทำแล้ว</span> / <span class="text-slate-500 font-bold">${denomText}</span> • ช่องว่างฟ้า→เขียวคือข้อที่ยังผิด</div>
         </div>
       `;
     }
     if (mode === 'coverage') {
-      return `<p class="text-center text-[10px] text-slate-500">สัดส่วนข้อสอบที่ทำไปแล้วเทียบกับข้อสอบทั้งหมดในแต่ละหมวด (Unique)</p>`;
+      return isAllPool
+        ? `<p class="text-center text-[10px] text-slate-500">สัดส่วนข้อสอบที่ทำไปแล้วเทียบกับข้อสอบทั้งหมดในแต่ละหมวด (Unique)</p>`
+        : `<p class="text-center text-[10px] text-slate-500">ระดับความพร้อมเทียบกับเป้าหมายจำนวนข้อที่ตั้งไว้ในแต่ละหมวด (Unique)</p>`;
     }
     return `<p class="text-center text-[10px] text-slate-500">เส้นประสีเขียว = เกณฑ์ 70% • หมวดที่ทำ &lt; 10 ข้อแสดง "รอข้อมูล"</p>`;
   }
@@ -3198,7 +3500,8 @@
           const prev = startMap[ax.label] || ax;
           const seen = Math.round(prev.seen + (ax.seen - prev.seen) * ease);
           const correct = Math.round(prev.correct + (ax.correct - prev.correct) * ease);
-          const cov = ax.total > 0 ? Math.round((seen / ax.total) * 1000) / 10 : 0;
+          const denom = ax.goalTarget || ax.total || 0;
+          const cov = denom > 0 ? Math.min(100, Math.round((seen / denom) * 1000) / 10) : 0;
           const acc = (prev.accuracyPct !== null && ax.accuracyPct !== null)
             ? Number((prev.accuracyPct + (ax.accuracyPct - prev.accuracyPct) * ease).toFixed(1))
             : ax.accuracyPct;
@@ -3268,10 +3571,13 @@
       const accTxt = a.seen >= 10 && a.accuracyPct !== null
         ? `<span class="font-extrabold ${a.accuracyPct < 70 ? 'text-rose-600' : (a.accuracyPct >= 80 ? 'text-emerald-600' : 'text-indigo-600')}">${a.accuracyPct}%</span>`
         : `<span class="text-slate-400">รอ (${a.seen}/10)</span>`;
+      const goalTxt = a.isFullPool
+        ? `<span class="text-slate-500">${a.total.toLocaleString()}</span>`
+        : `<span class="text-brand-700 font-extrabold">${a.goalTarget.toLocaleString()}</span><span class="text-[10px] text-slate-400 block">คลัง ${a.total.toLocaleString()}</span>`;
       return `
         <tr class="border-t border-slate-100 text-xs">
           <td class="py-2 px-2.5 font-bold text-slate-800 text-left">${escapeHtml(a.label)}</td>
-          <td class="py-2 px-2 text-center font-semibold text-slate-500">${a.total.toLocaleString()}</td>
+          <td class="py-2 px-2 text-center font-semibold">${goalTxt}</td>
           <td class="py-2 px-2 text-center font-bold text-sky-600">${a.seen.toLocaleString()}</td>
           <td class="py-2 px-2 text-center font-bold text-emerald-600">${a.correct.toLocaleString()}</td>
           <td class="py-2 px-2 text-center font-bold ${a.wrong > 0 ? 'text-rose-600' : 'text-slate-300'}">${a.wrong.toLocaleString()}</td>
@@ -3303,7 +3609,7 @@
               <thead>
                 <tr class="bg-slate-50 text-[11px] font-extrabold text-slate-500">
                   <th class="py-2 px-2.5 text-left">หมวดหมู่</th>
-                  <th class="py-2 px-2 text-center">คลังทั้งหมด</th>
+                  <th class="py-2 px-2 text-center">เป้าหมาย / คลัง</th>
                   <th class="py-2 px-2 text-center text-sky-700">ทำไปแล้ว</th>
                   <th class="py-2 px-2 text-center text-emerald-700">ตอบถูก</th>
                   <th class="py-2 px-2 text-center text-rose-600">ผิดค้าง</th>
@@ -3626,14 +3932,44 @@
       return 4; // ยังไม่เริ่ม
     };
 
-    const cats = [...(res.categories || [])].sort((a, b) => {
-      const ra = getPriorityRank(a);
-      const rb = getPriorityRank(b);
-      if (ra !== rb) return ra - rb;
-      if (ra <= 2) return (a.accuracyPct ?? 999) - (b.accuracyPct ?? 999);
-      if (ra === 3) return b.seen - a.seen;
-      return b.total - a.total;
-    });
+    const goalCfg = getUserMasteryGoalConfig();
+    const isAllLibraryMode = isMasteryGoalUsingAllPool(goalCfg);
+    let totalGoalTarget = 0;
+    let totalCappedSeen = 0;
+
+    const cats = [...(res.categories || [])]
+      .map((c) => {
+        const gInfo = resolveCategoryGoalInfo(c.name, c.total, goalCfg);
+        const goalTarget = gInfo.target;
+        const goalPct = goalTarget > 0 ? Math.min(100, Math.round((c.seen / goalTarget) * 100)) : 0;
+        const isGoalReached = goalTarget > 0 && c.seen >= goalTarget;
+        totalGoalTarget += goalTarget;
+        totalCappedSeen += goalTarget > 0 ? Math.min(c.seen, goalTarget) : 0;
+        return { ...c, goalTarget, isFullPool: gInfo.isFullPool, goalPct, isGoalReached };
+      })
+      .sort((a, b) => {
+        const ra = getPriorityRank(a);
+        const rb = getPriorityRank(b);
+        if (ra !== rb) return ra - rb;
+        if (ra <= 2) return (a.accuracyPct ?? 999) - (b.accuracyPct ?? 999);
+        if (ra === 3) return b.seen - a.seen;
+        return b.total - a.total;
+      });
+
+    const displayDenom = isAllLibraryMode ? s.totalPool : (totalGoalTarget || s.totalPool);
+    const displayReadinessPct = displayDenom > 0
+      ? Number(((isAllLibraryMode ? (s.uniqueSeen / displayDenom) : (totalCappedSeen / displayDenom)) * 100).toFixed(1))
+      : 0;
+    const denomSuffixText = isAllLibraryMode
+      ? `/ ${displayDenom.toLocaleString()} ข้อ`
+      : `/ เป้า ${displayDenom.toLocaleString()} ข้อ`;
+
+    const elGoalPill = document.getElementById('mastery-goal-pill');
+    const elCovLabel = document.getElementById('mastery-stat-coverage-label');
+    const elPoolSub = document.getElementById('mastery-stat-pool-sub');
+    if (elGoalPill) elGoalPill.textContent = isAllLibraryMode ? 'ทั้งคลัง' : `${displayDenom.toLocaleString()} ข้อ`;
+    if (elCovLabel) elCovLabel.textContent = isAllLibraryMode ? 'ความครอบคลุมคลัง' : 'ความพร้อมตามเป้า';
+    if (elPoolSub) elPoolSub.textContent = `คลังทั้งหมด ${s.totalPool.toLocaleString()} ข้อ`;
 
     const radarHadChange = renderMasteryRadarChart(cats, true);
     if (res.practiceTrend) {
@@ -3670,7 +4006,7 @@
       }
       if (!_activeMasterySummaryDelta || _activeMasterySummaryDelta.userId !== currentUid) return;
       const waitMs = Math.max(1000, _activeMasterySummaryDelta.expiresAt - Date.now());
-      const finalSeenText = `${s.uniqueSeen.toLocaleString()} <span class="text-xs font-semibold text-slate-400">/ ${s.totalPool.toLocaleString()} ข้อ</span>`;
+      const finalSeenText = `${s.uniqueSeen.toLocaleString()} <span class="text-xs font-semibold text-slate-400">${denomSuffixText}</span>`;
       _summaryDeltaClearTimer = setTimeout(() => {
         _summaryDeltaClearTimer = null;
         _activeMasterySummaryDelta = null;
@@ -3693,12 +4029,12 @@
         const rawT = Math.min(1, (now - t0) / dur);
         const ease = 1 - Math.pow(1 - rawT, 3);
         const curSeen = Math.round(prevSum.uniqueSeen + (s.uniqueSeen - prevSum.uniqueSeen) * ease);
-        const curCov = Number((prevSum.coveragePct + (s.coveragePct - prevSum.coveragePct) * ease).toFixed(1));
+        const curCov = Number((prevSum.coveragePct + (displayReadinessPct - prevSum.coveragePct) * ease).toFixed(1));
         const curAcc = Number((prevSum.latestAccuracyPct + (s.latestAccuracyPct - prevSum.latestAccuracyPct) * ease).toFixed(1));
         const curWrong = Math.round(prevSum.wrongCount + (s.wrongCount - prevSum.wrongCount) * ease);
 
         const deltaPill = formatSummaryDeltaPill(dSeenTotal);
-        if (elSeen) elSeen.innerHTML = `${curSeen.toLocaleString()}${deltaPill} <span class="text-xs font-semibold text-slate-400">/ ${s.totalPool.toLocaleString()} ข้อ</span>`;
+        if (elSeen) elSeen.innerHTML = `${curSeen.toLocaleString()}${deltaPill} <span class="text-xs font-semibold text-slate-400">${denomSuffixText}</span>`;
         if (elCov) elCov.textContent = `${curCov}%`;
         if (elAcc) elAcc.textContent = s.uniqueSeen > 0 ? `${curAcc}%` : '-';
         if (elWrong) elWrong.innerHTML = `${curWrong.toLocaleString()} <span class="text-xs font-semibold">ข้อ</span>`;
@@ -3718,18 +4054,18 @@
         Date.now() < _activeMasterySummaryDelta.expiresAt
       ) ? _activeMasterySummaryDelta.dSeenTotal : 0;
       const deltaPill = formatSummaryDeltaPill(activeSumDelta);
-      if (elSeen) elSeen.innerHTML = `${s.uniqueSeen.toLocaleString()}${deltaPill} <span class="text-xs font-semibold text-slate-400">/ ${s.totalPool.toLocaleString()} ข้อ</span>`;
-      if (elCov) elCov.textContent = `${s.coveragePct}%`;
+      if (elSeen) elSeen.innerHTML = `${s.uniqueSeen.toLocaleString()}${deltaPill} <span class="text-xs font-semibold text-slate-400">${denomSuffixText}</span>`;
+      if (elCov) elCov.textContent = `${displayReadinessPct}%`;
       if (elAcc) elAcc.textContent = s.uniqueSeen > 0 ? `${s.latestAccuracyPct}%` : '-';
       if (elWrong) elWrong.innerHTML = `${s.wrongCount.toLocaleString()} <span class="text-xs font-semibold">ข้อ</span>`;
-      if (elBar) elBar.style.width = Math.min(100, s.coveragePct) + '%';
+      if (elBar) elBar.style.width = Math.min(100, displayReadinessPct) + '%';
       if (activeSumDelta > 0) armSummaryDeltaClearTimer();
     }
     if (currentUid !== 'guest') {
       _prevMasterySummary = {
         userId: currentUid,
         uniqueSeen: s.uniqueSeen,
-        coveragePct: s.coveragePct,
+        coveragePct: displayReadinessPct,
         latestAccuracyPct: s.latestAccuracyPct,
         wrongCount: s.wrongCount
       };
@@ -3814,8 +4150,8 @@
               <!-- Mobile: 3-column mini-stat strip -->
               <div class="sm:hidden grid grid-cols-3 gap-1.5 bg-slate-50/90 rounded-xl p-2 border border-slate-100 text-center tabular-nums">
                 <div>
-                  <div class="text-[10px] text-slate-400 font-semibold">ทำแล้ว (${cat.coveragePct}%)</div>
-                  <div class="text-xs font-extrabold text-slate-800">${cat.seen}/${cat.total}</div>
+                  <div class="text-[10px] text-slate-400 font-semibold">${cat.isFullPool ? 'ทำแล้ว' : 'ตามเป้า'} (${cat.goalPct}%)</div>
+                  <div class="text-xs font-extrabold ${cat.isGoalReached ? 'text-emerald-600' : 'text-slate-800'}">${cat.seen}/${cat.goalTarget}</div>
                 </div>
                 <div class="border-x border-slate-200/70">
                   <div class="text-[10px] text-slate-400 font-semibold">แม่นยำล่าสุด</div>
@@ -3826,14 +4162,14 @@
                   <div class="text-xs font-extrabold ${cat.wrong > 0 ? 'text-rose-600' : 'text-emerald-600'}">${cat.wrong > 0 ? `${cat.wrong} ข้อ` : '0 ข้อ'}</div>
                 </div>
               </div>
-              <!-- Desktop: คงเดิม -->
+              <!-- Desktop: แยกเป้าความพร้อม vs ขนาดคลังชัดเจน -->
               <div class="hidden sm:flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 tabular-nums">
-                <span>ทำแล้ว <b class="text-slate-900">${cat.seen} / ${cat.total} ข้อ</b> (${cat.coveragePct}%)</span>
+                <span>${cat.isFullPool ? 'ทำแล้ว' : 'ความพร้อม'} <b class="text-slate-900">${cat.seen} / ${cat.isFullPool ? '' : 'เป้า '}${cat.goalTarget} ข้อ</b> (${cat.goalPct}%)${cat.isGoalReached ? ' <span class="inline-flex items-center px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-[10px] font-extrabold ml-1">ถึงเป้าแล้ว ✓</span>' : ''}${!cat.isFullPool ? ` <span class="text-[11px] text-slate-400">(คลัง ${cat.total} ข้อ)</span>` : ''}</span>
                 <span>แม่นยำล่าสุด ${accText}</span>
                 ${cat.wrong > 0 ? `<span class="text-rose-600 font-bold">ผิดค้าง ${cat.wrong} ข้อ</span>` : `<span class="text-slate-400">ไม่มีข้อผิดค้าง</span>`}
               </div>
               <div class="w-full sm:max-w-md bg-slate-100 h-2 rounded-full overflow-hidden">
-                <div class="${barColor} h-full rounded-full transition-all duration-500" style="width: ${cat.coveragePct}%"></div>
+                <div class="${cat.isGoalReached ? 'bg-emerald-500' : barColor} h-full rounded-full transition-all duration-500" style="width: ${cat.goalPct}%"></div>
               </div>
             </div>
             <div class="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 shrink-0">
