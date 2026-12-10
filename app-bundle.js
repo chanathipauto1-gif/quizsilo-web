@@ -13299,31 +13299,75 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
               }
             </div>
 
-            <!-- จัดการโควต้าอัปโหลด (ซ่อนหากเป็นผู้ช่วย Admin เพราะโควต้าไม่จำกัดอยู่แล้ว) -->
-            ${u.role !== 'assistant_admin' ? `
+            <!-- จัดการแพ็กเกจ (Tier) และโควต้า (ซ่อนหากเป็นผู้ช่วย Admin เพราะโควต้าไม่จำกัดอยู่แล้ว) -->
+            ${u.role !== 'assistant_admin' ? (() => {
+              const sub = u.subscription || {};
+              const isPaid = Boolean(sub.isPaidActive);
+              const dailyQ = Number(u.dailyUsage?.questionsDone || 0);
+              const dailyAi = Number(u.dailyUsage?.aiExplainsDone || 0);
+              const baseFiles = isPaid ? Number(sub.maxPdfFiles || 40) : 2;
+              const baseQuestions = isPaid ? Number(sub.maxPdfQuestions || 4000) : 100;
+              const planNameMap = { '1m': '1 เดือน', '3m': '3 เดือน', '6m': '6 เดือน', 'duo_6m': 'คู่หู 6 เดือน', 'squad5_6m': 'ยกแก๊ง 6 เดือน' };
+              const tierLabel = isPaid
+                ? `👑 Pro ${planNameMap[sub.planCode] || sub.planCode} (เหลือ ${sub.daysLeft || 0} วัน)`
+                : '🎓 สมาชิกฟรี (Free Tier)';
+              return `
+            <div class="space-y-2 bg-gradient-to-br from-indigo-50/70 to-brand-50/50 p-3 rounded-xl border border-indigo-200/80">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <span class="text-xs font-extrabold text-indigo-950 flex items-center gap-1.5">
+                  <i data-lucide="crown" class="w-3.5 h-3.5 text-amber-500"></i>
+                  <span>ให้แพ็กเกจสมาชิก (Tier)</span>
+                </span>
+                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${isPaid ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-white text-slate-700 border border-slate-200'}">
+                  ${tierLabel}
+                </span>
+              </div>
+              <div class="grid grid-cols-3 ${isPaid ? 'sm:grid-cols-4' : ''} gap-1.5 pt-0.5">
+                <button onclick="adminSetUserTier('${u.id}', '${escapeHtml(u.name)}', '1m')" class="py-1.5 px-2 bg-white hover:bg-brand-50 text-slate-800 border border-indigo-200 rounded-lg font-bold text-[11px] transition-colors cursor-pointer">
+                  ให้ 1 เดือน
+                </button>
+                <button onclick="adminSetUserTier('${u.id}', '${escapeHtml(u.name)}', '3m')" class="py-1.5 px-2 bg-white hover:bg-brand-50 text-slate-800 border border-indigo-200 rounded-lg font-bold text-[11px] transition-colors cursor-pointer">
+                  ให้ 3 เดือน
+                </button>
+                <button onclick="adminSetUserTier('${u.id}', '${escapeHtml(u.name)}', '6m')" class="py-1.5 px-2 bg-brand-600 hover:bg-brand-700 text-white rounded-lg font-extrabold text-[11px] transition-colors shadow-2xs cursor-pointer">
+                  ให้ 6 เดือน
+                </button>
+                ${isPaid ? `
+                  <button onclick="adminSetUserTier('${u.id}', '${escapeHtml(u.name)}', 'free')" class="col-span-3 sm:col-span-1 py-1.5 px-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg font-bold text-[11px] transition-colors cursor-pointer">
+                    ปรับเป็น Free
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+
             <div class="space-y-2 bg-gradient-to-br from-amber-50/60 to-orange-50/40 p-3 rounded-xl border border-amber-200/80">
-              <div class="flex items-center justify-between">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
                 <span class="text-xs font-extrabold text-amber-900 flex items-center gap-1.5">
                   <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-600"></i>
-                  <span>จัดการโควต้าอัปโหลด</span>
+                  <span>จัดการโควต้าอัปโหลด &amp; ข้อสอบวันนี้</span>
                 </span>
                 <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">
                   โควต้าพิเศษ: +${u.bonusFiles || 0} ไฟล์ (+${u.bonusQuestions || 0} ข้อ)
                 </span>
               </div>
-              <div class="text-[11px] text-slate-600">
-                สถานะปัจจุบัน: ใช้ไปแล้ว <b>${u.uploadBatches}</b> / <b>${10 + (u.bonusFiles || 0)}</b> ไฟล์ (<b>${u.uploadQuestions}</b> / <b>${500 + (u.bonusQuestions || 0)}</b> ข้อ)
+              <div class="text-[11px] text-slate-600 space-y-0.5">
+                <div>อัปโหลด PDF: ใช้ไปแล้ว <b>${u.uploadBatches}</b> / <b>${baseFiles + (u.bonusFiles || 0)}</b> ไฟล์ (<b>${u.uploadQuestions}</b> / <b>${baseQuestions + (u.bonusQuestions || 0)}</b> ข้อ)</div>
+                <div>โควต้าวันนี้: ${isPaid ? '<b class="text-emerald-700">ไม่จำกัด (Pro)</b>' : `ทำข้อสอบ <b>${dailyQ}/50</b> ข้อ • เฉลย AI <b>${dailyAi}/30</b> ข้อ`}</div>
               </div>
-              <div class="grid grid-cols-2 gap-2 pt-1">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5 pt-1">
                 <button onclick="adminAddUserQuota('${u.id}', '${escapeHtml(u.name)}', 5, 200)" class="py-1.5 px-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-bold text-[11px] transition-colors shadow-2xs flex items-center justify-center gap-1 cursor-pointer">
                   <span>⚡ +5 ไฟล์ (+200 ข้อ)</span>
                 </button>
                 <button onclick="adminResetUserQuota('${u.id}', '${escapeHtml(u.name)}')" class="py-1.5 px-2 bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-300 hover:border-rose-300 rounded-lg font-bold text-[11px] transition-colors shadow-2xs flex items-center justify-center gap-1 cursor-pointer">
-                  <span>🔄 รีเซ็ตโควต้าเต็ม</span>
+                  <span>🔄 ล้างอัปโหลด (0)</span>
+                </button>
+                <button onclick="adminResetUserDailyQuota('${u.id}', '${escapeHtml(u.name)}')" class="py-1.5 px-2 bg-white hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-300 hover:border-indigo-300 rounded-lg font-bold text-[11px] transition-colors shadow-2xs flex items-center justify-center gap-1 cursor-pointer">
+                  <span>🔄 ล้างโควต้าข้อสอบ (0)</span>
                 </button>
               </div>
             </div>
-            ` : ''}
+              `;
+            })() : ''}
           ` : '')}
         </div>
       `,
@@ -13442,6 +13486,69 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
           .setUserQuota(userId, 'RESET_QUOTA', 0, 0, currentUserProfile);
       }
     });
+  }
+
+  async function adminResetUserDailyQuota(userId, userName) {
+    if (!currentUserProfile || currentUserProfile.role !== 'admin') {
+      Swal.fire('ไม่มีสิทธิ์เข้าถึง', 'เฉพาะ Super Admin เท่านั้นที่สามารถรีเซ็ตโควต้าได้', 'warning');
+      return;
+    }
+    const res = await Swal.fire({
+      title: 'ล้างโควต้าข้อสอบ & AI วันนี้เป็น 0?',
+      html: `ต้องการรีเซ็ตยอดทำข้อสอบ (50 ข้อ/วัน) และเฉลย AI (30 ข้อ/วัน) ของคุณ <b>"${escapeHtml(userName)}"</b> กลับเป็น 0 ใช่หรือไม่?`,
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonColor: '#4f46e5',
+      confirmButtonText: 'ยืนยันล้างโควต้าเป็น 0',
+      cancelButtonText: 'ยกเลิก',
+      customClass: { popup: 'rounded-3xl' }
+    });
+    if (!res.isConfirmed) return;
+
+    Swal.fire({ title: 'กำลังล้างโควต้าข้อสอบ...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+    try {
+      await _callAdminBillingApi('reset_daily_quota', 'POST', { userId });
+      Swal.close();
+      showToast('success', `ล้างโควต้าข้อสอบและ AI วันนี้ของ ${userName} เป็น 0 แล้ว`);
+      loadAdminConsoleData(true);
+    } catch (err) {
+      Swal.fire('เกิดข้อผิดพลาด', err?.message || 'ไม่สามารถล้างโควต้าได้', 'error');
+    }
+  }
+
+  async function adminSetUserTier(userId, userName, planCode) {
+    if (!currentUserProfile || currentUserProfile.role !== 'admin') {
+      Swal.fire('ไม่มีสิทธิ์เข้าถึง', 'เฉพาะ Super Admin เท่านั้นที่สามารถเปลี่ยนแพ็กเกจสมาชิกได้', 'warning');
+      return;
+    }
+    const labels = {
+      '1m': 'Pro 1 เดือน (30 วัน • PDF 5 ไฟล์)',
+      '3m': 'Pro 3 เดือน (90 วัน • PDF 15 ไฟล์)',
+      '6m': 'Pro 6 เดือน (180 วัน • PDF 40 ไฟล์)',
+      'free': 'สมาชิกฟรี (Free Tier)'
+    };
+    const label = labels[planCode] || planCode;
+    const res = await Swal.fire({
+      title: `ปรับแพ็กเกจเป็น ${label}?`,
+      html: `ยืนยันการเปลี่ยนแพ็กเกจของ <b>"${escapeHtml(userName)}"</b> ทันที`,
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonColor: planCode === 'free' ? '#e11d48' : '#4f46e5',
+      confirmButtonText: 'ยืนยันเปลี่ยนแพ็กเกจ',
+      cancelButtonText: 'ยกเลิก',
+      customClass: { popup: 'rounded-3xl' }
+    });
+    if (!res.isConfirmed) return;
+
+    Swal.fire({ title: 'กำลังอัปเดตแพ็กเกจ...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+    try {
+      await _callAdminBillingApi('set_user_tier', 'POST', { userId, planCode });
+      Swal.close();
+      showToast('success', `เปลี่ยนแพ็กเกจของ ${userName} เป็น ${label} เรียบร้อยแล้ว`);
+      loadAdminConsoleData(true);
+    } catch (err) {
+      Swal.fire('เกิดข้อผิดพลาด', err?.message || 'ไม่สามารถเปลี่ยนแพ็กเกจได้', 'error');
+    }
   }
 
   // ==========================================
@@ -16587,6 +16694,8 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
   window.adminRevokeOrder = adminRevokeOrder;
   window.adminToggleAutoApprove = adminToggleAutoApprove;
   window.openAdminGrantPackageModal = openAdminGrantPackageModal;
+  window.adminResetUserDailyQuota = adminResetUserDailyQuota;
+  window.adminSetUserTier = adminSetUserTier;
 
   // ==========================================
   // PWA Install (Add to Home Screen)

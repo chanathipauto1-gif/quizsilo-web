@@ -63,13 +63,16 @@ async function handleStats(req, res) {
   };
 
   try {
-    const [profilesRes, attemptsRes, batchesRes, rolesRes, quotasRes, examLogsRes] = await Promise.all([
+    const todayBangkok = getBangkokDateStr(new Date());
+    const [profilesRes, attemptsRes, batchesRes, rolesRes, quotasRes, examLogsRes, subsRes, dailyRes] = await Promise.all([
       fetch(SUPABASE_URL + '/rest/v1/profiles?select=*&order=created_at.desc', { headers }),
       fetch(SUPABASE_URL + '/rest/v1/exam_attempts?select=*', { headers }),
       fetch(SUPABASE_URL + '/rest/v1/batches?select=*', { headers }),
       fetch(SUPABASE_URL + '/rest/v1/scan_ledger?status=like.SYSTEM_ROLE*&select=user_id,status,created_at&order=created_at.asc', { headers }),
       fetch(SUPABASE_URL + '/rest/v1/scan_ledger?status=like.SYSTEM_QUOTA*&select=user_id,status,created_at&order=created_at.asc', { headers }),
-      fetch(SUPABASE_URL + '/rest/v1/scan_ledger?status=like.LOG*%22EXAM_ATTEMPT%22*&select=*&order=created_at.desc&limit=500', { headers })
+      fetch(SUPABASE_URL + '/rest/v1/scan_ledger?status=like.LOG*%22EXAM_ATTEMPT%22*&select=*&order=created_at.desc&limit=500', { headers }),
+      fetch(SUPABASE_URL + '/rest/v1/user_subscriptions?select=*', { headers }),
+      fetch(SUPABASE_URL + `/rest/v1/daily_usage?usage_date=eq.${encodeURIComponent(todayBangkok)}&select=user_id,questions_done,ai_explains_done`, { headers })
     ]);
 
     const profiles = await profilesRes.json();
@@ -78,6 +81,40 @@ async function handleStats(req, res) {
     const roles = await rolesRes.json();
     const quotas = await quotasRes.json();
     const examLogs = await examLogsRes.json();
+    const subsRows = subsRes.ok ? await subsRes.json().catch(() => []) : [];
+    const dailyRows = dailyRes.ok ? await dailyRes.json().catch(() => []) : [];
+
+    const nowMsForSub = Date.now();
+    const subMap = {};
+    (Array.isArray(subsRows) ? subsRows : []).forEach(s => {
+      if (!s?.user_id) return;
+      const expMs = s.expires_at ? new Date(s.expires_at).getTime() : 0;
+      const isPaidActive = Boolean(
+        s.plan_code &&
+        s.plan_code !== 'free' &&
+        s.status === 'active' &&
+        (!s.expires_at || (Number.isFinite(expMs) && expMs > nowMsForSub))
+      );
+      const daysLeft = isPaidActive && expMs > nowMsForSub ? Math.max(1, Math.ceil((expMs - nowMsForSub) / 86400000)) : 0;
+      subMap[s.user_id] = {
+        planCode: isPaidActive ? s.plan_code : 'free',
+        status: isPaidActive ? 'active' : (s.status || 'expired'),
+        isPaidActive,
+        expiresAt: s.expires_at || null,
+        daysLeft,
+        maxPdfFiles: isPaidActive ? Number(s.max_pdf_files || 40) : 2,
+        maxPdfQuestions: isPaidActive ? Number(s.max_pdf_questions || 4000) : 100
+      };
+    });
+
+    const dailyMap = {};
+    (Array.isArray(dailyRows) ? dailyRows : []).forEach(d => {
+      if (!d?.user_id) return;
+      dailyMap[d.user_id] = {
+        questionsDone: Number(d.questions_done || 0),
+        aiExplainsDone: Number(d.ai_explains_done || 0)
+      };
+    });
 
     const roleOverrideMap = {};
     (Array.isArray(roles) ? roles : []).forEach(r => {
@@ -147,7 +184,17 @@ async function handleStats(req, res) {
         uploadBatches: 0,
         uploadQuestions: 0,
         categoriesDone: {},
-        isGuest: false
+        isGuest: false,
+        subscription: subMap[p.id] || {
+          planCode: 'free',
+          status: 'active',
+          isPaidActive: false,
+          expiresAt: null,
+          daysLeft: 0,
+          maxPdfFiles: 2,
+          maxPdfQuestions: 100
+        },
+        dailyUsage: dailyMap[p.id] || { questionsDone: 0, aiExplainsDone: 0 }
       };
     });
 
@@ -1190,6 +1237,107 @@ async function handleToggleAutoApprove(req, res, body) {
   return res.status(200).json({ success: true, enabled });
 }
 
+async function handleResetDailyQuota(req, res, body) {
+  if (req.method !== 'POST') return res.status(405).json({ success: false, error: 'Method Not Allowed' });
+  const auth = await verifyAdminJwt(req);
+  if (!auth.ok) return res.status(auth.status).json({ success: false, error: auth.error });
+
+  const userId = String(body.userId || '').trim();
+  if (!userId) return res.status(400).json({ success: false, error: 'Missing userId' });
+
+  const todayBangkok = getBangkokDateStr(new Date());
+  const nowIso = new Date().toISOString();
+  const upRes = await fetch(`${SUPABASE_URL}/rest/v1/daily_usage?on_conflict=user_id,usage_date`, {
+    method: 'POST',
+    headers: getHeaders({ Prefer: 'resolution=merge-duplicates,return=representation' }),
+    body: JSON.stringify({
+      user_id: userId,
+      usage_date: todayBangkok,
+      questions_done: 0,
+      ai_explains_done: 0,
+      updated_at: nowIso
+    })
+  });
+  if (!upRes.ok) {
+    const errTxt = await upRes.text().catch(() => '');
+    return res.status(500).json({ success: false, error: 'ไม่สามารถรีเซ็ตโควต้าข้อสอบวันนี้ได้: ' + errTxt.slice(0, 140) });
+  }
+  return res.status(200).json({ success: true, userId, usageDate: todayBangkok });
+}
+
+async function handleSetUserTier(req, res, body) {
+  if (req.method !== 'POST') return res.status(405).json({ success: false, error: 'Method Not Allowed' });
+  const auth = await verifyAdminJwt(req);
+  if (!auth.ok) return res.status(auth.status).json({ success: false, error: auth.error });
+
+  const actorEmail = String(auth.user?.email || '').toLowerCase();
+  let isSuperAdmin = actorEmail === ADMIN_EMAIL;
+  if (!isSuperAdmin) {
+    const roleCheckRes = await fetch(
+      `${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(auth.user.id)}&select=role&limit=1`,
+      { headers: getHeaders() }
+    );
+    const roleRows = roleCheckRes.ok ? await roleCheckRes.json().catch(() => []) : [];
+    if (roleRows?.[0]?.role === 'admin') isSuperAdmin = true;
+  }
+  if (!isSuperAdmin) {
+    return res.status(403).json({ success: false, error: 'เฉพาะ Super Admin เท่านั้นที่สามารถปรับแพ็กเกจสมาชิกได้' });
+  }
+
+  const userId = String(body.userId || '').trim();
+  const planCode = String(body.planCode || '').trim();
+  if (!userId) return res.status(400).json({ success: false, error: 'Missing userId' });
+
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const headers = getHeaders({ Prefer: 'resolution=merge-duplicates,return=representation' });
+
+  if (planCode === 'free') {
+    await fetch(`${SUPABASE_URL}/rest/v1/user_subscriptions?on_conflict=user_id`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        user_id: userId,
+        plan_code: 'free',
+        status: 'expired',
+        starts_at: null,
+        expires_at: nowIso,
+        max_pdf_files: 2,
+        max_pdf_questions: 100,
+        updated_at: nowIso
+      })
+    });
+    return res.status(200).json({ success: true, userId, planCode: 'free', expiresAt: nowIso });
+  }
+
+  const plan = ADMIN_PLANS[planCode];
+  if (!plan || !['1m', '3m', '6m'].includes(planCode)) {
+    return res.status(400).json({ success: false, error: 'แพ็กเกจที่เลือกไม่ถูกต้อง (รองรับ free, 1m, 3m, 6m)' });
+  }
+
+  const expiresAt = new Date(now.getTime() + plan.days * 86400000).toISOString();
+  const subRes = await fetch(`${SUPABASE_URL}/rest/v1/user_subscriptions?on_conflict=user_id`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      user_id: userId,
+      plan_code: plan.code,
+      status: 'active',
+      starts_at: nowIso,
+      expires_at: expiresAt,
+      max_pdf_files: plan.maxFiles,
+      max_pdf_questions: plan.maxQuestions,
+      updated_at: nowIso
+    })
+  });
+  if (!subRes.ok) {
+    const errTxt = await subRes.text().catch(() => '');
+    return res.status(500).json({ success: false, error: 'ไม่สามารถอัปเดตแพ็กเกจได้: ' + errTxt.slice(0, 140) });
+  }
+
+  return res.status(200).json({ success: true, userId, planCode: plan.code, days: plan.days, expiresAt });
+}
+
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -1211,6 +1359,8 @@ module.exports = async function handler(req, res) {
   if (op === 'revoke_order') return handleRevokeOrder(req, res, body);
   if (op === 'grant_package') return handleGrantPackage(req, res, body);
   if (op === 'toggle_auto_approve') return handleToggleAutoApprove(req, res, body);
+  if (op === 'reset_daily_quota') return handleResetDailyQuota(req, res, body);
+  if (op === 'set_user_tier') return handleSetUserTier(req, res, body);
 
   return res.status(400).json({ success: false, error: `Invalid or missing op parameter: "${op}"` });
 };
