@@ -1455,7 +1455,187 @@
       else if (tier.isUnlimited) upCountPill.textContent = 'ไม่จำกัด';
       else upCountPill.textContent = `${usage.files}/${tier.maxFiles} ไฟล์`;
     }
+    if (typeof renderMembershipBanners === 'function') {
+      renderMembershipBanners();
+    }
   }
+
+  // ==========================================
+  // Daily Question Limit & Expiry Banners
+  // ==========================================
+  function getBangkokDateString() {
+    return new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+  }
+
+  function getTodayQuestionUsage(userProfile) {
+    const prof = userProfile || (typeof currentUserProfile !== 'undefined' ? currentUserProfile : null);
+    if (!prof || prof.isGuest) {
+      const today = getBangkokDateString();
+      try {
+        const raw = localStorage.getItem('QUIZSILO_GUEST_DAILY_USAGE_V1');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.date === today) {
+            return Number(parsed.questionsDone || 0);
+          }
+        }
+      } catch {}
+      return Number(prof?.dailyUsage?.questionsDone || 0);
+    }
+    return Number(prof?.dailyUsage?.questionsDone || 0);
+  }
+
+  function getTodayAiUsage(userProfile) {
+    const prof = userProfile || (typeof currentUserProfile !== 'undefined' ? currentUserProfile : null);
+    return Number(prof?.dailyUsage?.aiExplainsDone || 0);
+  }
+
+  function checkExamAccessBeforeStart(opts = {}) {
+    const prof = (typeof currentUserProfile !== 'undefined' ? currentUserProfile : null);
+    const tier = getUserTierInfo(prof);
+    if (tier.isUnlimited || tier.isPaidActive || opts.isResume) {
+      return true;
+    }
+
+    if (opts.isFlagship && Number(opts.flagshipSize || 0) > 30) {
+      Swal.fire({
+        title: `ปลดล็อก Flagship ชุด ${Number(opts.flagshipSize)} ข้อ`,
+        html: `
+          <div class="text-left text-xs sm:text-sm space-y-2.5 text-slate-600">
+            <p class="leading-relaxed">บัญชีฟรีสามารถทดลองทำ <b>Flagship ชุด 30 ข้อ</b> ได้ทันที ส่วนชุดจำลองสนามจริงเต็มรูปแบบ <b>60 และ 80 ข้อ</b> พร้อมวิเคราะห์จุดอ่อนรายสาระ สงวนสิทธิ์สำหรับสมาชิก Pro ครับ</p>
+            <div class="p-3 rounded-xl bg-brand-50 border border-brand-200 text-brand-800 text-xs font-semibold">
+              แพ็กเกจเริ่มต้นเพียง <b>฿99 / เดือน</b> หรือโปร <b>6 เดือน ฿299</b> (คุ้มถึงวันสอบ)
+            </div>
+          </div>
+        `,
+        icon: 'info',
+        showCancelButton: true,
+        confirmButtonText: 'ดูแพ็กเกจ (เริ่ม ฿99)',
+        cancelButtonText: 'ทำชุด 30 ข้อแทน',
+        confirmButtonColor: '#4f46e5'
+      }).then(res => {
+        if (res.isConfirmed && typeof switchPage === 'function') {
+          switchPage('pricing');
+        }
+      });
+      return false;
+    }
+
+    const limit = Number(tier.dailyQuestionLimit || 50);
+    const used = getTodayQuestionUsage(prof);
+    if (used >= limit) {
+      Swal.fire({
+        title: `ทำข้อสอบฟรีครบ ${limit} ข้อสำหรับวันนี้แล้ว`,
+        html: `
+          <div class="text-left text-xs sm:text-sm space-y-2.5 text-slate-600">
+            <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-bold text-xs">
+              ความคืบหน้าวันนี้: ${used}/${limit} ข้อ (รีเซ็ตใหม่เวลา 00:00 น. เวลาไทย)
+            </div>
+            <p class="leading-relaxed">สถิติและประวัติการทำข้อสอบทั้งหมดของคุณถูกบันทึกไว้ครบถ้วนแล้วครับ อัปเกรดเป็นสมาชิก Pro เพื่อทำข้อสอบทุกชุดและเฉลย Perplexity ได้ไม่จำกัด</p>
+          </div>
+        `,
+        icon: 'info',
+        showCancelButton: true,
+        confirmButtonText: 'ปลดล็อกทำข้อสอบไม่จำกัด (เริ่ม ฿99)',
+        cancelButtonText: 'ปิด',
+        confirmButtonColor: '#4f46e5'
+      }).then(res => {
+        if (res.isConfirmed && typeof switchPage === 'function') {
+          switchPage('pricing');
+        }
+      });
+      return false;
+    }
+
+    return true;
+  }
+
+  function renderMembershipBanners() {
+    const libSlot = document.getElementById('lib-membership-banner-slot');
+    const dashSlot = document.getElementById('dash-membership-banner-slot');
+    if (!libSlot && !dashSlot) return;
+
+    const prof = (typeof currentUserProfile !== 'undefined' ? currentUserProfile : null);
+    const tier = getUserTierInfo(prof);
+    const sub = prof?.subscription || null;
+
+    const setSlots = (htmlStr) => {
+      [libSlot, dashSlot].forEach(el => {
+        if (!el) return;
+        if (!htmlStr) {
+          el.innerHTML = '';
+          el.classList.add('hidden');
+        } else {
+          el.innerHTML = htmlStr;
+          el.classList.remove('hidden');
+        }
+      });
+      if (htmlStr && window.lucide) window.lucide.createIcons();
+    };
+
+    if (tier.isUnlimited || (tier.isPaidActive && Number(tier.daysLeft || 0) > 7)) {
+      setSlots('');
+      return;
+    }
+
+    if (tier.isPaidActive && Number(tier.daysLeft || 0) > 0 && Number(tier.daysLeft) <= 7) {
+      setSlots(`
+        <div class="bg-amber-50/90 border border-amber-200 rounded-2xl px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-2xs">
+          <div class="flex items-center gap-2 text-xs text-amber-900 font-semibold">
+            <i data-lucide="clock" class="w-4 h-4 text-amber-600 shrink-0"></i>
+            <span>แพ็กเกจของคุณจะหมดอายุในอีก <b>${Number(tier.daysLeft)} วัน</b> — ต่ออายุตอนนี้เพื่อบวกวันทบต่อจากวันหมดอายุเดิม</span>
+          </div>
+          <button type="button" onclick="switchPage('pricing')" class="shrink-0 px-3.5 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-extrabold transition-all cursor-pointer">
+            ต่ออายุแพ็กเกจ
+          </button>
+        </div>
+      `);
+      return;
+    }
+
+    if (sub && sub.status === 'expired' && sub.previousPlanCode && sub.previousPlanCode !== 'free') {
+      setSlots(`
+        <div class="bg-indigo-50/90 border border-indigo-200 rounded-2xl px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-2xs">
+          <div class="flex items-center gap-2 text-xs text-indigo-950 font-semibold">
+            <i data-lucide="shield-check" class="w-4 h-4 text-indigo-600 shrink-0"></i>
+            <span>แพ็กเกจเดิมของคุณครบกำหนดแล้ว — <b>สถิติ Radar ประวัติสอบ และคลังส่วนตัวทั้งหมดยังอยู่ครบ 100%</b></span>
+          </div>
+          <button type="button" onclick="switchPage('pricing')" class="shrink-0 px-3.5 py-1.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-extrabold transition-all cursor-pointer">
+            ต่ออายุแพ็กเกจ
+          </button>
+        </div>
+      `);
+      return;
+    }
+
+    const usedQ = getTodayQuestionUsage(prof);
+    const limitQ = Number(tier.dailyQuestionLimit || 50);
+    const usedAi = getTodayAiUsage(prof);
+    const limitAi = Number(tier.dailyAiLimit || 30);
+    const pctQ = Math.min(100, Math.round((usedQ / limitQ) * 100));
+    const barColor = pctQ >= 100 ? 'bg-rose-500' : (pctQ >= 80 ? 'bg-amber-500' : 'bg-brand-600');
+
+    setSlots(`
+      <div class="bg-white border border-slate-200/90 rounded-2xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-2xs">
+        <div class="flex-1 min-w-0 space-y-1.5">
+          <div class="flex items-center gap-2 flex-wrap text-xs font-bold text-slate-700">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5 text-brand-600 shrink-0"></i>
+            <span>โควต้าฟรีวันนี้: ทำข้อสอบ <b class="${pctQ >= 100 ? 'text-rose-600' : 'text-slate-900'}">${usedQ}/${limitQ} ข้อ</b> • AI เฉลย <b>${usedAi}/${limitAi} ข้อ</b></span>
+          </div>
+          <div class="w-full max-w-sm h-1.5 bg-slate-100 rounded-full overflow-hidden">
+            <div class="h-full ${barColor} rounded-full transition-all duration-300" style="width: ${pctQ}%"></div>
+          </div>
+        </div>
+        <button type="button" onclick="switchPage('pricing')" class="shrink-0 px-3.5 py-1.5 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white rounded-xl text-xs font-extrabold transition-all cursor-pointer">
+          อัปเกรดไม่จำกัด
+        </button>
+      </div>
+    `);
+  }
+
+  window.getTodayQuestionUsage = getTodayQuestionUsage;
+  window.checkExamAccessBeforeStart = checkExamAccessBeforeStart;
+  window.renderMembershipBanners = renderMembershipBanners;
 
   // ==========================================
   // Pricing Plans & Selection Modal
@@ -6652,6 +6832,15 @@ function startFlagshipExam(flagshipId = FLAGSHIP_DEFAULT_ID, majorKey = null, op
     ? getProfileDraft(flagshipBatchId)
     : null;
 
+  if (typeof checkExamAccessBeforeStart === 'function' && !checkExamAccessBeforeStart({
+    questionCount: manifest.size,
+    isFlagship: true,
+    flagshipSize: manifest.size,
+    isResume: Boolean(localDraft)
+  })) {
+    return;
+  }
+
   const orderedIds = getFlagshipOrderedQuestionIds(normId, resolvedMajor);
   if (orderedIds.length === 0) {
     Swal.fire('ยังไม่พบข้อสอบ', 'ยังไม่ได้กำหนดรายการข้อสอบในชุด Flagship นี้', 'warning');
@@ -7984,6 +8173,15 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     currentExamBatch = batch ? Object.assign({}, batch) : { batchId: batchId, batchName: 'ชุดข้อสอบ', batchCategory: 'ทั่วไป', savedState: '' };
     if (isRetake) {
       clearProfileDraft(batchId);
+    }
+
+    const hasExistingDraft = !isRetake && typeof getProfileDraft === 'function' && Boolean(getProfileDraft(batchId));
+    const isViewingSubmittedResult = Boolean(!isRetake && batch && batch.savedState === 'SUBMITTED');
+    if (typeof checkExamAccessBeforeStart === 'function' && !checkExamAccessBeforeStart({
+      questionCount: batch?.totalQuestions || 0,
+      isResume: hasExistingDraft || isViewingSubmittedResult
+    })) {
+      return;
     }
 
     Swal.fire({ title: 'กำลังโหลดข้อสอบ...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
@@ -11874,6 +12072,11 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
   }
 
   function startCustomExam(virtualBatch) {
+    if (typeof checkExamAccessBeforeStart === 'function' && !checkExamAccessBeforeStart({
+      questionCount: virtualBatch?.questions?.length || 0
+    })) {
+      return;
+    }
     currentExamBatch = virtualBatch;
     currentQuestions = virtualBatch.questions;
     currentQuestionIndex = 0;

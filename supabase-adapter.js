@@ -2235,6 +2235,26 @@ const ExamStatsService = {
       }).catch(() => {});
 
       if (!userId) {
+        if (total > 0) {
+          try {
+            const bangkokDate = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+            const rawGuestDaily = localStorage.getItem('QUIZSILO_GUEST_DAILY_USAGE_V1');
+            let prev = { date: bangkokDate, questionsDone: 0 };
+            if (rawGuestDaily) {
+              const parsed = JSON.parse(rawGuestDaily);
+              if (parsed && parsed.date === bangkokDate) {
+                prev.questionsDone = Number(parsed.questionsDone || 0);
+              }
+            }
+            const nextCount = prev.questionsDone + total;
+            localStorage.setItem('QUIZSILO_GUEST_DAILY_USAGE_V1', JSON.stringify({ date: bangkokDate, questionsDone: nextCount }));
+            const activeProf = getActiveProfile();
+            if (activeProf && activeProf.isGuest) {
+              activeProf.dailyUsage = { ...(activeProf.dailyUsage || {}), questionsDone: nextCount };
+            }
+            safeCallGlobal('updateUserTierAndQuotaUI');
+          } catch {}
+        }
         return notifySuccess(this, { success: true, message: 'Guest attempt recorded to audit logs' });
       }
 
@@ -2264,6 +2284,26 @@ const ExamStatsService = {
       }
 
       if (error) throw error;
+      if (total > 0) {
+        try {
+          const bangkokDate = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+          const { data: rpcRows } = await client.rpc('increment_daily_usage', {
+            p_user_id: userId,
+            p_usage_date: bangkokDate,
+            p_questions: total,
+            p_ai_explains: 0
+          });
+          const activeProf = getActiveProfile();
+          if (activeProf && !activeProf.isGuest) {
+            const prevDone = Number(activeProf.dailyUsage?.questionsDone || 0);
+            const nextDone = Array.isArray(rpcRows) && rpcRows[0]?.questions_done != null
+              ? Number(rpcRows[0].questions_done)
+              : prevDone + total;
+            activeProf.dailyUsage = { ...(activeProf.dailyUsage || {}), questionsDone: nextDone };
+          }
+          safeCallGlobal('updateUserTierAndQuotaUI');
+        } catch {}
+      }
       if (candidateBatchId) {
         AdminAuditService.clearCloudExamDraft(userId, candidateBatchId).catch(() => {});
       } else if (isVirtualBatch && typeof batchId === 'string' && batchId.trim()) {
