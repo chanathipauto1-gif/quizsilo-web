@@ -178,9 +178,16 @@ module.exports = async function handler(req, res) {
   const purpose = String(req.headers['x-qs-purpose'] || 'general').trim().toLowerCase();
   const clientIp = getClientIp(req);
   const authUser = await verifySupabaseJwt(req.headers['authorization']);
+  const bangkokDate = getBangkokDateStr();
+  let entitlement = { tier: 'guest', isAdmin: false, isPaidActive: false, aiUsedToday: 0 };
+
+  if (purpose === 'ai_tutor' || purpose === 'admin_crosscheck') {
+    entitlement = await resolveUserEntitlement(authUser, bangkokDate);
+  }
 
   const rateKey = authUser?.id ? `user:${authUser.id}` : `ip:${clientIp}`;
-  if (!checkFairUseRateLimit(rateKey, 15, 60000)) {
+  const rateMax = entitlement.isAdmin ? 120 : 15;
+  if (!checkFairUseRateLimit(rateKey, rateMax, 60000)) {
     return res.status(429).json({
       error: 'คุณเรียกใช้งาน AI ถี่เกินไป กรุณารอสักครู่แล้วลองใหม่อีกครั้งครับ',
       code: 'RATE_LIMITED'
@@ -188,11 +195,8 @@ module.exports = async function handler(req, res) {
   }
 
   const reqPayload = parseBody(req);
-  const bangkokDate = getBangkokDateStr();
-  let entitlement = { tier: 'guest', isAdmin: false, isPaidActive: false, aiUsedToday: 0 };
 
   if (purpose === 'ai_tutor') {
-    entitlement = await resolveUserEntitlement(authUser, bangkokDate);
 
     if (entitlement.tier === 'admin') {
       // Admin keeps full control over requested model (Claude / Gemini / Perplexity)

@@ -9442,12 +9442,21 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
           : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700/80 hover:bg-slate-50 dark:hover:bg-slate-700';
     }
 
+    const ccKey = q.id || `idx:${idx}`;
+    const ccRes = window._examCrossCheckResults && window._examCrossCheckResults[ccKey];
+    const isCcFlagged = ccRes && ccRes.status === 'flagged';
+    const isCcVerified = ccRes && ccRes.status === 'verified';
+
     const markBadge = isMarked
       ? `<span class="w-2.5 h-2.5 rounded-full bg-amber-400 border-2 border-white dark:border-slate-900 absolute -top-0.5 -right-0.5 shadow-2xs" title="ทำเครื่องหมายทบทวน"></span>`
       : '';
-    const flagBadge = isFlagged
-      ? `<span class="absolute -bottom-1 -right-1 text-[10px]" title="AI ไม่แน่ใจ/แนะนำต่าง">⚠️</span>`
-      : '';
+    const flagBadge = isCcFlagged
+      ? `<span class="w-4 h-4 rounded-full bg-amber-500 text-white border border-white dark:border-slate-900 absolute -bottom-1 -right-1 flex items-center justify-center shadow-xs" title="Cross-Check พบความขัดแย้ง — เปิดแก้ไขด่วนเพื่อตรวจสอบ"><svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>`
+      : (isFlagged
+        ? `<span class="w-4 h-4 rounded-full bg-amber-400 text-amber-950 border border-white dark:border-slate-900 absolute -bottom-1 -right-1 flex items-center justify-center shadow-xs" title="AI ไม่แน่ใจ/แนะนำต่าง"><svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>`
+        : (isCcVerified
+          ? `<span class="w-4 h-4 rounded-full bg-emerald-600 text-white border border-white dark:border-slate-900 absolute -bottom-1 -right-1 flex items-center justify-center shadow-xs" title="Cross-Check ผ่าน 2/2 โมเดล (ยืนยัน 2 ชั้น)"><svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/></svg></span>`
+          : ''));
     const seqNo = idx + 1;
     const origNo = q.qNo || q.no;
     const btnTitle = (origNo && Number(origNo) !== seqNo) ? `ข้อ ${seqNo} (เลขเดิมในไฟล์ #${origNo})` : `ข้อ ${seqNo}`;
@@ -10925,6 +10934,9 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
 
     const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
     setVal('qe-text', q.text || '');
+    if (typeof renderQuickEditCrossCheckReport === 'function') {
+      renderQuickEditCrossCheckReport(idx);
+    }
     setVal('qe-a', q.a || '');
     setVal('qe-b', q.b || '');
     setVal('qe-c', q.c || '');
@@ -11185,6 +11197,354 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       dd.classList.add('hidden');
     }
   });
+
+  // =========================================================================
+  // Admin Background Batch Cross-Check Engine (2-Pass Gemini + Perplexity)
+  // =========================================================================
+  window._examCrossCheckResults = window._examCrossCheckResults || Object.create(null);
+  window._examCrossCheckRunning = false;
+  window._examCrossCheckCancel = false;
+
+  function _isQuestionAlreadyDoubleVerified(q) {
+    if (!q) return false;
+    return Number(q.verifyLevel ?? q.verify_level ?? 0) >= 2 || q.sourceType === 'ยืนยันแล้ว (2 ชั้น)';
+  }
+
+  function _updateCrossCheckStatusBar({ visible = true, running = false, done = 0, total = 0, passed = 0, flagged = 0, skipped = 0 }) {
+    const bar = document.getElementById('exam-crosscheck-status-bar');
+    const spin = document.getElementById('exam-cc-spin-icon');
+    const txt = document.getElementById('exam-cc-status-text');
+    const prog = document.getElementById('exam-cc-progress-bar');
+    const counts = document.getElementById('exam-cc-summary-counts');
+    const stopBtn = document.getElementById('btn-exam-cc-stop');
+    if (!bar) return;
+
+    bar.classList.toggle('hidden', !visible);
+    if (!visible) return;
+
+    const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 100;
+    if (prog) prog.style.width = pct + '%';
+
+    if (spin) {
+      if (running) {
+        spin.classList.add('animate-spin');
+        spin.innerHTML = '<path d="M21 12a9 9 0 1 1-6.219-8.56"/>';
+      } else {
+        spin.classList.remove('animate-spin');
+        spin.innerHTML = '<path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/>';
+      }
+    }
+    if (txt) {
+      txt.textContent = running
+        ? `Cross-Check ${done}/${total} ข้อ...`
+        : (window._examCrossCheckCancel ? `หยุดแล้ว (${done}/${total} ข้อ)` : `Cross-Check เสร็จสิ้น (${total} ข้อ)`);
+    }
+    if (stopBtn) {
+      stopBtn.textContent = running ? 'หยุด' : 'ซ่อน';
+      stopBtn.onclick = running ? stopExamBatchCrossCheck : () => bar.classList.add('hidden');
+    }
+    if (counts) {
+      counts.innerHTML = `
+        <span class="text-emerald-700 dark:text-emerald-400">ผ่าน ✓✓ ${passed}${skipped > 0 ? ` (+ข้าม ${skipped})` : ''}</span>
+        <span class="${flagged > 0 ? 'text-amber-700 dark:text-amber-400 font-extrabold' : 'text-slate-400'}">รอตรวจ ${flagged} ข้อ</span>
+      `;
+    }
+  }
+
+  async function _callExamCrossCheckModel(modelId, q, token, isPerplexity = false) {
+    const prompt = isPerplexity
+      ? `คุณคือผู้เชี่ยวชาญข้อสอบครูผู้ช่วย สพฐ. จงวิเคราะห์โจทย์และตรวจสอบข้อเท็จจริงจากแหล่งข้อมูลที่เชื่อถือได้ เลือกคำตอบที่ถูกต้องที่สุดเพียง 1 ข้อ (ก, ข, ค, หรือ ง) พร้อมคำอธิบายกระชับชัดเจน 3-4 บรรทัด ตอบเป็น JSON เท่านั้น:
+{"answer": "ก|ข|ค|ง", "explanation": "คำอธิบายเหตุผลและอ้างอิงสั้น ๆ"}
+
+โจทย์: ${q.text || ''}
+ก. ${q.a || ''}
+ข. ${q.b || ''}
+ค. ${q.c || ''}
+ง. ${q.d || ''}`
+      : `คุณคือผู้เชี่ยวชาญข้อสอบครูผู้ช่วย สพฐ. จงวิเคราะห์โจทย์ด้วยตนเอง (ห้ามเดาสุ่ม) และเลือกคำตอบที่ถูกต้องที่สุดเพียง 1 ข้อ (ก, ข, ค, หรือ ง) พร้อมคำอธิบายเหตุผลที่เข้าใจง่าย 2-4 บรรทัด ตอบเป็น JSON เท่านั้น:
+{"answer": "ก|ข|ค|ง", "explanation": "คำอธิบายเหตุผลอย่างกระชับ"}
+
+โจทย์: ${q.text || ''}
+ก. ${q.a || ''}
+ข. ${q.b || ''}
+ค. ${q.c || ''}
+ง. ${q.d || ''}`;
+
+    const headers = {
+      'Content-Type': 'application/json',
+      'X-QS-Purpose': 'admin_crosscheck'
+    };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+
+    const payload = {
+      model: modelId,
+      temperature: 0.1,
+      max_tokens: isPerplexity ? 550 : 420,
+      messages: [{ role: 'user', content: prompt }]
+    };
+    if (isPerplexity) {
+      payload.web_search_options = { search_context_size: 'low' };
+    }
+
+    const res = await fetch('/api/openrouter', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data?.error?.message || data?.error || `HTTP ${res.status}`);
+    const raw = data?.choices?.[0]?.message?.content || '';
+    const jsonMatch = raw.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      try {
+        const parsed = JSON.parse(jsonMatch[0]);
+        const ans = String(parsed.answer || '').trim().match(/[กขคง]/)?.[0] || '?';
+        const expl = String(parsed.explanation || parsed.reason || '').trim();
+        return { answer: ans, explanation: expl, model: modelId };
+      } catch (_) {}
+    }
+    const fallbackAns = raw.match(/[กขคง]/)?.[0] || '?';
+    return { answer: fallbackAns, explanation: raw.slice(0, 320).trim(), model: modelId };
+  }
+
+  async function _persistQuestionDoubleVerifyToDb(q, newExplanation) {
+    if (typeof sbClient === 'undefined' || !sbClient || !q || !q.id) return;
+    const verifierLabel = (currentUserProfile && (currentUserProfile.name || currentUserProfile.email)) || 'admin';
+    const hasExistingExpl = q.explanation && q.explanation.trim().length > 10 && q.explanation.trim() !== 'ไม่มีคำอธิบายเพิ่มเติม';
+    const patchFull = {
+      verify_level: 2,
+      verified_by: verifierLabel,
+      verified_at: new Date().toISOString(),
+      source_type: 'ยืนยันแล้ว (2 ชั้น)'
+    };
+    const patchFallback = { source_type: 'ยืนยันแล้ว (2 ชั้น)' };
+    if (!hasExistingExpl && newExplanation && newExplanation.trim().length > 10) {
+      patchFull.explanation = newExplanation.trim();
+      patchFallback.explanation = newExplanation.trim();
+      q.explanation = newExplanation.trim();
+    }
+    try {
+      const { error } = await sbClient.from('questions').update(patchFull).eq('id', q.id);
+      if (error) {
+        await sbClient.from('questions').update(patchFallback).eq('id', q.id);
+      }
+      window.__quizsiloPoolMetaCache = null;
+    } catch (err) {
+      console.warn('Cross-Check DB persist warning:', err?.message || err);
+    }
+  }
+
+  function stopExamBatchCrossCheck() {
+    window._examCrossCheckCancel = true;
+    showToast('info', 'กำลังหยุด Cross-Check หลังจบข้อปัจจุบัน...');
+  }
+  window.stopExamBatchCrossCheck = stopExamBatchCrossCheck;
+
+  async function startExamBatchCrossCheck() {
+    if (!currentUserProfile || (currentUserProfile.role !== 'admin' && currentUserProfile.role !== 'assistant_admin')) return;
+    if (!Array.isArray(currentQuestions) || currentQuestions.length === 0) return;
+
+    if (typeof Swal !== 'undefined' && Swal.isVisible()) Swal.close();
+
+    if (window._examCrossCheckRunning) {
+      showToast('info', 'กำลังรัน Cross-Check อยู่ในพื้นหลังแล้ว');
+      return;
+    }
+
+    const queue = [];
+    let skipped = 0;
+    currentQuestions.forEach((q, idx) => {
+      if (_isQuestionAlreadyDoubleVerified(q)) {
+        skipped++;
+      } else {
+        queue.push({ q, idx });
+      }
+    });
+
+    if (queue.length === 0) {
+      showToast('success', 'ข้อสอบทุกข้อในชุดนี้ผ่านการยืนยัน 2 ชั้น (✓✓) ครบแล้ว');
+      return;
+    }
+
+    let token = '';
+    try {
+      if (typeof sbClient !== 'undefined' && sbClient) {
+        const { data: sessData } = await sbClient.auth.getSession();
+        token = sessData?.session?.access_token || '';
+      }
+    } catch (_) {}
+
+    window._examCrossCheckRunning = true;
+    window._examCrossCheckCancel = false;
+    let done = 0;
+    let passed = 0;
+    let flagged = 0;
+    const totalToRun = queue.length;
+
+    _updateCrossCheckStatusBar({ visible: true, running: true, done: 0, total: totalToRun, passed: 0, flagged: 0, skipped });
+    showToast('info', `เริ่ม Cross-Check ${totalToRun} ข้อในพื้นหลัง (ทำข้อสอบต่อได้เลย)`);
+
+    let cursor = 0;
+    const CONCURRENCY = 2;
+
+    const worker = async () => {
+      while (cursor < queue.length && !window._examCrossCheckCancel) {
+        const job = queue[cursor++];
+        const { q, idx } = job;
+        const ccKey = q.id || `idx:${idx}`;
+        const dbAns = String(q.answer || 'ก').trim();
+
+        try {
+          const [m1, m2] = await Promise.all([
+            _callExamCrossCheckModel('google/gemini-2.5-flash-lite', q, token, false),
+            _callExamCrossCheckModel('google/gemini-3.1-flash-lite', q, token, false)
+          ]);
+
+          if (m1.answer === dbAns && m2.answer === dbAns) {
+            const bestExpl = (m2.explanation && m2.explanation.length >= (m1.explanation || '').length)
+              ? m2.explanation
+              : m1.explanation;
+            q.verifyLevel = 2;
+            q.sourceType = 'ยืนยันแล้ว (2 ชั้น)';
+            await _persistQuestionDoubleVerifyToDb(q, bestExpl);
+            window._examCrossCheckResults[ccKey] = { status: 'verified', dbAns, m1, m2 };
+            passed++;
+          } else {
+            // Escalate mismatch to Perplexity Sonar automatically (never auto-overwrite DB answer!)
+            let pplx = null;
+            try {
+              pplx = await _callExamCrossCheckModel('perplexity/sonar', q, token, true);
+            } catch (pErr) {
+              pplx = { answer: '?', explanation: `Perplexity error: ${pErr?.message || pErr}`, model: 'perplexity/sonar' };
+            }
+            window._examCrossCheckResults[ccKey] = { status: 'flagged', dbAns, m1, m2, pplx };
+            flagged++;
+          }
+        } catch (err) {
+          window._examCrossCheckResults[ccKey] = {
+            status: 'flagged',
+            dbAns,
+            error: err?.message || String(err)
+          };
+          flagged++;
+        }
+
+        done++;
+        _updateCrossCheckStatusBar({ visible: true, running: true, done, total: totalToRun, passed, flagged, skipped });
+        if (typeof updateExamSidebar === 'function') updateExamSidebar();
+        if (idx === currentQuestionIndex) {
+          if (typeof renderCurrentQuestion === 'function') renderCurrentQuestion();
+        }
+      }
+    };
+
+    try {
+      await Promise.all(Array.from({ length: Math.min(CONCURRENCY, queue.length) }, () => worker()));
+    } finally {
+      window._examCrossCheckRunning = false;
+      _updateCrossCheckStatusBar({ visible: true, running: false, done, total: totalToRun, passed, flagged, skipped });
+      if (typeof updateExamSidebar === 'function') updateExamSidebar();
+      if (typeof renderCurrentQuestion === 'function') renderCurrentQuestion();
+      showToast(
+        flagged > 0 ? 'warning' : 'success',
+        `Cross-Check เสร็จสิ้น: ผ่าน ✓✓ ${passed} ข้อ • รอตรวจ ${flagged} ข้อ`
+      );
+    }
+  }
+  window.startExamBatchCrossCheck = startExamBatchCrossCheck;
+
+  function renderQuickEditCrossCheckReport(idx) {
+    const box = document.getElementById('qe-crosscheck-report');
+    if (!box) return;
+    const q = currentQuestions && currentQuestions[idx];
+    if (!q) {
+      box.classList.add('hidden');
+      return;
+    }
+    const ccKey = q.id || `idx:${idx}`;
+    const res = window._examCrossCheckResults && window._examCrossCheckResults[ccKey];
+    if (!res) {
+      box.classList.add('hidden');
+      box.innerHTML = '';
+      return;
+    }
+
+    if (res.status === 'verified') {
+      box.className = 'rounded-2xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/80 dark:bg-emerald-950/40 p-3 space-y-1.5 text-xs';
+      box.innerHTML = `
+        <div class="flex items-center gap-1.5 font-extrabold text-emerald-800 dark:text-emerald-300">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/></svg>
+          <span>Cross-Check ผ่าน 2/2 โมเดล (เฉลย DB: ข้อ ${escapeHtml(res.dbAns)})</span>
+        </div>
+        <div class="text-[11px] text-emerald-900/80 dark:text-emerald-200/80">บันทึกยืนยัน 2 ชั้น (✓✓) และคำอธิบายลงฐานข้อมูลแล้ว</div>
+      `;
+      return;
+    }
+
+    const pplxAns = res.pplx?.answer || '?';
+    const canApplyPplx = ['ก', 'ข', 'ค', 'ง'].includes(pplxAns);
+    box.className = 'rounded-2xl border border-amber-300 dark:border-amber-700 bg-amber-50/90 dark:bg-amber-950/40 p-3 space-y-2 text-xs';
+    box.innerHTML = `
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <div class="flex items-center gap-1.5 font-extrabold text-amber-900 dark:text-amber-200">
+          <svg class="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+          <span>Cross-Check พบความขัดแย้ง (DB: ข้อ ${escapeHtml(res.dbAns)})</span>
+        </div>
+      </div>
+      ${res.error ? `<div class="text-[11px] text-rose-700 font-semibold">${escapeHtml(res.error)}</div>` : `
+        <div class="space-y-1 text-[11px] text-slate-700 dark:text-slate-200 bg-white/80 dark:bg-slate-900/60 p-2.5 rounded-xl border border-amber-200/70 dark:border-amber-800/50">
+          <div><b>Gemini 2.5 Lite:</b> ข้อ <span class="font-extrabold">${escapeHtml(res.m1?.answer || '?')}</span> — ${escapeHtml((res.m1?.explanation || '').slice(0, 140))}</div>
+          <div><b>Gemini 3.1 Lite:</b> ข้อ <span class="font-extrabold">${escapeHtml(res.m2?.answer || '?')}</span> — ${escapeHtml((res.m2?.explanation || '').slice(0, 140))}</div>
+          ${res.pplx ? `<div class="pt-1 border-t border-amber-200/60 dark:border-amber-800/50"><b class="text-indigo-700 dark:text-indigo-300">Perplexity Sonar:</b> ข้อ <span class="font-black text-indigo-700 dark:text-indigo-300">${escapeHtml(pplxAns)}</span> — ${escapeHtml(res.pplx.explanation || '-')}</div>` : ''}
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+          ${canApplyPplx ? `<button type="button" onclick="applyPerplexityToQuickEdit(${idx})" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-extrabold cursor-pointer transition">ใช้คำตอบ &amp; คำอธิบาย Perplexity (ข้อ ${escapeHtml(pplxAns)})</button>` : ''}
+          <button type="button" onclick="confirmQuickEditDoubleVerify(${idx})" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold cursor-pointer transition">✓✓ ยืนยันข้อนี้ถูกต้องแล้ว</button>
+        </div>
+      `}
+    `;
+  }
+  window.renderQuickEditCrossCheckReport = renderQuickEditCrossCheckReport;
+
+  function applyPerplexityToQuickEdit(idx) {
+    const q = currentQuestions && currentQuestions[idx];
+    if (!q) return;
+    const ccKey = q.id || `idx:${idx}`;
+    const res = window._examCrossCheckResults && window._examCrossCheckResults[ccKey];
+    if (!res || !res.pplx) return;
+
+    const ansEl = document.getElementById('qe-answer');
+    const explEl = document.getElementById('qe-explanation');
+    if (ansEl && ['ก', 'ข', 'ค', 'ง'].includes(res.pplx.answer)) {
+      ansEl.value = res.pplx.answer;
+    }
+    if (explEl && res.pplx.explanation) {
+      explEl.value = res.pplx.explanation;
+    }
+    showToast('success', `นำคำตอบ (ข้อ ${res.pplx.answer}) และคำอธิบาย Perplexity ใส่ฟอร์มแล้ว กดบันทึกได้เลย`);
+  }
+  window.applyPerplexityToQuickEdit = applyPerplexityToQuickEdit;
+
+  async function confirmQuickEditDoubleVerify(idx) {
+    const q = currentQuestions && currentQuestions[idx];
+    if (!q) return;
+    const ccKey = q.id || `idx:${idx}`;
+    const explEl = document.getElementById('qe-explanation');
+    const explVal = explEl ? String(explEl.value || '').trim() : '';
+    q.verifyLevel = 2;
+    q.sourceType = 'ยืนยันแล้ว (2 ชั้น)';
+    await _persistQuestionDoubleVerifyToDb(q, explVal);
+    window._examCrossCheckResults[ccKey] = {
+      status: 'verified',
+      dbAns: q.answer || 'ก'
+    };
+    renderQuickEditCrossCheckReport(idx);
+    if (typeof updateExamSidebar === 'function') updateExamSidebar();
+    if (typeof renderCurrentQuestion === 'function') renderCurrentQuestion();
+    showToast('success', 'ยืนยัน 2 ชั้น (✓✓) เรียบร้อยแล้ว');
+  }
+  window.confirmQuickEditDoubleVerify = confirmQuickEditDoubleVerify;
+
 
 
   // ==========================================
@@ -11832,7 +12192,8 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
                 <button type="button" id="review-cc-btn-${idx}" onclick="runAdminAiCrossCheck(${idx})"
                   class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10.5px] font-extrabold bg-indigo-50 hover:bg-indigo-600 hover:text-white text-indigo-700 border border-indigo-200 transition-all cursor-pointer"
                   title="ให้ AI 2 โมเดล (Lazy 2-Pass) ทำโจทย์แบบไม่ดูเฉลย เพื่อตรวจความแม่นยำ">
-                  <span>🤖 Cross-Check</span>
+                  <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
+                  <span>Cross-Check</span>
                 </button>
               ` : ''}
             </div>
@@ -13271,6 +13632,25 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       } catch(e) {}
     }
 
+    const isAdminOrAssistant = Boolean(
+      currentUserProfile && (currentUserProfile.role === 'admin' || currentUserProfile.role === 'assistant_admin')
+    );
+    const uncheckedCount = (currentQuestions || []).filter(
+      q => !(Number(q?.verifyLevel ?? q?.verify_level ?? 0) >= 2 || q?.sourceType === 'ยืนยันแล้ว (2 ชั้น)')
+    ).length;
+    const isRunningCc = Boolean(window._examCrossCheckRunning);
+    const adminCrossCheckBlock = isAdminOrAssistant ? `
+      <div class="pt-2 border-t border-slate-100">
+        <button type="button" onclick="startExamBatchCrossCheck()"
+          class="w-full py-2.5 px-3.5 rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 transition cursor-pointer ${uncheckedCount === 0 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm'}"
+          ${isRunningCc ? 'disabled' : ''}>
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
+          <span>${isRunningCc ? 'กำลัง Cross-Check ในพื้นหลัง...' : (uncheckedCount === 0 ? 'ทุกข้อในชุดนี้ยืนยัน 2 ชั้น (✓✓) ครบแล้ว' : `Cross-Check ทั้งชุดในพื้นหลัง (${uncheckedCount} ข้อที่ยังไม่ตรวจ)`)}</span>
+        </button>
+        <p class="text-[10.5px] text-slate-400 text-center mt-1.5">ข้ามข้อที่เป็น ✓✓ แล้ว • ตรงกัน 2/2 บันทึก ✓✓ + เฉลยอัตโนมัติ • ขัดแย้งส่งต่อ Perplexity และขึ้นธงใน Mini Grid</p>
+      </div>
+    ` : '';
+
     if (Array.isArray(sourceComp) && sourceComp.length > 0) {
       const compHtml = sourceComp.map(item => `
         <div class="flex items-center justify-between py-1.5 px-3 bg-slate-50 rounded-xl border border-slate-100 text-xs">
@@ -13298,6 +13678,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
                 ${compHtml}
               </div>
             </div>
+            ${adminCrossCheckBlock}
           </div>
         `,
         confirmButtonText: 'รับทราบ',
@@ -13314,6 +13695,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
             <div>• จำนวนข้อ: <b>${currentQuestions.length} ข้อ</b></div>
             <div>• วันที่นำเข้า: <b>${formatUploadDateTime(currentExamBatch.createdAt)}</b></div>
             <div>• สถานะการตรวจสอบ: <b>${currentExamBatch.verifiedSummary ? 'ตรวจแล้ว ' + currentExamBatch.verifiedSummary + ' ข้อ' : 'เฉลยต้นฉบับ'}</b></div>
+            ${adminCrossCheckBlock}
           </div>
         `,
         confirmButtonText: 'ปิดหน้าต่าง',
