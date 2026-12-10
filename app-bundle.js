@@ -17848,6 +17848,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       const revokeBtn = o.status === 'paid'
         ? `<button type="button" onclick="adminRevokeOrder('${escapeHtml(o.id)}', '${escapeHtml(o.order_no)}')" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer">ระงับสิทธิ์</button>`
         : '';
+      const deleteBtn = `<button type="button" onclick="adminDeleteOrder('${escapeHtml(o.id)}', '${escapeHtml(o.order_no)}', '${escapeHtml(o.status)}', ${Number(o.amount_thb || 0)})" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-700 border border-slate-200 hover:border-rose-200 font-bold cursor-pointer" title="ลบรายการนี้ออกจากระบบถาวร">ลบ</button>`;
 
       return `
         <tr class="hover:bg-slate-50/70">
@@ -17868,7 +17869,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
             ${o.reject_reason ? `<div class="text-[10px] text-rose-600">${escapeHtml(o.reject_reason)}</div>` : ''}
           </td>
           <td class="py-3 px-4 text-right">
-            <div class="inline-flex items-center gap-1.5 flex-wrap justify-end">${slipBtn}${approveBtn}${rejectBtn}${revokeBtn}</div>
+            <div class="inline-flex items-center gap-1.5 flex-wrap justify-end">${slipBtn}${approveBtn}${rejectBtn}${revokeBtn}${deleteBtn}</div>
           </td>
         </tr>
       `;
@@ -18026,6 +18027,45 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     }
   }
 
+  async function adminDeleteOrder(orderId, orderNo, status, amountThb) {
+    const isPaid = status === 'paid';
+    const res = await Swal.fire({
+      title: `ลบรายการชำระเงิน ${orderNo}?`,
+      icon: 'warning',
+      html: `
+        <div class="text-left space-y-2.5 text-xs text-slate-600">
+          <p>ยอดเงิน <b class="text-slate-900">฿${Number(amountThb || 0).toFixed(2)}</b> จะถูกลบออกจากฐานข้อมูลถาวร และระบบจะคำนวณ <b>ยอดรายได้รวม, ยอดเดือนนี้ และจำนวนผู้สมัครแพ็กเกจ</b> ใหม่ทันที</p>
+          ${isPaid ? `
+            <label class="flex items-start gap-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 cursor-pointer select-none">
+              <input id="swal-del-order-revert-sub" type="checkbox" checked class="mt-0.5 w-4 h-4 accent-rose-600 cursor-pointer">
+              <span><b>ยกเลิกสิทธิ์แพ็กเกจของบิลนี้ด้วย</b> (ถ้าผู้ใช้ไม่มีบิลอื่นที่จ่ายแล้ว จะกลับเป็น Free และหักออกจากจำนวนสมาชิก PRO)</span>
+            </label>
+          ` : ''}
+        </div>
+      `,
+      showCancelButton: true,
+      confirmButtonText: 'ยืนยันลบถาวร',
+      cancelButtonText: 'ยกเลิก',
+      confirmButtonColor: '#e11d48',
+      preConfirm: () => {
+        const cb = document.getElementById('swal-del-order-revert-sub');
+        return { revertSubscription: isPaid ? Boolean(cb && cb.checked) : false };
+      }
+    });
+    if (!res.isConfirmed) return;
+
+    try {
+      await _callAdminBillingApi('delete_order', 'POST', {
+        orderId,
+        revertSubscription: Boolean(res.value?.revertSubscription)
+      });
+      showToast('success', `ลบบิล ${orderNo} และคำนวณยอดใหม่เรียบร้อยแล้ว`);
+      loadAdminBillingOverview(true);
+    } catch (err) {
+      Swal.fire('ลบบิลไม่สำเร็จ', err?.message || '', 'error');
+    }
+  }
+
   async function adminToggleAutoApprove(checkboxEl) {
     const enabled = Boolean(checkboxEl?.checked);
     try {
@@ -18113,6 +18153,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
   window.adminApproveOrder = adminApproveOrder;
   window.adminRejectOrder = adminRejectOrder;
   window.adminRevokeOrder = adminRevokeOrder;
+  window.adminDeleteOrder = adminDeleteOrder;
   window.adminToggleAutoApprove = adminToggleAutoApprove;
   window.openAdminGrantPackageModal = openAdminGrantPackageModal;
   window.adminResetUserDailyQuota = adminResetUserDailyQuota;

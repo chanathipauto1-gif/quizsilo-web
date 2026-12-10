@@ -253,8 +253,9 @@ async function handleCreateOrder(req, res, body, authUser) {
     { headers }
   );
   const recentRows = recentRes.ok ? await recentRes.json().catch(() => []) : [];
+  const discountedBase = Math.max(0, plan.baseAmount - 1);
   const usedCents = new Set(
-    (Array.isArray(recentRows) ? recentRows : []).map(r => Math.round((Number(r.amount_thb) - plan.baseAmount) * 100))
+    (Array.isArray(recentRows) ? recentRows : []).map(r => Math.round((Number(r.amount_thb) - discountedBase) * 100))
   );
 
   let chosenCent = 0;
@@ -268,7 +269,7 @@ async function handleCreateOrder(req, res, body, authUser) {
   }
   if (!chosenCent) chosenCent = startOffset;
 
-  const amountThb = Number((plan.baseAmount + chosenCent / 100).toFixed(2));
+  const amountThb = Number((discountedBase + chosenCent / 100).toFixed(2));
   const orderNo = `QS-${getBangkokYmdCompact()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
 
   const insertRes = await fetch(`${SUPABASE_URL}/rest/v1/payment_orders`, {

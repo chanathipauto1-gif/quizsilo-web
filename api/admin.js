@@ -1161,6 +1161,85 @@ async function handleRevokeOrder(req, res, body) {
   return res.status(200).json({ success: true });
 }
 
+async function handleDeleteOrder(req, res, body) {
+  if (req.method !== 'POST') return res.status(405).json({ success: false, error: 'Method Not Allowed' });
+  const auth = await verifyAdminJwt(req);
+  if (!auth.ok) return res.status(auth.status).json({ success: false, error: auth.error });
+
+  const orderId = String(body.orderId || '').trim();
+  const revertSubscription = body.revertSubscription !== false;
+  if (!orderId) return res.status(400).json({ success: false, error: 'Missing orderId' });
+
+  const headers = getHeaders();
+  const orderRes = await fetch(`${SUPABASE_URL}/rest/v1/payment_orders?id=eq.${encodeURIComponent(orderId)}&select=*&limit=1`, { headers });
+  const orderRows = orderRes.ok ? await orderRes.json().catch(() => []) : [];
+  const order = orderRows?.[0];
+  if (!order) return res.status(404).json({ success: false, error: 'ไม่พบบิลที่ต้องการลบ' });
+
+  // 1. Clean up any linked team codes, redemptions, and teammate subscriptions
+  const tcRes = await fetch(`${SUPABASE_URL}/rest/v1/team_codes?order_id=eq.${encodeURIComponent(orderId)}&select=id`, { headers });
+  const tcRows = tcRes.ok ? await tcRes.json().catch(() => []) : [];
+  for (const tc of Array.isArray(tcRows) ? tcRows : []) {
+    await fetch(`${SUPABASE_URL}/rest/v1/team_code_redemptions?team_code_id=eq.${encodeURIComponent(tc.id)}`, {
+      method: 'DELETE',
+      headers
+    });
+    if (revertSubscription) {
+      await fetch(`${SUPABASE_URL}/rest/v1/user_subscriptions?team_code_id=eq.${encodeURIComponent(tc.id)}`, {
+        method: 'DELETE',
+        headers
+      });
+    } else {
+      await fetch(`${SUPABASE_URL}/rest/v1/user_subscriptions?team_code_id=eq.${encodeURIComponent(tc.id)}`, {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({ team_code_id: null })
+      });
+    }
+    await fetch(`${SUPABASE_URL}/rest/v1/team_codes?id=eq.${encodeURIComponent(tc.id)}`, {
+      method: 'DELETE',
+      headers
+    });
+  }
+
+  // 2. Delete the payment order row itself
+  const delRes = await fetch(`${SUPABASE_URL}/rest/v1/payment_orders?id=eq.${encodeURIComponent(orderId)}`, {
+    method: 'DELETE',
+    headers
+  });
+  if (!delRes.ok) {
+    const errTxt = await delRes.text().catch(() => '');
+    return res.status(500).json({ success: false, error: 'ลบบิลไม่สำเร็จ: ' + errTxt.slice(0, 160) });
+  }
+
+  // 3. If requested and owner has no other paid orders, remove their subscription so paid member count recalculates accurately
+  if (revertSubscription && order.user_id && order.status === 'paid') {
+    const otherPaidRes = await fetch(
+      `${SUPABASE_URL}/rest/v1/payment_orders?user_id=eq.${encodeURIComponent(order.user_id)}&status=eq.paid&select=id&limit=1`,
+      { headers }
+    );
+    const otherPaid = otherPaidRes.ok ? await otherPaidRes.json().catch(() => []) : [];
+    if (!Array.isArray(otherPaid) || otherPaid.length === 0) {
+      await fetch(`${SUPABASE_URL}/rest/v1/user_subscriptions?user_id=eq.${encodeURIComponent(order.user_id)}`, {
+        method: 'DELETE',
+        headers
+      });
+    }
+  }
+
+  // 4. Best-effort cleanup of uploaded slip image in storage
+  if (order.slip_image_path) {
+    try {
+      await fetch(`${SUPABASE_URL}/storage/v1/object/payment-slips/${encodeURI(String(order.slip_image_path))}`, {
+        method: 'DELETE',
+        headers: { apikey: SERVICE_KEY, Authorization: 'Bearer ' + SERVICE_KEY }
+      });
+    } catch (_) {}
+  }
+
+  return res.status(200).json({ success: true });
+}
+
 async function handleGrantPackage(req, res, body) {
   if (req.method !== 'POST') return res.status(405).json({ success: false, error: 'Method Not Allowed' });
   const auth = await verifyAdminJwt(req);
@@ -1357,6 +1436,7 @@ module.exports = async function handler(req, res) {
   if (op === 'approve_order') return handleApproveOrder(req, res, body);
   if (op === 'reject_order') return handleRejectOrder(req, res, body);
   if (op === 'revoke_order') return handleRevokeOrder(req, res, body);
+  if (op === 'delete_order') return handleDeleteOrder(req, res, body);
   if (op === 'grant_package') return handleGrantPackage(req, res, body);
   if (op === 'toggle_auto_approve') return handleToggleAutoApprove(req, res, body);
   if (op === 'reset_daily_quota') return handleResetDailyQuota(req, res, body);
