@@ -1414,22 +1414,40 @@
       id: '1m',
       name: 'แพ็กเกจโค้งสั้น 1 เดือน',
       duration: '30 วัน',
-      priceText: '฿149',
-      promoNote: 'เหมาะสำหรับทดลองใช้งานเต็มรูปแบบ 1 เดือน'
+      priceText: '฿99',
+      promoNote: 'เฉลี่ย ฿99/เดือน • เหมาะสำหรับทดลองใช้งานเต็มรูปแบบ 1 เดือน'
     },
     '3m': {
       id: '3m',
       name: 'แพ็กเกจติวเข้ม 3 เดือน',
       duration: '90 วัน',
-      priceText: '฿299',
-      promoNote: 'เฉลี่ย ฿100/เดือน • ซ้อมเก็บจุดอ่อนระยะกลาง'
+      priceText: '฿219',
+      promoNote: 'เฉลี่ย ฿73/เดือน • ซ้อมเก็บจุดอ่อนระยะกลาง'
     },
     '6m': {
       id: '6m',
       name: 'แพ็กเกจสอบรอบนี้ 6 เดือน (โปรโมชั่น)',
       duration: '180 วัน (ครอบคลุมถึงวันสอบ)',
-      priceText: '฿389',
-      promoNote: 'โปรโมชั่นจาก ฿590 • ครอบคลุมถึงวันสอบจริงพอดี (วันละ 2.1 บาท)'
+      priceText: '฿299',
+      promoNote: 'โปรโมชั่นจาก ฿490 (-39%) • ครอบคลุมถึงวันสอบจริงพอดี (วันละ 1.7 บาท)'
+    },
+    'duo_6m': {
+      id: 'duo_6m',
+      name: 'แพ็กเกจคู่หู 2 คน (6 เดือน)',
+      duration: '180 วัน × 2 ที่นั่ง',
+      priceText: '฿498',
+      promoNote: 'เฉลี่ยคนละ ฿249 (ประหยัดคนละ ฿50) • รับโค้ดทีม 2 ที่นั่ง',
+      isTeam: true,
+      seats: 2
+    },
+    'squad5_6m': {
+      id: 'squad5_6m',
+      name: 'แพ็กเกจยกแก๊ง 5 คน (6 เดือน)',
+      duration: '180 วัน × 5 ที่นั่ง',
+      priceText: '฿995',
+      promoNote: 'เฉลี่ยคนละ ฿199 (ประหยัดคนละ ฿100 / -33%) • รับโค้ดทีม 5 ที่นั่ง',
+      isTeam: true,
+      seats: 5
     }
   };
 
@@ -1487,6 +1505,15 @@
     const lineHref = _getValidContactHref('footer-link-line');
     const fbHref = _getValidContactHref('footer-link-facebook');
 
+    const teamExplainHtml = plan.isTeam ? `
+      <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-xs text-indigo-900 leading-relaxed">
+        <strong>ขั้นตอนแพ็กเกจทีม:</strong><br>
+        หัวหน้าทีมโอนยอดรวม 1 บิล → ระบบออกโค้ดทีม (ใช้ได้ ${plan.seats} ที่นั่ง) ให้คุณและเพื่อนอีก ${plan.seats - 1} คนล็อกอินกรอกรับสิทธิ์เข้าบัญชีส่วนตัวได้เลย
+      </div>
+    ` : '';
+
+    const accountLabel = plan.isTeam ? 'บัญชีหัวหน้าทีม (ผู้รับโค้ดทีม)' : 'บัญชีที่รับสิทธิ์';
+
     const contactLinksHtml = (lineHref || fbHref) ? `
       <div class="flex flex-wrap gap-2 pt-1">
         ${lineHref ? `<a href="${_escapePricingHtml(lineHref)}" target="_blank" rel="noopener noreferrer" class="flex-1 text-center py-2 px-3 rounded-xl bg-[#06C755] hover:opacity-90 text-white text-xs font-extrabold transition-opacity">ติดต่อผ่าน LINE Official</a>` : ''}
@@ -1507,8 +1534,10 @@
             <div class="text-[11px] font-semibold text-indigo-700">${_escapePricingHtml(plan.promoNote)}</div>
           </div>
 
+          ${teamExplainHtml}
+
           <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1 text-xs">
-            <div class="text-slate-500 font-semibold">บัญชีที่รับสิทธิ์</div>
+            <div class="text-slate-500 font-semibold">${accountLabel}</div>
             <div class="font-bold text-slate-900 break-all">${_escapePricingHtml(userEmail)}</div>
           </div>
 
@@ -1540,7 +1569,93 @@
     }
   }
 
+  async function handleRedeemTeamCode() {
+    const inputEl = document.getElementById('pricing-team-code-input');
+    const code = inputEl ? String(inputEl.value || '').trim().toUpperCase() : '';
+    if (!code) {
+      if (typeof showToast === 'function') showToast('warning', 'กรุณากรอกโค้ดทีมก่อนกดยืนยันครับ');
+      if (inputEl) inputEl.focus();
+      return;
+    }
+
+    const prof = (typeof currentUserProfile !== 'undefined') ? currentUserProfile : null;
+    const isGuest = !prof || prof.isGuest || !prof.email;
+
+    if (isGuest) {
+      const res = await Swal.fire({
+        title: 'กรุณาเข้าสู่ระบบก่อนใช้โค้ดทีม',
+        html: `
+          <div class="text-left text-xs sm:text-sm space-y-2.5 text-slate-600">
+            <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-900 font-bold">
+              โค้ดที่กรอก: ${_escapePricingHtml(code)}
+            </div>
+            <p class="leading-relaxed">กรุณาเข้าสู่ระบบด้วยบัญชี Google ก่อน เพื่อผูกสิทธิ์แพ็กเกจ 6 เดือนและเก็บสถิติข้อสอบเข้ากับบัญชีของคุณครับ</p>
+          </div>
+        `,
+        icon: 'info',
+        showCancelButton: true,
+        confirmButtonText: 'เข้าสู่ระบบด้วย Google',
+        cancelButtonText: 'ปิด',
+        confirmButtonColor: '#4f46e5'
+      });
+      if (res.isConfirmed && typeof openAuthModal === 'function') {
+        openAuthModal('signin');
+      }
+      return;
+    }
+
+    const activateMessage = `ขอเปิดสิทธิ์ด้วยโค้ดทีม: ${code} | อีเมล: ${prof.email}`;
+    const lineHref = _getValidContactHref('footer-link-line');
+    const fbHref = _getValidContactHref('footer-link-facebook');
+    const contactLinksHtml = (lineHref || fbHref) ? `
+      <div class="flex flex-wrap gap-2 pt-1">
+        ${lineHref ? `<a href="${_escapePricingHtml(lineHref)}" target="_blank" rel="noopener noreferrer" class="flex-1 text-center py-2 px-3 rounded-xl bg-[#06C755] hover:opacity-90 text-white text-xs font-extrabold transition-opacity">ติดต่อผ่าน LINE Official</a>` : ''}
+        ${fbHref ? `<a href="${_escapePricingHtml(fbHref)}" target="_blank" rel="noopener noreferrer" class="flex-1 text-center py-2 px-3 rounded-xl bg-[#1877F2] hover:opacity-90 text-white text-xs font-extrabold transition-opacity">ติดต่อผ่าน Facebook</a>` : ''}
+      </div>
+    ` : '';
+
+    const modalRes = await Swal.fire({
+      title: 'ตรวจสอบโค้ดทีม',
+      html: `
+        <div class="text-left text-xs sm:text-sm space-y-3 text-slate-700">
+          <div class="p-3.5 rounded-2xl bg-indigo-50 border border-indigo-200 space-y-1">
+            <div class="text-[11px] font-semibold text-indigo-700">โค้ดทีมที่ต้องการใช้</div>
+            <div class="text-lg font-black text-indigo-900 tracking-wider">${_escapePricingHtml(code)}</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1 text-xs">
+            <div class="text-slate-500 font-semibold">บัญชีที่จะรับสิทธิ์</div>
+            <div class="font-bold text-slate-900 break-all">${_escapePricingHtml(prof.email)}</div>
+          </div>
+          <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed">
+            <strong>ระบบตรวจสอบโค้ดทีมอัตโนมัติกำลังเตรียมเปิดใช้งาน</strong><br>
+            ระหว่างนี้สามารถคัดลอกคำขอด้านล่างส่งให้แอดมินเพื่อเปิดสิทธิ์เข้าทีมให้บัญชีนี้ได้ทันทีครับ
+          </div>
+          ${contactLinksHtml}
+        </div>
+      `,
+      icon: 'info',
+      showCancelButton: true,
+      confirmButtonText: 'คัดลอกคำขอเปิดสิทธิ์',
+      cancelButtonText: 'ปิดหน้าต่าง',
+      confirmButtonColor: '#4f46e5'
+    });
+
+    if (modalRes.isConfirmed) {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(activateMessage);
+          if (typeof showToast === 'function') showToast('success', 'คัดลอกคำขอเปิดสิทธิ์แล้ว ส่งให้แอดมินได้เลยครับ');
+        } else {
+          Swal.fire({ title: 'คัดลอกข้อความนี้', input: 'text', inputValue: activateMessage });
+        }
+      } catch (e) {
+        Swal.fire({ title: 'คัดลอกข้อความนี้', input: 'text', inputValue: activateMessage });
+      }
+    }
+  }
+
   window.handleSelectPricingPlan = handleSelectPricingPlan;
+  window.handleRedeemTeamCode = handleRedeemTeamCode;
 
   // ==========================================
   // In-Progress Exams Logic (ทำค้างไว้)
