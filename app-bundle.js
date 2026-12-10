@@ -2120,12 +2120,10 @@
     }
   }
 
-  async function handleRedeemTeamCode() {
-    const inputEl = document.getElementById('pricing-team-code-input');
-    const code = inputEl ? String(inputEl.value || '').trim().toUpperCase() : '';
+  async function _executeRedeemTeamCode(rawCode, onSuccessClearInput = null) {
+    const code = String(rawCode || '').trim().toUpperCase();
     if (!code) {
       if (typeof showToast === 'function') showToast('warning', 'กรุณากรอกโค้ดทีมก่อนกดยืนยันครับ');
-      if (inputEl) inputEl.focus();
       return;
     }
 
@@ -2157,7 +2155,7 @@
       return;
     }
 
-    Swal.fire({ title: 'กำลังตรวจสอบโค้ดทีม...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+    Swal.fire({ title: 'กำลังตรวจสอบโค้ด...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
 
     try {
       const { data } = await _callBillingApi('redeem_team_code', 'POST', { code });
@@ -2168,7 +2166,7 @@
       }
 
       try { sessionStorage.removeItem('QUIZSILO_PENDING_TEAM_CODE'); } catch {}
-      if (inputEl) inputEl.value = '';
+      if (typeof onSuccessClearInput === 'function') onSuccessClearInput();
       await _refreshSubscriptionStateAfterBilling();
       loadMyBillingSummary();
 
@@ -2176,13 +2174,13 @@
         ? new Date(data.expires_at).toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' })
         : '-';
       Swal.fire({
-        title: 'เข้าร่วมทีมสำเร็จ!',
+        title: 'เปิดสิทธิ์สำเร็จ!',
         html: `
           <div class="text-left text-xs sm:text-sm space-y-2 text-slate-700">
             <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 font-bold">
-              เปิดสิทธิ์แพ็กเกจ 6 เดือนเข้าบัญชี ${_escapePricingHtml(prof.email)} เรียบร้อยแล้ว
+              เปิดสิทธิ์แพ็กเกจเข้าบัญชี ${_escapePricingHtml(prof.email)} เรียบร้อยแล้ว
             </div>
-            <div class="text-xs text-slate-600">ที่นั่งในทีม: <b>${data.used_seats}/${data.max_seats} คน</b> • ใช้งานได้ถึงวันที่ <b>${_escapePricingHtml(expStr)}</b></div>
+            <div class="text-xs text-slate-600">ที่นั่ง: <b>${data.used_seats}/${data.max_seats} คน</b> • ใช้งานได้ถึงวันที่ <b>${_escapePricingHtml(expStr)}</b></div>
           </div>
         `,
         icon: 'success',
@@ -2190,7 +2188,57 @@
       });
     } catch (err) {
       Swal.close();
-      Swal.fire('ไม่สามารถใช้โค้ดได้', err?.message || 'กรุณาตรวจสอบโค้ดทีมอีกครั้ง', 'error');
+      Swal.fire('ไม่สามารถใช้โค้ดได้', err?.message || 'กรุณาตรวจสอบโค้ดอีกครั้ง', 'error');
+    }
+  }
+
+  async function handleRedeemTeamCode() {
+    const inputEl = document.getElementById('pricing-team-code-input');
+    const code = inputEl ? String(inputEl.value || '').trim().toUpperCase() : '';
+    if (!code) {
+      if (typeof showToast === 'function') showToast('warning', 'กรุณากรอกโค้ดทีมก่อนกดยืนยันครับ');
+      if (inputEl) inputEl.focus();
+      return;
+    }
+    await _executeRedeemTeamCode(code, () => {
+      if (inputEl) inputEl.value = '';
+    });
+  }
+
+  async function openRedeemCodeModal() {
+    let defaultCode = '';
+    try {
+      const inp = document.getElementById('pricing-team-code-input');
+      defaultCode = (inp?.value || sessionStorage.getItem('QUIZSILO_PENDING_TEAM_CODE') || '').trim().toUpperCase();
+    } catch {}
+
+    const res = await Swal.fire({
+      title: 'ใช้โค้ดทีม / โค้ดรับสิทธิ์',
+      html: '<p class="text-xs text-slate-500">กรอกโค้ดทีมจากเพื่อน (TEAM-...) หรือโค้ดแจกฟรี (GIFT-...) เพื่อเปิดสิทธิ์เข้าบัญชีของคุณทันที</p>',
+      input: 'text',
+      inputValue: defaultCode,
+      inputPlaceholder: 'เช่น TEAM-8K4M9 หรือ GIFT-XXXXXX',
+      inputAttributes: {
+        autocapitalize: 'characters',
+        style: 'text-transform: uppercase; font-weight: 800; letter-spacing: 0.05em;'
+      },
+      showCancelButton: true,
+      confirmButtonText: 'ยืนยันใช้โค้ด',
+      cancelButtonText: 'ยกเลิก',
+      confirmButtonColor: '#4f46e5',
+      customClass: { popup: 'rounded-3xl' },
+      preConfirm: (val) => {
+        const clean = String(val || '').trim().toUpperCase();
+        if (!clean) {
+          Swal.showValidationMessage('กรุณากรอกโค้ดก่อนกดยืนยันครับ');
+          return false;
+        }
+        return clean;
+      }
+    });
+
+    if (res.isConfirmed && res.value) {
+      await _executeRedeemTeamCode(res.value);
     }
   }
 
@@ -2316,6 +2364,7 @@
   window.downloadCheckoutQrPng = downloadCheckoutQrPng;
   window.copyTeamInviteLink = copyTeamInviteLink;
   window.handleRedeemTeamCode = handleRedeemTeamCode;
+  window.openRedeemCodeModal = openRedeemCodeModal;
   window.loadMyBillingSummary = loadMyBillingSummary;
   window.checkPendingTeamInviteFromUrl = checkPendingTeamInviteFromUrl;
 
