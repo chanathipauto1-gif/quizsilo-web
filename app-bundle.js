@@ -884,6 +884,9 @@
     } else {
       switchPage('library');
     }
+    if (typeof checkPendingTeamInviteFromUrl === 'function') {
+      checkPendingTeamInviteFromUrl();
+    }
   });
 
   function flushPendingGuestAttemptSync() {
@@ -1206,6 +1209,7 @@
       tabUp.classList.add(...inactiveClasses);
       if (tabDash) tabDash.classList.add(...inactiveClasses);
       if (tabAdmin && isAdminOrAssistant) tabAdmin.classList.add(...inactiveClasses);
+      if (typeof loadMyBillingSummary === 'function') loadMyBillingSummary();
     }
     if (window.lucide) lucide.createIcons();
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1682,18 +1686,109 @@
     }
   };
 
-  function _escapePricingHtml(str) {
-    return String(str || '').replace(/[&<>"']/g, function(ch) {
-      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
-    });
+  let _checkoutState = {
+    planId: '',
+    order: null,
+    slipBase64: ''
+  };
+
+  async function _callBillingApi(op, method = 'GET', body = null) {
+    let token = '';
+    if (typeof getSupabaseAccessToken === 'function') {
+      token = await getSupabaseAccessToken();
+    } else if (typeof sbClient !== 'undefined' && sbClient?.auth?.getSession) {
+      const { data } = await sbClient.auth.getSession();
+      token = data?.session?.access_token || '';
+    }
+    if (!token) {
+      throw new Error('กรุณาเข้าสู่ระบบด้วยบัญชี Google ก่อนดำเนินการครับ');
+    }
+
+    const opts = {
+      method,
+      headers: {
+        Authorization: 'Bearer ' + token
+      }
+    };
+    if (method !== 'GET' && body !== null) {
+      opts.headers['Content-Type'] = 'application/json';
+      opts.body = JSON.stringify(body);
+    }
+
+    const resp = await fetch(`/api/billing?op=${encodeURIComponent(op)}`, opts);
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok && data?.status !== 'rejected') {
+      throw new Error(data?.error || `Billing API Error HTTP ${resp.status}`);
+    }
+    return { statusCode: resp.status, data };
   }
 
-  function _getValidContactHref(elId) {
-    const el = document.getElementById(elId);
-    if (!el) return '';
-    const href = (el.getAttribute('href') || '').trim();
-    if (!href || href === '#' || href.startsWith('javascript:')) return '';
-    return href;
+  async function _refreshSubscriptionStateAfterBilling() {
+    try {
+      const prof = (typeof currentUserProfile !== 'undefined') ? currentUserProfile : null;
+      if (!prof || prof.isGuest || !prof.uuid) return;
+      if (typeof AuthService !== 'undefined' && typeof AuthService.resolveSubscriptionAndUsage === 'function') {
+        const res = await AuthService.resolveSubscriptionAndUsage(prof.uuid);
+        if (res?.subscription) prof.subscription = res.subscription;
+        if (res?.dailyUsage) prof.dailyUsage = res.dailyUsage;
+        try {
+          localStorage.setItem('quizsilo_active_profile', JSON.stringify(prof));
+        } catch {}
+      }
+      if (typeof updateNavbarProfile === 'function') updateNavbarProfile();
+      if (typeof updateUserTierAndQuotaUI === 'function') updateUserTierAndQuotaUI();
+    } catch {}
+  }
+
+  function openCheckoutModal(planId) {
+    const plan = PRICING_PLANS[planId];
+    const modal = document.getElementById('modal-checkout-dialog');
+    if (!plan || !modal) return;
+
+    _checkoutState = { planId, order: null, slipBase64: '' };
+
+    const titleEl = document.getElementById('checkout-plan-title');
+    const subEl = document.getElementById('checkout-plan-subtitle');
+    const priceEl = document.getElementById('checkout-step1-price');
+    const badgeEl = document.getElementById('checkout-step1-badge');
+    const teamNoteEl = document.getElementById('checkout-step1-team-note');
+    const payerInput = document.getElementById('checkout-payer-name');
+
+    if (titleEl) titleEl.textContent = plan.name;
+    if (subEl) subEl.textContent = plan.promoNote;
+    if (priceEl) priceEl.textContent = plan.priceText;
+    if (badgeEl) badgeEl.textContent = plan.duration;
+    if (teamNoteEl) {
+      if (plan.isTeam) teamNoteEl.classList.remove('hidden');
+      else teamNoteEl.classList.add('hidden');
+    }
+    if (payerInput) {
+      let lastPayer = '';
+      try { lastPayer = localStorage.getItem('QUIZSILO_LAST_PAYER_NAME') || ''; } catch {}
+      payerInput.value = lastPayer;
+    }
+
+    const slipInput = document.getElementById('checkout-slip-input');
+    const slipFileName = document.getElementById('checkout-slip-filename');
+    const slipWrap = document.getElementById('checkout-slip-preview-wrap');
+    const slipBtn = document.getElementById('btn-checkout-verify-slip');
+    if (slipInput) slipInput.value = '';
+    if (slipFileName) slipFileName.textContent = 'คลิกเลือกรูปสลิป (JPG / PNG)';
+    if (slipWrap) slipWrap.classList.add('hidden');
+    if (slipBtn) slipBtn.disabled = true;
+
+    document.getElementById('checkout-step-1')?.classList.remove('hidden');
+    document.getElementById('checkout-step-2')?.classList.add('hidden');
+    document.getElementById('checkout-step-3')?.classList.add('hidden');
+
+    modal.classList.remove('hidden');
+    if (window.lucide) lucide.createIcons();
+    if (payerInput) setTimeout(() => payerInput.focus(), 100);
+  }
+
+  function closeCheckoutModal() {
+    const modal = document.getElementById('modal-checkout-dialog');
+    if (modal) modal.classList.add('hidden');
   }
 
   async function handleSelectPricingPlan(planId) {
@@ -1712,91 +1807,262 @@
               <div class="font-extrabold text-sm">${_escapePricingHtml(plan.priceText)} <span class="text-xs font-semibold">/ ${_escapePricingHtml(plan.duration)}</span></div>
               <div class="text-xs mt-0.5 text-brand-700">${_escapePricingHtml(plan.promoNote)}</div>
             </div>
-            <p class="leading-relaxed">กรุณาเข้าสู่ระบบด้วยบัญชี Google ก่อน เพื่อผูกสิทธิ์แพ็กเกจและเก็บสถิติข้อสอบเข้ากับบัญชีของคุณครับ</p>
+            <p class="leading-relaxed">กรุณาเข้าสู่ระบบด้วยบัญชี Google ก่อน เพื่อสร้าง QR ชำระเงินและเปิดสิทธิ์เข้าบัญชีของคุณอัตโนมัติครับ</p>
           </div>
         `,
         icon: 'info',
         showCancelButton: true,
-        showDenyButton: true,
         confirmButtonText: 'เข้าสู่ระบบด้วย Google',
-        denyButtonText: 'ดูรายละเอียดการชำระเงิน',
         cancelButtonText: 'ปิด',
-        confirmButtonColor: '#4f46e5',
-        denyButtonColor: '#0f172a'
+        confirmButtonColor: '#4f46e5'
       });
       if (res.isConfirmed && typeof openAuthModal === 'function') {
         openAuthModal('signin');
-        return;
       }
-      if (!res.isDenied) return;
+      return;
     }
 
-    const userEmail = (!isGuest && prof.email) ? prof.email : '(กรุณาระบุอีเมลที่ใช้ล็อกอิน QuizSilo)';
-    const orderMessage = `แจ้งสมัครแพ็กเกจ QuizSilo: ${plan.name} (${plan.priceText} / ${plan.duration}) | อีเมลบัญชี: ${userEmail}`;
-    const lineHref = _getValidContactHref('footer-link-line');
-    const fbHref = _getValidContactHref('footer-link-facebook');
+    openCheckoutModal(planId);
+  }
 
-    const teamExplainHtml = plan.isTeam ? `
-      <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-xs text-indigo-900 leading-relaxed">
-        <strong>ขั้นตอนแพ็กเกจทีม:</strong><br>
-        หัวหน้าทีมโอนยอดรวม 1 บิล → ระบบออกโค้ดทีม (ใช้ได้ ${plan.seats} ที่นั่ง) ให้คุณและเพื่อนอีก ${plan.seats - 1} คนล็อกอินกรอกรับสิทธิ์เข้าบัญชีส่วนตัวได้เลย
-      </div>
-    ` : '';
+  async function submitCheckoutCreateOrder() {
+    const payerInput = document.getElementById('checkout-payer-name');
+    const payerName = payerInput ? payerInput.value.trim() : '';
+    if (payerName.length < 2) {
+      if (typeof showToast === 'function') showToast('warning', 'กรุณาระบุชื่อ-นามสกุลบัญชีผู้โอนเงินก่อนสร้าง QR ครับ');
+      if (payerInput) payerInput.focus();
+      return;
+    }
 
-    const accountLabel = plan.isTeam ? 'บัญชีหัวหน้าทีม (ผู้รับโค้ดทีม)' : 'บัญชีที่รับสิทธิ์';
+    try { localStorage.setItem('QUIZSILO_LAST_PAYER_NAME', payerName); } catch {}
 
-    const contactLinksHtml = (lineHref || fbHref) ? `
-      <div class="flex flex-wrap gap-2 pt-1">
-        ${lineHref ? `<a href="${_escapePricingHtml(lineHref)}" target="_blank" rel="noopener noreferrer" class="flex-1 text-center py-2 px-3 rounded-xl bg-[#06C755] hover:opacity-90 text-white text-xs font-extrabold transition-opacity">ติดต่อผ่าน LINE Official</a>` : ''}
-        ${fbHref ? `<a href="${_escapePricingHtml(fbHref)}" target="_blank" rel="noopener noreferrer" class="flex-1 text-center py-2 px-3 rounded-xl bg-[#1877F2] hover:opacity-90 text-white text-xs font-extrabold transition-opacity">ติดต่อผ่าน Facebook</a>` : ''}
-      </div>
-    ` : '';
+    const btn = document.getElementById('btn-checkout-create-order');
+    const origHtml = btn ? btn.innerHTML : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>กำลังสร้าง QR PromptPay...</span>';
+      if (window.lucide) lucide.createIcons();
+    }
 
-    const summaryRes = await Swal.fire({
-      title: 'สรุปแพ็กเกจที่เลือก',
-      html: `
-        <div class="text-left text-xs sm:text-sm space-y-3 text-slate-700">
-          <div class="p-3.5 rounded-2xl bg-brand-50/80 border border-brand-200 space-y-1">
-            <div class="font-black text-slate-900 text-sm">${_escapePricingHtml(plan.name)}</div>
-            <div class="flex items-baseline gap-1.5">
-              <span class="text-xl font-black text-brand-700">${_escapePricingHtml(plan.priceText)}</span>
-              <span class="text-xs font-semibold text-slate-600">/ ${_escapePricingHtml(plan.duration)}</span>
-            </div>
-            <div class="text-[11px] font-semibold text-indigo-700">${_escapePricingHtml(plan.promoNote)}</div>
-          </div>
-
-          ${teamExplainHtml}
-
-          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1 text-xs">
-            <div class="text-slate-500 font-semibold">${accountLabel}</div>
-            <div class="font-bold text-slate-900 break-all">${_escapePricingHtml(userEmail)}</div>
-          </div>
-
-          <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed">
-            <strong>ระบบชำระเงินอัตโนมัติ (PromptPay / บัตร) กำลังจะเปิดเร็วๆ นี้</strong><br>
-            ระหว่างนี้สามารถคัดลอกข้อความด้านล่างส่งให้แอดมินเพื่อเปิดสิทธิ์ใช้งานได้ทันทีครับ
-          </div>
-          ${contactLinksHtml}
-        </div>
-      `,
-      icon: 'success',
-      showCancelButton: true,
-      confirmButtonText: 'คัดลอกข้อความแจ้งสมัคร',
-      cancelButtonText: 'ปิดหน้าต่าง',
-      confirmButtonColor: '#4f46e5'
-    });
-
-    if (summaryRes.isConfirmed) {
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          await navigator.clipboard.writeText(orderMessage);
-          if (typeof showToast === 'function') showToast('success', 'คัดลอกรายละเอียดแพ็กเกจแล้ว ส่งให้แอดมินได้เลยครับ');
-        } else {
-          Swal.fire({ title: 'คัดลอกข้อความนี้', input: 'text', inputValue: orderMessage });
-        }
-      } catch (e) {
-        Swal.fire({ title: 'คัดลอกข้อความนี้', input: 'text', inputValue: orderMessage });
+    try {
+      const { data } = await _callBillingApi('create_order', 'POST', {
+        planCode: _checkoutState.planId,
+        payerName
+      });
+      if (!data?.ok || !data?.order) {
+        throw new Error(data?.error || 'ไม่สามารถสร้างคำสั่งซื้อได้');
       }
+
+      const order = data.order;
+      _checkoutState.order = order;
+
+      const amtEl = document.getElementById('checkout-exact-amount');
+      const ordNoEl = document.getElementById('checkout-order-no-label');
+      if (amtEl) amtEl.textContent = `฿${Number(order.amountThb).toFixed(2)}`;
+      if (ordNoEl) ordNoEl.textContent = `Order: ${order.orderNo} • ผู้โอน: ${order.payerName}`;
+
+      const canvasEl = document.getElementById('checkout-qr-canvas');
+      const fallbackImg = document.getElementById('checkout-qr-fallback');
+      if (canvasEl && typeof window.QRCode !== 'undefined' && typeof window.QRCode.toCanvas === 'function') {
+        canvasEl.classList.remove('hidden');
+        if (fallbackImg) fallbackImg.classList.add('hidden');
+        await new Promise((resolve, reject) => {
+          window.QRCode.toCanvas(canvasEl, order.promptPayPayload, { width: 220, margin: 1 }, (err) => {
+            if (err) reject(err);
+            else resolve();
+          });
+        });
+      } else if (fallbackImg) {
+        if (canvasEl) canvasEl.classList.add('hidden');
+        fallbackImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(order.promptPayPayload)}`;
+        fallbackImg.classList.remove('hidden');
+      }
+
+      document.getElementById('checkout-step-1')?.classList.add('hidden');
+      document.getElementById('checkout-step-2')?.classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    } catch (err) {
+      Swal.fire('ไม่สามารถสร้าง QR ได้', err?.message || 'กรุณาลองใหม่อีกครั้ง', 'error');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+        if (window.lucide) lucide.createIcons();
+      }
+    }
+  }
+
+  function _compressSlipImageToBase64(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('ไม่สามารถอ่านไฟล์รูปภาพได้'));
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('ไฟล์รูปภาพไม่ถูกต้อง'));
+        img.onload = () => {
+          const maxW = 1000;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxW) {
+            h = Math.round((h * maxW) / w);
+            w = maxW;
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/jpeg', 0.82));
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function handleCheckoutSlipFileChange(evt) {
+    const file = evt?.target?.files?.[0];
+    if (!file) return;
+    const filenameEl = document.getElementById('checkout-slip-filename');
+    const previewWrap = document.getElementById('checkout-slip-preview-wrap');
+    const previewImg = document.getElementById('checkout-slip-preview');
+    const submitBtn = document.getElementById('btn-checkout-verify-slip');
+
+    try {
+      const compressed = await _compressSlipImageToBase64(file);
+      _checkoutState.slipBase64 = compressed;
+      if (filenameEl) filenameEl.textContent = `เลือกไฟล์แล้ว: ${file.name}`;
+      if (previewImg) previewImg.src = compressed;
+      if (previewWrap) previewWrap.classList.remove('hidden');
+      if (submitBtn) submitBtn.disabled = false;
+    } catch (err) {
+      _checkoutState.slipBase64 = '';
+      if (submitBtn) submitBtn.disabled = true;
+      Swal.fire('ไฟล์ไม่ถูกต้อง', err?.message || 'กรุณาเลือกไฟล์รูป JPG หรือ PNG', 'warning');
+    }
+  }
+
+  async function submitCheckoutVerifySlip() {
+    if (!_checkoutState.order?.id || !_checkoutState.slipBase64) {
+      if (typeof showToast === 'function') showToast('warning', 'กรุณาแนบรูปสลิปก่อนกดตรวจสอบครับ');
+      return;
+    }
+
+    const btn = document.getElementById('btn-checkout-verify-slip');
+    const origHtml = btn ? btn.innerHTML : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>AI กำลังตรวจสอบสลิป...</span>';
+      if (window.lucide) lucide.createIcons();
+    }
+
+    try {
+      const { data } = await _callBillingApi('verify_slip', 'POST', {
+        orderId: _checkoutState.order.id,
+        slipBase64: _checkoutState.slipBase64
+      });
+
+      if (data?.status === 'rejected' || !data?.ok) {
+        Swal.fire('ตรวจสลิปไม่ผ่าน', data?.error || 'กรุณาตรวจสอบรูปสลิปแล้วอัปโหลดใหม่อีกครั้ง', 'error');
+        if (btn) btn.disabled = false;
+        return;
+      }
+
+      const resultBox = document.getElementById('checkout-result-content');
+      if (data.status === 'paid') {
+        await _refreshSubscriptionStateAfterBilling();
+        loadMyBillingSummary();
+
+        const expDateStr = data.expiresAt
+          ? new Date(data.expiresAt).toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' })
+          : '-';
+
+        const teamHtml = data.teamCode ? `
+          <div class="p-4 rounded-2xl bg-indigo-50 border border-indigo-200 space-y-2.5 text-center">
+            <div class="text-xs font-extrabold text-indigo-800">โค้ดทีมสำหรับเพื่อน (${data.teamCode.usedSeats}/${data.teamCode.maxSeats} ที่นั่ง)</div>
+            <div class="text-2xl font-black tracking-widest text-indigo-950 select-all">${_escapePricingHtml(data.teamCode.code)}</div>
+            <div class="flex flex-wrap gap-2 justify-center">
+              <button type="button" onclick="copyTeamInviteLink('${_escapePricingHtml(data.teamCode.code)}')" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-extrabold cursor-pointer">
+                คัดลอกลิงก์ชวนเพื่อน
+              </button>
+            </div>
+            <p class="text-[11px] text-indigo-700">ส่งโค้ดหรือลิงก์นี้ให้เพื่อนล็อกอิน Google กรอกรับสิทธิ์ 6 เดือนเข้าบัญชีส่วนตัวได้เลย (หมดอายุพร้อมกันวันที่ ${_escapePricingHtml(expDateStr)})</p>
+          </div>
+        ` : '';
+
+        if (resultBox) {
+          resultBox.innerHTML = `
+            <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-center space-y-1.5">
+              <div class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-emerald-600 text-white mx-auto">
+                <i data-lucide="check" class="w-5 h-5"></i>
+              </div>
+              <div class="text-base font-black text-emerald-900">เปิดสิทธิ์สมาชิกเรียบร้อยแล้ว!</div>
+              <div class="text-xs font-bold text-emerald-700">${_escapePricingHtml(data.planName || '')} • ใช้งานได้ถึง ${_escapePricingHtml(expDateStr)}</div>
+            </div>
+            ${teamHtml}
+          `;
+        }
+      } else {
+        loadMyBillingSummary();
+        if (resultBox) {
+          resultBox.innerHTML = `
+            <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-center space-y-1.5">
+              <div class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-amber-500 text-white mx-auto">
+                <i data-lucide="clock" class="w-5 h-5"></i>
+              </div>
+              <div class="text-base font-black text-amber-900">ได้รับสลิปเรียบร้อยแล้ว</div>
+              <p class="text-xs text-amber-800 leading-relaxed">${_escapePricingHtml(data.message || 'ส่งเข้าคิวให้แอดมินตรวจสอบและเปิดสิทธิ์ให้เร็วที่สุดครับ')} (Order: ${_escapePricingHtml(data.orderNo || '')})</p>
+            </div>
+          `;
+        }
+      }
+
+      document.getElementById('checkout-step-2')?.classList.add('hidden');
+      document.getElementById('checkout-step-3')?.classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    } catch (err) {
+      Swal.fire('เกิดข้อผิดพลาด', err?.message || 'ไม่สามารถตรวจสอบสลิปได้', 'error');
+      if (btn) btn.disabled = false;
+    } finally {
+      if (btn) {
+        btn.innerHTML = origHtml;
+        if (window.lucide) lucide.createIcons();
+      }
+    }
+  }
+
+  async function copyCheckoutPromptPay() {
+    try {
+      await navigator.clipboard.writeText('0963926516');
+      if (typeof showToast === 'function') showToast('success', 'คัดลอกเบอร์พร้อมเพย์ 0963926516 แล้วครับ');
+    } catch {
+      if (typeof showToast === 'function') showToast('info', 'เบอร์พร้อมเพย์: 0963926516');
+    }
+  }
+
+  function downloadCheckoutQrPng() {
+    const canvasEl = document.getElementById('checkout-qr-canvas');
+    if (canvasEl && !canvasEl.classList.contains('hidden')) {
+      const link = document.createElement('a');
+      link.download = `QuizSilo-PromptPay-${_checkoutState.order?.orderNo || 'QR'}.png`;
+      link.href = canvasEl.toDataURL('image/png');
+      link.click();
+      return;
+    }
+    const fallbackImg = document.getElementById('checkout-qr-fallback');
+    if (fallbackImg && fallbackImg.src) {
+      window.open(fallbackImg.src, '_blank', 'noopener');
+    }
+  }
+
+  async function copyTeamInviteLink(code) {
+    const url = `${window.location.origin}/?team=${encodeURIComponent(code)}`;
+    const text = `เข้าร่วมแก๊งเตรียมสอบ QuizSilo แพ็กเกจ 6 เดือนกับเรา! คลิกลิงก์: ${url} หรือกรอกโค้ดทีม: ${code}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      if (typeof showToast === 'function') showToast('success', `คัดลอกลิงก์และโค้ด ${code} แล้ว ส่งเข้าแชทกลุ่มได้เลยครับ`);
+    } catch {
+      Swal.fire({ title: 'คัดลอกลิงก์ชวนเพื่อน', input: 'text', inputValue: text });
     }
   }
 
@@ -1808,6 +2074,8 @@
       if (inputEl) inputEl.focus();
       return;
     }
+
+    try { sessionStorage.setItem('QUIZSILO_PENDING_TEAM_CODE', code); } catch {}
 
     const prof = (typeof currentUserProfile !== 'undefined') ? currentUserProfile : null;
     const isGuest = !prof || prof.isGuest || !prof.email;
@@ -1835,58 +2103,164 @@
       return;
     }
 
-    const activateMessage = `ขอเปิดสิทธิ์ด้วยโค้ดทีม: ${code} | อีเมล: ${prof.email}`;
-    const lineHref = _getValidContactHref('footer-link-line');
-    const fbHref = _getValidContactHref('footer-link-facebook');
-    const contactLinksHtml = (lineHref || fbHref) ? `
-      <div class="flex flex-wrap gap-2 pt-1">
-        ${lineHref ? `<a href="${_escapePricingHtml(lineHref)}" target="_blank" rel="noopener noreferrer" class="flex-1 text-center py-2 px-3 rounded-xl bg-[#06C755] hover:opacity-90 text-white text-xs font-extrabold transition-opacity">ติดต่อผ่าน LINE Official</a>` : ''}
-        ${fbHref ? `<a href="${_escapePricingHtml(fbHref)}" target="_blank" rel="noopener noreferrer" class="flex-1 text-center py-2 px-3 rounded-xl bg-[#1877F2] hover:opacity-90 text-white text-xs font-extrabold transition-opacity">ติดต่อผ่าน Facebook</a>` : ''}
-      </div>
-    ` : '';
+    Swal.fire({ title: 'กำลังตรวจสอบโค้ดทีม...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
 
-    const modalRes = await Swal.fire({
-      title: 'ตรวจสอบโค้ดทีม',
-      html: `
-        <div class="text-left text-xs sm:text-sm space-y-3 text-slate-700">
-          <div class="p-3.5 rounded-2xl bg-indigo-50 border border-indigo-200 space-y-1">
-            <div class="text-[11px] font-semibold text-indigo-700">โค้ดทีมที่ต้องการใช้</div>
-            <div class="text-lg font-black text-indigo-900 tracking-wider">${_escapePricingHtml(code)}</div>
-          </div>
-          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1 text-xs">
-            <div class="text-slate-500 font-semibold">บัญชีที่จะรับสิทธิ์</div>
-            <div class="font-bold text-slate-900 break-all">${_escapePricingHtml(prof.email)}</div>
-          </div>
-          <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed">
-            <strong>ระบบตรวจสอบโค้ดทีมอัตโนมัติกำลังเตรียมเปิดใช้งาน</strong><br>
-            ระหว่างนี้สามารถคัดลอกคำขอด้านล่างส่งให้แอดมินเพื่อเปิดสิทธิ์เข้าทีมให้บัญชีนี้ได้ทันทีครับ
-          </div>
-          ${contactLinksHtml}
-        </div>
-      `,
-      icon: 'info',
-      showCancelButton: true,
-      confirmButtonText: 'คัดลอกคำขอเปิดสิทธิ์',
-      cancelButtonText: 'ปิดหน้าต่าง',
-      confirmButtonColor: '#4f46e5'
-    });
-
-    if (modalRes.isConfirmed) {
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          await navigator.clipboard.writeText(activateMessage);
-          if (typeof showToast === 'function') showToast('success', 'คัดลอกคำขอเปิดสิทธิ์แล้ว ส่งให้แอดมินได้เลยครับ');
-        } else {
-          Swal.fire({ title: 'คัดลอกข้อความนี้', input: 'text', inputValue: activateMessage });
-        }
-      } catch (e) {
-        Swal.fire({ title: 'คัดลอกข้อความนี้', input: 'text', inputValue: activateMessage });
+    try {
+      const { data } = await _callBillingApi('redeem_team_code', 'POST', { code });
+      Swal.close();
+      if (!data?.ok) {
+        Swal.fire('ไม่สามารถใช้โค้ดได้', data?.error || 'โค้ดไม่ถูกต้องหรือเต็มแล้ว', 'error');
+        return;
       }
+
+      try { sessionStorage.removeItem('QUIZSILO_PENDING_TEAM_CODE'); } catch {}
+      if (inputEl) inputEl.value = '';
+      await _refreshSubscriptionStateAfterBilling();
+      loadMyBillingSummary();
+
+      const expStr = data.expires_at
+        ? new Date(data.expires_at).toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' })
+        : '-';
+      Swal.fire({
+        title: 'เข้าร่วมทีมสำเร็จ!',
+        html: `
+          <div class="text-left text-xs sm:text-sm space-y-2 text-slate-700">
+            <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 font-bold">
+              เปิดสิทธิ์แพ็กเกจ 6 เดือนเข้าบัญชี ${_escapePricingHtml(prof.email)} เรียบร้อยแล้ว
+            </div>
+            <div class="text-xs text-slate-600">ที่นั่งในทีม: <b>${data.used_seats}/${data.max_seats} คน</b> • ใช้งานได้ถึงวันที่ <b>${_escapePricingHtml(expStr)}</b></div>
+          </div>
+        `,
+        icon: 'success',
+        confirmButtonColor: '#4f46e5'
+      });
+    } catch (err) {
+      Swal.close();
+      Swal.fire('ไม่สามารถใช้โค้ดได้', err?.message || 'กรุณาตรวจสอบโค้ดทีมอีกครั้ง', 'error');
     }
   }
 
+  async function loadMyBillingSummary() {
+    const slot = document.getElementById('my-billing-summary-slot');
+    if (!slot) return;
+    const prof = (typeof currentUserProfile !== 'undefined') ? currentUserProfile : null;
+    if (!prof || prof.isGuest || !prof.email) {
+      slot.classList.add('hidden');
+      slot.innerHTML = '';
+      return;
+    }
+
+    try {
+      const { data } = await _callBillingApi('my_billing', 'GET');
+      if (!data?.ok) return;
+
+      const sub = data.subscription;
+      const tier = getUserTierInfo(prof);
+      const ownedTeams = Array.isArray(data.ownedTeamCodes) ? data.ownedTeamCodes : [];
+      const orders = Array.isArray(data.orders) ? data.orders : [];
+
+      if (!sub && ownedTeams.length === 0 && orders.length === 0 && !tier.isPaidActive) {
+        slot.classList.add('hidden');
+        slot.innerHTML = '';
+        return;
+      }
+
+      const expText = sub?.expires_at
+        ? new Date(sub.expires_at).toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' })
+        : '-';
+
+      const teamsHtml = ownedTeams.map(tc => `
+        <div class="p-3 rounded-xl bg-indigo-50/80 border border-indigo-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+          <div>
+            <div class="font-black text-indigo-950">โค้ดทีม: <span class="tracking-wider select-all">${_escapePricingHtml(tc.code)}</span></div>
+            <div class="text-[11px] text-indigo-700 font-semibold">ใช้ไปแล้ว ${tc.used_seats}/${tc.max_seats} ที่นั่ง • หมดอายุพร้อมทีม ${tc.team_expires_at ? new Date(tc.team_expires_at).toLocaleDateString('th-TH') : '-'}</div>
+          </div>
+          <button type="button" onclick="copyTeamInviteLink('${_escapePricingHtml(tc.code)}')" class="shrink-0 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-[11px] font-bold cursor-pointer">
+            คัดลอกลิงก์ชวนเพื่อน
+          </button>
+        </div>
+      `).join('');
+
+      const ordersHtml = orders.slice(0, 3).map(o => {
+        const stBadge = o.status === 'paid'
+          ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">ชำระแล้ว</span>'
+          : o.status === 'pending_review'
+            ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">รอแอดมินตรวจ</span>'
+            : o.status === 'rejected'
+              ? '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold">ไม่ผ่าน</span>'
+              : '<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-bold">รอโอน</span>';
+        return `
+          <div class="flex items-center justify-between gap-2 text-[11px] py-1.5 border-t border-slate-100">
+            <span class="font-mono text-slate-600">${_escapePricingHtml(o.order_no)} (${_escapePricingHtml(o.plan_code)})</span>
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-slate-800">฿${Number(o.amount_thb).toFixed(2)}</span>
+              ${stBadge}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      slot.innerHTML = `
+        <div class="bg-white rounded-3xl border border-brand-200/90 shadow-xs p-4 sm:p-5 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${tier.badgeCls}">${_escapePricingHtml(tier.badgeText)}</span>
+              <span class="text-xs font-bold text-slate-700">${tier.isPaidActive ? `ใช้งานได้ถึง ${_escapePricingHtml(expText)}` : 'แพ็กเกจฟรี'}</span>
+            </div>
+            <span class="text-[11px] text-slate-500 font-semibold">${_escapePricingHtml(prof.email)}</span>
+          </div>
+          ${teamsHtml}
+          ${ordersHtml ? `<div class="pt-1">${ordersHtml}</div>` : ''}
+        </div>
+      `;
+      slot.classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    } catch {
+      slot.classList.add('hidden');
+    }
+  }
+
+  function checkPendingTeamInviteFromUrl() {
+    try {
+      const params = new URLSearchParams(window.location.search || '');
+      const urlTeam = (params.get('team') || '').trim().toUpperCase();
+      let pendingCode = urlTeam;
+      if (urlTeam) {
+        sessionStorage.setItem('QUIZSILO_PENDING_TEAM_CODE', urlTeam);
+      } else {
+        pendingCode = (sessionStorage.getItem('QUIZSILO_PENDING_TEAM_CODE') || '').trim().toUpperCase();
+      }
+      if (!pendingCode) return;
+
+      const inputEl = document.getElementById('pricing-team-code-input');
+      if (inputEl && !inputEl.value) {
+        inputEl.value = pendingCode;
+      }
+      if (urlTeam && typeof switchPage === 'function') {
+        switchPage('pricing');
+        setTimeout(() => {
+          const inp = document.getElementById('pricing-team-code-input');
+          if (inp) {
+            inp.value = pendingCode;
+            inp.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        }, 250);
+      }
+    } catch {}
+  }
+
+  window.openCheckoutModal = openCheckoutModal;
+  window.closeCheckoutModal = closeCheckoutModal;
   window.handleSelectPricingPlan = handleSelectPricingPlan;
+  window.submitCheckoutCreateOrder = submitCheckoutCreateOrder;
+  window.handleCheckoutSlipFileChange = handleCheckoutSlipFileChange;
+  window.submitCheckoutVerifySlip = submitCheckoutVerifySlip;
+  window.copyCheckoutPromptPay = copyCheckoutPromptPay;
+  window.downloadCheckoutQrPng = downloadCheckoutQrPng;
+  window.copyTeamInviteLink = copyTeamInviteLink;
   window.handleRedeemTeamCode = handleRedeemTeamCode;
+  window.loadMyBillingSummary = loadMyBillingSummary;
+  window.checkPendingTeamInviteFromUrl = checkPendingTeamInviteFromUrl;
 
   // ==========================================
   // In-Progress Exams Logic (ทำค้างไว้)

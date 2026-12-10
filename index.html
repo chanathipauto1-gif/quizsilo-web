@@ -37,6 +37,8 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   <!-- SweetAlert2 -->
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <!-- QR Code Generator (for PromptPay QR Rendering) -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
   <!-- KaTeX (Math Formula Rendering) -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
@@ -136,7 +138,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 10.12.21.00</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 10.12.21.20</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 dark:text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -3125,6 +3127,9 @@
     </p>
   </div>
 
+  <!-- My Billing / Active Subscription / Team Codes Slot (Logged-in users) -->
+  <div id="my-billing-summary-slot" class="hidden"></div>
+
   <!-- 3 Paid Packages Grid (Hero 6-month shows first on mobile via order-1, rightmost on desktop via lg:order-3) -->
   <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5 items-stretch pt-1">
 
@@ -3486,6 +3491,117 @@
   </div>
 
 </section>
+
+<!-- ================= Modal: Checkout & PromptPay Slip Verification ================= -->
+<div id="modal-checkout-dialog" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
+  <div class="relative bg-white rounded-3xl max-w-lg w-full border border-slate-200 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+    <!-- Close Button -->
+    <button type="button" onclick="closeCheckoutModal()" class="absolute top-4 right-4 p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-colors cursor-pointer z-10" title="ปิดหน้าต่าง">
+      <i data-lucide="x" class="w-5 h-5"></i>
+    </button>
+
+    <!-- Header -->
+    <div class="pt-6 pb-4 px-5 sm:px-7 bg-gradient-to-b from-brand-50/80 via-white to-white border-b border-slate-100 space-y-1">
+      <div class="flex items-center gap-2">
+        <span class="w-8 h-8 rounded-xl bg-brand-600 text-white flex items-center justify-center shrink-0">
+          <i data-lucide="qr-code" class="w-4 h-4"></i>
+        </span>
+        <div class="min-w-0">
+          <h3 id="checkout-plan-title" class="text-base sm:text-lg font-black text-slate-900 truncate">ชำระเงินสมัครแพ็กเกจ</h3>
+          <p id="checkout-plan-subtitle" class="text-[11px] sm:text-xs font-semibold text-brand-700 truncate">พร้อมเพย์ QR อัตโนมัติ</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="p-5 sm:p-7 space-y-4 max-h-[78vh] overflow-y-auto custom-scrollbar">
+      <!-- STEP 1: Enter Payer Name -->
+      <div id="checkout-step-1" class="space-y-4">
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/90 flex items-center justify-between gap-3">
+          <div>
+            <div class="text-[11px] font-semibold text-slate-500">ยอดแพ็กเกจ</div>
+            <div id="checkout-step1-price" class="text-2xl font-black text-slate-900">฿299</div>
+          </div>
+          <div id="checkout-step1-badge" class="px-3 py-1 rounded-full bg-brand-100 text-brand-800 text-xs font-extrabold">180 วัน</div>
+        </div>
+
+        <div id="checkout-step1-team-note" class="hidden p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-xs text-indigo-900 leading-relaxed">
+          <b>แพ็กเกจทีม:</b> หลังสลิปผ่าน ระบบจะออกโค้ดทีมส่งให้เพื่อนล็อกอินเข้ามากรอกรับสิทธิ์ได้ทันที
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="checkout-payer-name" class="block text-xs font-bold text-slate-800">
+            ชื่อ-นามสกุล บัญชีผู้โอนเงิน <span class="text-rose-500">*</span>
+          </label>
+          <input id="checkout-payer-name" type="text" placeholder="เช่น นายสมชาย ใจดี (ใช้จับคู่กับสลิป)"
+                 class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-bold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition-all">
+          <p class="text-[11px] text-slate-500">ระบุชื่อบัญชีธนาคารหรือพร้อมเพย์ที่จะใช้โอน เพื่อให้ระบบ AI ตรวจสอบสลิปได้ทันทีภายในไม่กี่วินาที</p>
+        </div>
+
+        <button id="btn-checkout-create-order" type="button" onclick="submitCheckoutCreateOrder()" class="w-full py-3 px-4 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white rounded-xl text-xs sm:text-sm font-black shadow-md shadow-brand-500/20 transition-all cursor-pointer flex items-center justify-center gap-2">
+          <i data-lucide="qr-code" class="w-4 h-4"></i>
+          <span>สร้าง QR PromptPay ยอดชำระ</span>
+        </button>
+      </div>
+
+      <!-- STEP 2: PromptPay QR & Upload Slip -->
+      <div id="checkout-step-2" class="hidden space-y-4">
+        <div class="p-3.5 rounded-2xl bg-brand-50/90 border border-brand-200 text-center space-y-1">
+          <div class="text-[11px] font-bold text-brand-700">กรุณาสแกนหรือโอนให้ตรงยอดทศนิยมนี้ (เพื่อยืนยันออโต้)</div>
+          <div id="checkout-exact-amount" class="text-3xl font-black text-brand-700 tracking-tight">฿299.00</div>
+          <div id="checkout-order-no-label" class="text-[10px] font-mono font-bold text-slate-500">Order: -</div>
+        </div>
+
+        <!-- QR Code Canvas & Fallback Img -->
+        <div class="flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl bg-slate-50 border border-slate-200">
+          <div class="bg-white p-2.5 rounded-2xl border border-slate-200 shadow-2xs flex items-center justify-center">
+            <canvas id="checkout-qr-canvas" class="w-48 h-48"></canvas>
+            <img id="checkout-qr-fallback" src="" alt="PromptPay QR" class="hidden w-48 h-48 object-contain">
+          </div>
+          <div class="text-center space-y-0.5 text-xs">
+            <div class="font-extrabold text-slate-900">นายชนาธิป สารีผล</div>
+            <div class="text-slate-600 font-semibold">ธนาคารไทยพาณิชย์ (SCB) • พร้อมเพย์ <span class="font-mono font-bold text-slate-800">096-392-6516</span></div>
+          </div>
+          <div class="flex flex-wrap items-center justify-center gap-2 w-full pt-1">
+            <button type="button" onclick="copyCheckoutPromptPay()" class="px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-xl text-[11px] font-bold transition-all cursor-pointer inline-flex items-center gap-1.5">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <span>คัดลอกเบอร์พร้อมเพย์</span>
+            </button>
+            <button type="button" onclick="downloadCheckoutQrPng()" class="px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-xl text-[11px] font-bold transition-all cursor-pointer inline-flex items-center gap-1.5">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              <span>บันทึกรูป QR</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Slip Upload -->
+        <div class="space-y-2">
+          <label class="block text-xs font-extrabold text-slate-800">แนบรูปสลิปโอนเงินเพื่อเปิดสิทธิ์ทันที</label>
+          <label for="checkout-slip-input" class="flex flex-col items-center justify-center gap-1.5 p-4 rounded-2xl border-2 border-dashed border-brand-300 bg-brand-50/40 hover:bg-brand-50/80 transition-colors cursor-pointer text-center">
+            <i data-lucide="upload-cloud" class="w-6 h-6 text-brand-600"></i>
+            <span id="checkout-slip-filename" class="text-xs font-bold text-brand-700">คลิกเลือกรูปสลิป (JPG / PNG)</span>
+            <input id="checkout-slip-input" type="file" accept="image/*" onchange="handleCheckoutSlipFileChange(event)" class="hidden">
+          </label>
+          <div id="checkout-slip-preview-wrap" class="hidden flex justify-center">
+            <img id="checkout-slip-preview" src="" alt="ตัวอย่างสลิป" class="max-h-44 rounded-xl border border-slate-200 shadow-2xs object-contain">
+          </div>
+        </div>
+
+        <button id="btn-checkout-verify-slip" type="button" onclick="submitCheckoutVerifySlip()" disabled class="w-full py-3 px-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 disabled:opacity-45 disabled:cursor-not-allowed text-white rounded-xl text-xs sm:text-sm font-black shadow-md shadow-emerald-500/20 transition-all cursor-pointer flex items-center justify-center gap-2">
+          <i data-lucide="shield-check" class="w-4 h-4"></i>
+          <span>ส่งสลิปตรวจสอบอัตโนมัติ</span>
+        </button>
+      </div>
+
+      <!-- STEP 3: Result (Activated / Pending Review / Team Code) -->
+      <div id="checkout-step-3" class="hidden space-y-4">
+        <div id="checkout-result-content" class="space-y-3"></div>
+        <button type="button" onclick="closeCheckoutModal(); switchPage('library');" class="w-full py-3 px-4 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer">
+          กลับไปเริ่มทำข้อสอบ
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
 
   </main>
 
@@ -4232,8 +4348,8 @@
 
   <!-- รวมไฟล์ JavaScript -->
   
-  <script src="/supabase-adapter.js?v=10.12.21.00"></script>
-  <script src="/app-bundle.js?v=10.12.21.00"></script>
+  <script src="/supabase-adapter.js?v=10.12.21.20"></script>
+  <script src="/app-bundle.js?v=10.12.21.20"></script>
 
 
 </body>
