@@ -2662,9 +2662,12 @@ const ExamStatsService = {
       const isAdmin = Boolean(prof && (prof.role === 'admin' || prof.role === 'assistant_admin'));
       const isPaidActive = Boolean(!isAdmin && prof?.subscription?.isPaidActive);
 
-      // 0. Check DB Cache First (0 API cost) unless admin forces regeneration
-      if (!isAdmin && !options?.forceRegenerate) {
-        if (isPaidActive) {
+      const requested = String(options?.provider || 'auto').trim().toLowerCase();
+      const wantsPerplexityLayer2 = (requested === 'perplexity') && (isAdmin || isPaidActive);
+
+      // 0. Check DB Cache First (0 API cost) unless forced regeneration
+      if (!options?.forceRegenerate) {
+        if (wantsPerplexityLayer2) {
           let proExp = typeof qData?.explanation_pro === 'string' ? qData.explanation_pro.trim() : '';
           if (!proExp && qData?.id && sbClient) {
             try {
@@ -2682,7 +2685,7 @@ const ExamStatsService = {
           if (proExp && proExp !== 'ไม่มีคำอธิบายเพิ่มเติม') {
             return notifySuccess(this, proExp);
           }
-        } else {
+        } else if (!isAdmin) {
           const basicExp = typeof qData?.explanation === 'string' ? qData.explanation.trim() : '';
           if (basicExp && basicExp !== 'ไม่มีคำอธิบายเพิ่มเติม') {
             return notifySuccess(this, basicExp);
@@ -2690,12 +2693,11 @@ const ExamStatsService = {
         }
       }
 
-      const requested = String(options?.provider || 'auto').trim().toLowerCase();
       const chosenProvider = isAdmin
         ? (['claude', 'gemini', 'perplexity'].includes(requested)
             ? requested
-            : (shouldUsePerplexityForQuestion(qData) ? 'perplexity' : 'claude'))
-        : (isPaidActive ? 'perplexity' : 'free_lite');
+            : 'gemini')
+        : (wantsPerplexityLayer2 ? 'perplexity' : (isPaidActive ? 'gemini' : 'free_lite'));
 
       const dbAns = normalizeAnswerText(qData?.answer || '');
       const validChoices = ['ก', 'ข', 'ค', 'ง'];
@@ -2707,9 +2709,9 @@ const ExamStatsService = {
 
       const PROVIDER_META = {
         claude: { provider: 'claude', shortName: 'Claude', model: CONFIG.MODEL_SOLVER, label: 'Claude (เริ่มต้น)', isSearch: false },
-        gemini: { provider: 'gemini', shortName: 'Gemini', model: CONFIG.MODEL_FALLBACK, label: 'Gemini (มาตรฐาน)', isSearch: false },
+        gemini: { provider: 'gemini', shortName: 'Gemini 3.1', model: 'google/gemini-3.1-flash-lite', label: 'Gemini 3.1 Flash Lite', isSearch: false },
         perplexity: { provider: 'perplexity', shortName: 'Perplexity', model: CONFIG.MODEL_PERPLEXITY, label: 'Perplexity (มีแหล่งอ้างอิง)', isSearch: true },
-        free_lite: { provider: 'gemini', shortName: 'AI Tutor', model: CONFIG.MODEL_FREE_TUTOR || CONFIG.MODEL_FALLBACK, label: 'AI เฉลย (ฟรี)', isSearch: false }
+        free_lite: { provider: 'gemini', shortName: 'Gemini 3.1', model: 'google/gemini-3.1-flash-lite', label: 'Gemini 3.1 Flash Lite', isSearch: false }
       };
 
       const choicesText = [
@@ -2723,7 +2725,8 @@ const ExamStatsService = {
         qData?.h ? `ซ. ${qData.h}` : ''
       ].filter(Boolean).join('\n');
 
-      const buildBlindPrompt = (isSearch) => {
+      // DB-aligned Exam Room Prompt (prevents AI from arguing with DB answer in front of students)
+      const buildDbAlignedPrompt = (isSearch) => {
         if (isFreeQ) {
           const freeLines = [
             'คุณคือครูผู้เชี่ยวชาญการติวสอบ อธิบายคำตอบและสาระสำคัญของข้อนี้แบบกระชับ 2-4 บรรทัด เป็นภาษาไทยล้วน:',
@@ -2736,21 +2739,20 @@ const ExamStatsService = {
           return freeLines.join('\n');
         }
         const lines = [
-          'คุณคือครูผู้เชี่ยวชาญการติวสอบ จงอ่านโจทย์และวิเคราะห์หาคำตอบที่ถูกต้องที่สุดด้วยตนเองอย่างอิสระ (ห้ามเดาแบบไม่มีเหตุผล)',
+          `คุณคือครูผู้เชี่ยวชาญการติวสอบครูผู้ช่วย สพฐ. ข้อสอบข้อนี้เฉลยที่ถูกต้องคือ "ข้อ ${dbAns}"`,
           `โจทย์: ${qData?.text || ''}`,
           choicesText,
           ''
         ];
         if (isSearch) {
-          lines.push('หากเป็นข้อสอบกฎหมาย ระเบียบราชการ นโยบาย หรือข้อเท็จจริง ให้ค้นหาและยืนยันเลขมาตรา/ปี พ.ศ./ข้อมูลล่าสุดจากแหล่งราชการหรือแหล่งวิชาการที่น่าเชื่อถือ (เช่น สำนักงานคณะกรรมการกฤษฎีกา ราชกิจจานุเบกษา กระทรวงศึกษาธิการ สพฐ.)');
           lines.push(
-            'ตอบกลับเป็น JSON โครงสร้างนี้เท่านั้น ห้ามมีข้อความอื่นนอก JSON:',
-            `{"ai_answer":"ตัวอักษรคำตอบ (${validChoices.join('/')})","explanation":"เขียนคำอธิบายเจาะลึกภาษาไทยอย่างเป็นระบบ 5-8 บรรทัด: (1) สรุปหลักการ/ข้อกฎหมาย/สูตรหรือเหตุผลสำคัญที่ทำให้คำตอบนี้ถูกต้อง พร้อมอ้างอิงมาตราหรือแหล่งที่มาที่ชัดเจน (2) อธิบายสั้น ๆ ว่าทำไมตัวเลือกอื่นจึงไม่ถูกต้องหรือเป็นตัวลวง"}`
+            `จงค้นหาหลักการ ข้อกฎหมาย ระเบียบราชการ หรือข้อมูลวิชาการที่เกี่ยวข้องจากแหล่งที่เชื่อถือได้ แล้วเขียนคำอธิบายเจาะลึกภาษาไทยอย่างเป็นระบบ 5-8 บรรทัด เพื่ออธิบายว่าทำไม "ข้อ ${dbAns}" จึงเป็นคำตอบที่ถูกต้อง พร้อมอ้างอิงเลขมาตรา/ปี พ.ศ. หรือหลักการสำคัญ และอธิบายสั้น ๆ ว่าทำไมตัวเลือกอื่นจึงเป็นตัวลวง`,
+            'ตอบเป็นข้อความคำอธิบายภาษาไทยตรง ๆ ไม่ต้องใส่ JSON หรือคำนำ'
           );
         } else {
           lines.push(
-            'ตอบกลับเป็น JSON โครงสร้างนี้เท่านั้น ห้ามมีข้อความอื่นนอก JSON:',
-            `{"ai_answer":"ตัวอักษรคำตอบ (${validChoices.join('/')})","explanation":"สรุปเหตุผลภาษาไทยกระชับ ชัดเจน 2-4 บรรทัด ว่าทำไมตัวเลือกนี้ถูกต้องและตัวเลือกอื่นผิดอย่างไร"}`
+            `จงเขียนคำอธิบายเหตุผลภาษาไทยกระชับ ชัดเจน 2-4 บรรทัด ว่าทำไม "ข้อ ${dbAns}" จึงเป็นคำตอบที่ถูกต้อง`,
+            'ตอบเป็นข้อความคำอธิบายภาษาไทยตรง ๆ ไม่ต้องใส่ JSON หรือคำนำ'
           );
         }
         return lines.join('\n');
@@ -2811,22 +2813,22 @@ const ExamStatsService = {
       const runBlindSolve = async (meta) => {
         const payload = {
           model: meta.model,
-          messages: [{ role: 'user', content: buildBlindPrompt(meta.isSearch) }],
-          temperature: 0.1,
-          max_tokens: 2048
+          messages: [{ role: 'user', content: buildDbAlignedPrompt(meta.isSearch) }],
+          temperature: 0.15,
+          max_tokens: meta.isSearch ? 1200 : 600
         };
         if (meta.isSearch) {
           payload.web_search_options = { search_context_size: 'low' };
         } else {
           payload.reasoning = { enabled: false };
         }
-        const resJson = await callOpenRouterApi(payload, 'QuizSilo AI Tutor Verify', { purpose: 'ai_tutor' });
+        const resJson = await callOpenRouterApi(payload, 'QuizSilo AI Tutor', { purpose: 'ai_tutor' });
         const rawText = extractResponseText(resJson);
-        const parsed = parseBlindReply(rawText);
+        const cleaned = String(rawText || '').replace(/^```[a-z]*\s*/i, '').replace(/```\s*$/i, '').trim();
         return {
           meta,
-          ans: parsed.ans,
-          text: parsed.text,
+          ans: dbAns,
+          text: cleaned,
           sources: meta.isSearch ? extractCitations(resJson) : []
         };
       };
@@ -2909,23 +2911,17 @@ const ExamStatsService = {
         throw new Error(lastPrimaryErr?.message || 'AI ไม่สามารถสร้างคำอธิบายได้ในขณะนี้ กรุณาลองกดใหม่อีกครั้ง');
       }
 
-      // Free tier: skip expensive Stage 2 cross-check; deliver & cache basic explanation cleanly
-      if (!isAdmin && !isPaidActive) {
-        const verifiedMeta = (!isFreeQ && res1.ans === dbAns) ? { status: 'verified' } : null;
-        const formatted = formatAiExplanationPayload(res1.meta.provider, res1.meta.label, res1.text, res1.sources, verifiedMeta);
-        if (isFreeQ || !res1.ans || res1.ans === dbAns) {
-          await cacheVerifiedExplanation(formatted, false);
-        }
-        return notifySuccess(this, formatted);
-      }
-
-      // Stage 1 Agrees with DB Answer (or non-verifiable / FREE) -> Verified in 1 call!
-      if (isFreeQ || !res1.ans || res1.ans === dbAns) {
-        const verifiedMeta = (!isFreeQ && res1.ans === dbAns) ? { status: 'verified' } : null;
-        const formatted = formatAiExplanationPayload(res1.meta.provider, res1.meta.label, res1.text, res1.sources, verifiedMeta);
-        await cacheVerifiedExplanation(formatted, isPaidActive || res1.meta.provider === 'perplexity');
-        return notifySuccess(this, formatted);
-      }
+      // DB-Aligned 2-Layer Caching: Perplexity -> explanation_pro, Gemini 3.1 -> explanation
+      const isLayer2Pro = res1.meta.provider === 'perplexity';
+      const formatted = formatAiExplanationPayload(
+        res1.meta.provider,
+        res1.meta.label,
+        res1.text,
+        res1.sources,
+        isFreeQ ? null : { status: 'verified' }
+      );
+      await cacheVerifiedExplanation(formatted, isLayer2Pro);
+      return notifySuccess(this, formatted);
 
       // Stage 2: Disagreement detected -> Lazy Cross-Check with a 2nd AI (Admin & Paid Pro)
       const crossMeta = pickCrossCheckMeta(res1.meta.provider);

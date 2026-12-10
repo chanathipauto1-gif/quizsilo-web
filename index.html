@@ -142,7 +142,7 @@
             <div>
               <div class="flex items-center gap-1.5">
                 <span class="text-base sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight">QuizSilo</span>
-                <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 11.12.02.23</span>
+                <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 11.12.02.57</span>
               </div>
               <span class="hidden sm:block text-[10px] text-slate-400 dark:text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
             </div>
@@ -1152,13 +1152,13 @@
         </div>
       </div>
 
-      <div class="p-3.5 sm:p-8 flex-grow overflow-y-auto">
+      <div class="p-3.5 sm:px-8 sm:pt-5 sm:pb-8 flex-grow overflow-y-auto">
+        <!-- เฉพาะมือถือ: เลขข้ออยู่ชิดเหนือโจทย์โดยตรง มองเห็นทันทีว่ากำลังทำข้อไหน -->
+        <div class="sm:hidden max-w-3xl mx-auto mb-3.5 flex items-center justify-between gap-2 pb-1 border-b border-slate-200/70 dark:border-slate-800">
+          <span id="current-q-header-mobile" class="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-brand-600 text-white font-extrabold text-xs tracking-tight shadow-2xs shrink-0">ข้อ 1 / 10</span>
+          <span id="current-q-origin-badge-mobile" class="hidden text-[10.5px] text-slate-400 dark:text-slate-500 font-medium truncate max-w-[65%]">...</span>
+        </div>
         <div class="max-w-3xl mx-auto space-y-3.5 sm:space-y-6">
-          <!-- เฉพาะมือถือ: เลขข้ออยู่ชิดเหนือโจทย์โดยตรง มองเห็นทันทีว่ากำลังทำข้อไหน -->
-          <div class="sm:hidden flex items-center justify-between gap-2 pb-1 border-b border-slate-200/70 dark:border-slate-800">
-            <span id="current-q-header-mobile" class="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-brand-600 text-white font-extrabold text-xs tracking-tight shadow-2xs shrink-0">ข้อ 1 / 10</span>
-            <span id="current-q-origin-badge-mobile" class="hidden text-[10.5px] text-slate-400 dark:text-slate-500 font-medium truncate max-w-[65%]">...</span>
-          </div>
           <div id="current-q-text" class="text-slate-800 dark:text-slate-100 font-normal text-base sm:text-lg leading-relaxed space-y-2.5">กำลังโหลดโจทย์...</div>
           <div id="current-q-choices" class="space-y-3"></div>
 
@@ -4648,8 +4648,8 @@
 
   <!-- รวมไฟล์ JavaScript -->
   
-  <script src="/supabase-adapter.js?v=11.12.02.23"></script>
-  <script src="/app-bundle.js?v=11.12.02.23"></script>
+  <script src="/supabase-adapter.js?v=11.12.02.57"></script>
+  <script src="/app-bundle.js?v=11.12.02.57"></script>
 
 
 </body>

@@ -10667,8 +10667,8 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
             <span class="text-[11px] text-slate-500 dark:text-slate-400">ต้องการเฉลยละเอียดพร้อมแหล่งอ้างอิงจริง?</span>
             <button type="button" onclick="switchPage('pricing')"
               class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-extrabold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition cursor-pointer">
-              <svg class="w-3.5 h-3.5 text-amber-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
-              <span>เจาะลึกด้วย Perplexity</span>
+              <svg class="w-3.5 h-3.5 text-amber-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              <span>เจาะลึกด้วย Perplexity + แหล่งอ้างอิง</span>
               <span class="px-1.5 py-0.5 rounded bg-amber-500 text-white text-[9.5px] font-black leading-none">PRO</span>
             </button>
           </div>`;
@@ -10744,12 +10744,13 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     }
 
     if (isPaidActive) {
-      if (cachedProExp && cachedProExp !== 'ไม่มีคำอธิบายเพิ่มเติม') {
-        renderExplanationIntoBox(expBox, cachedProExp);
+      // 2-Layer Flow for PRO: show Layer 1 (3.1) first, or generate Layer 1 (3.1) if empty; Perplexity is Lazy-Loaded via button below
+      if (cachedExp && cachedExp !== 'ไม่มีคำอธิบายเพิ่มเติม') {
+        renderExplanationIntoBox(expBox, cachedExp);
         expBox.classList.remove('hidden');
         return;
       }
-      askAiTutorWithProvider('perplexity', false);
+      askAiTutorWithProvider('gemini', false);
       return;
     }
 

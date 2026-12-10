@@ -157,7 +157,7 @@ async function incrementDailyAiUsage(userId, bangkokDate) {
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Title, X-QS-Purpose');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Title, X-QS-Purpose, X-QS-Layer');
   res.setHeader('Access-Control-Expose-Headers', 'X-QS-Tier, X-QS-AI-Used, X-QS-AI-Limit');
 
   if (req.method === 'OPTIONS') {
@@ -201,10 +201,19 @@ module.exports = async function handler(req, res) {
     if (entitlement.tier === 'admin') {
       // Admin keeps full control over requested model (Claude / Gemini / Perplexity)
     } else if (entitlement.tier === 'paid') {
-      // Paid users always get Perplexity Sonar (with citations) without daily cap
-      reqPayload.model = PRO_MODEL;
-      reqPayload.web_search_options = reqPayload.web_search_options || { search_context_size: 'low' };
-      delete reqPayload.reasoning;
+      const requestedLayer = String(req.headers['x-qs-layer'] || '').trim();
+      const wantsLayer1 = requestedLayer === '1' || String(reqPayload.model || '').includes('gemini-3.1-flash-lite');
+      if (wantsLayer1) {
+        // Paid Layer 1: Gemini 3.1 Flash Lite (unlimited, auto-builds shared short explanation cache)
+        reqPayload.model = 'google/gemini-3.1-flash-lite';
+        delete reqPayload.web_search_options;
+        delete reqPayload.reasoning;
+      } else {
+        // Paid Layer 2: Perplexity Sonar (deep dive with citations, unlimited)
+        reqPayload.model = PRO_MODEL;
+        reqPayload.web_search_options = reqPayload.web_search_options || { search_context_size: 'low' };
+        delete reqPayload.reasoning;
+      }
     } else {
       // Free / Guest users use the lightweight model & Free logged-in accounts are capped at 30/day
       reqPayload.model = FREE_MODELS[0];
