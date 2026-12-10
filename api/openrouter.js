@@ -289,7 +289,7 @@ module.exports = async function handler(req, res) {
       res.setHeader('X-QS-AI-Limit', entitlement.tier === 'free' || entitlement.tier === 'guest' ? String(FREE_AI_DAILY_LIMIT) : 'unlimited');
     }
 
-    return res.status(upstreamRes.status).json(data);
+    return res.status(lastStatus || 200).json(data);
   } catch (err) {
     console.error('OpenRouter Proxy Error:', err);
     return res.status(500).json({ error: err.message || 'Internal Proxy Error' });
