@@ -136,14 +136,19 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 10.12.11.56</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 10.12.12.21</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 dark:text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
         </div>
 
         <!-- Row 1 Right on Mobile / Far Right on Desktop: Mode indicator & Auth Container -->
-        <div class="order-2 sm:order-3 flex items-center gap-2">
+        <div class="order-2 sm:order-3 flex items-center gap-1.5 sm:gap-2">
+          <button id="btn-nav-pricing" type="button" onclick="switchPage('pricing')" class="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 bg-amber-50 hover:bg-amber-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-slate-700 rounded-xl text-xs font-extrabold transition-all cursor-pointer shrink-0" title="ดูแพ็กเกจเตรียมสอบ">
+            <i data-lucide="crown" class="w-3.5 h-3.5 text-amber-600 dark:text-amber-300"></i>
+            <span>แพ็กเกจ</span>
+          </button>
+
           <button id="btn-pwa-install" type="button" onclick="triggerPwaInstall()" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-indigo-700 dark:text-indigo-200 border border-indigo-200 dark:border-slate-700 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0" title="ติดตั้ง QuizSilo ลงหน้าจอโฮมเหมือนแอป">
             <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
             <span class="hidden sm:inline">ติดตั้งแอป</span>
@@ -189,6 +194,10 @@
                 <button onclick="openOnboardingModal(true); closeProfileDropdown();" class="w-full text-left px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-brand-50 hover:text-brand-700 flex items-center gap-2 transition-colors">
                   <i data-lucide="user-cog" class="w-4 h-4 text-indigo-600 shrink-0"></i>
                   <span>ข้อมูลส่วนตัว &amp; เป้าหมายสอบ</span>
+                </button>
+                <button onclick="switchPage('pricing'); closeProfileDropdown();" class="w-full text-left px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-amber-50 hover:text-amber-800 flex items-center gap-2 transition-colors">
+                  <i data-lucide="crown" class="w-4 h-4 text-amber-500 shrink-0"></i>
+                  <span>แพ็กเกจ &amp; สมัครสมาชิก</span>
                 </button>
                 <button onclick="switchPage('about'); closeProfileDropdown();" class="w-full text-left px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-brand-50 hover:text-brand-700 flex items-center gap-2 transition-colors">
                   <i data-lucide="sparkles" class="w-4 h-4 text-amber-500 shrink-0"></i>
@@ -3081,6 +3090,321 @@
 
 </section>
 
+    <!-- ================= หน้าแพ็กเกจ & สมัครสมาชิก (Pricing & Plans) ================= -->
+<section id="page-pricing" class="hidden space-y-6 sm:space-y-8 pb-12 max-w-5xl mx-auto">
+
+  <!-- Top Action Bar -->
+  <div class="flex items-center justify-between gap-2 pb-1">
+    <button type="button" onclick="switchPage('library')" class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200/90 text-slate-700 rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer group">
+      <i data-lucide="arrow-left" class="w-4 h-4 transition-transform group-hover:-translate-x-0.5"></i>
+      <span>ย้อนกลับไปคลังข้อสอบ</span>
+    </button>
+    <span class="inline-flex items-center gap-1.5 text-[11px] font-extrabold px-3 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+      <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-600"></i>
+      <span>โปรโมชั่นเตรียมสอบรอบนี้</span>
+    </span>
+  </div>
+
+  <!-- Hero Header -->
+  <div class="text-center space-y-2.5 px-2">
+    <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-50 text-brand-700 border border-brand-200/80 text-[11px] sm:text-xs font-bold">
+      <i data-lucide="calendar-check" class="w-3.5 h-3.5 text-brand-600 shrink-0"></i>
+      <span>อีก ~6 เดือนถึงวันสอบจริง • แพ็กเกจ 6 เดือน คุ้มสุด ตกวันละ 2.1 บาท</span>
+    </div>
+    <h1 class="text-xl sm:text-3xl font-black text-slate-900 tracking-tight leading-snug">
+      เลือกแพ็กเกจเตรียมสอบให้ตรงจังหวะคุณ
+    </h1>
+    <p class="text-xs sm:text-sm text-slate-500 font-medium max-w-xl mx-auto">
+      จ่ายครั้งเดียวจบ ไม่ผูกบัตร ไม่ต่ออายุอัตโนมัติ พร้อมลุยข้อสอบทันที
+    </p>
+  </div>
+
+  <!-- 3 Paid Packages Grid (Hero 6-month shows first on mobile via order-1, rightmost on desktop via lg:order-3) -->
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5 items-stretch pt-1">
+
+    <!-- Card 1: โค้งสั้น 1 เดือน (฿149) -->
+    <div class="order-2 lg:order-1 bg-white rounded-3xl border border-slate-200/90 shadow-xs p-5 sm:p-6 flex flex-col justify-between transition-all hover:border-slate-300">
+      <div class="space-y-4">
+        <div class="space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500">โค้งสั้น</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold">30 วัน</span>
+          </div>
+          <h2 class="text-lg font-extrabold text-slate-900">แพ็กเกจ 1 เดือน</h2>
+          <p class="text-xs text-slate-500">เหมาะสำหรับลองใช้จริงก่อนตัดสินใจ</p>
+        </div>
+
+        <div class="pt-1 pb-2 border-b border-slate-100">
+          <div class="flex items-baseline gap-1.5">
+            <span class="text-3xl font-black text-slate-900 tracking-tight">฿149</span>
+            <span class="text-xs font-semibold text-slate-500">/ 30 วัน</span>
+          </div>
+          <p class="text-[11px] font-semibold text-slate-400 mt-0.5">เฉลี่ย ฿149 / เดือน</p>
+        </div>
+
+        <ul class="space-y-2.5 text-xs text-slate-700">
+          <li class="flex items-start gap-2">
+            <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i>
+            <span>คลังข้อสอบกลาง 5,000+ ข้อ <strong class="text-slate-900">ไม่จำกัด</strong></span>
+          </li>
+          <li class="flex items-start gap-2">
+            <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i>
+            <span>Flagship Mock Exam ครบทุกขนาด (30/60/80 ข้อ)</span>
+          </li>
+          <li class="flex items-start gap-2">
+            <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i>
+            <span>Radar วิเคราะห์จุดอ่อน + ซ่อมข้อผิด <strong class="text-slate-900">ไม่จำกัด</strong></span>
+          </li>
+          <li class="flex items-start gap-2">
+            <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i>
+            <span>AI เฉลยละเอียดสด <strong class="text-slate-900">30 ครั้ง / เดือน</strong></span>
+          </li>
+          <li class="flex items-start gap-2">
+            <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i>
+            <span>อัปโหลดไฟล์ PDF ส่วนตัว <strong class="text-slate-900">5 ไฟล์</strong></span>
+          </li>
+        </ul>
+      </div>
+
+      <div class="pt-5">
+        <button type="button" onclick="handleSelectPricingPlan('1m')" class="w-full py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer active:scale-[0.99]">
+          เลือกแพ็กเกจ 1 เดือน
+        </button>
+      </div>
+    </div>
+
+    <!-- Card 2: ติวเข้ม 3 เดือน (฿299 - Decoy) -->
+    <div class="order-3 lg:order-2 bg-white rounded-3xl border border-slate-200/90 shadow-xs p-5 sm:p-6 flex flex-col justify-between transition-all hover:border-slate-300">
+      <div class="space-y-4">
+        <div class="space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-indigo-600">ติวเข้ม</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-bold">90 วัน</span>
+          </div>
+          <h2 class="text-lg font-extrabold text-slate-900">แพ็กเกจ 3 เดือน</h2>
+          <p class="text-xs text-slate-500">เหมาะสำหรับซ้อมเก็บจุดอ่อนระยะกลาง</p>
+        </div>
+
+        <div class="pt-1 pb-2 border-b border-slate-100">
+          <div class="flex items-baseline gap-1.5">
+            <span class="text-3xl font-black text-slate-900 tracking-tight">฿299</span>
+            <span class="text-xs font-semibold text-slate-500">/ 90 วัน</span>
+          </div>
+          <p class="text-[11px] font-semibold text-slate-400 mt-0.5">เฉลี่ย ฿100 / เดือน</p>
+        </div>
+
+        <ul class="space-y-2.5 text-xs text-slate-700">
+          <li class="flex items-start gap-2">
+            <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i>
+            <span>คลังข้อสอบกลาง 5,000+ ข้อ <strong class="text-slate-900">ไม่จำกัด</strong></span>
+          </li>
+          <li class="flex items-start gap-2">
+            <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i>
+            <span>Flagship Mock Exam ครบทุกขนาด (30/60/80 ข้อ)</span>
+          </li>
+          <li class="flex items-start gap-2">
+            <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i>
+            <span>Radar วิเคราะห์จุดอ่อน + ซ่อมข้อผิด <strong class="text-slate-900">ไม่จำกัด</strong></span>
+          </li>
+          <li class="flex items-start gap-2">
+            <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i>
+            <span>AI เฉลยละเอียดสด <strong class="text-slate-900">60 ครั้ง / เดือน</strong></span>
+          </li>
+          <li class="flex items-start gap-2">
+            <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i>
+            <span>อัปโหลดไฟล์ PDF ส่วนตัว <strong class="text-slate-900">15 ไฟล์</strong></span>
+          </li>
+        </ul>
+      </div>
+
+      <div class="pt-5">
+        <button type="button" onclick="handleSelectPricingPlan('3m')" class="w-full py-2.5 px-4 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer active:scale-[0.99]">
+          เลือกแพ็กเกจ 3 เดือน
+        </button>
+      </div>
+    </div>
+
+    <!-- Card 3: HERO สอบรอบนี้ 6 เดือน (฿389 Promo) -->
+    <div class="order-1 lg:order-3 relative rounded-3xl border-2 border-brand-600 bg-gradient-to-b from-brand-50/70 via-white to-white shadow-xl shadow-brand-500/15 p-5 sm:p-6 flex flex-col justify-between">
+      <div class="space-y-3.5">
+        <!-- Top Promo Badge -->
+        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-white text-[11px] font-extrabold shadow-xs">
+          <i data-lucide="crown" class="w-3.5 h-3.5 shrink-0"></i>
+          <span>โปรโมชั่นพิเศษ • ครอบคลุมถึงวันสอบพอดี</span>
+        </div>
+
+        <div class="space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-brand-700">สอบรอบนี้ (คุ้มสุด)</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-brand-100 text-brand-800 text-[10px] font-extrabold">180 วัน</span>
+          </div>
+          <h2 class="text-lg sm:text-xl font-black text-slate-900">แพ็กเกจ 6 เดือน</h2>
+        </div>
+
+        <!-- Price & Value Anchor -->
+        <div class="pt-1 pb-2 border-b border-brand-100 space-y-2">
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-bold text-slate-400 line-through">฿590</span>
+            <span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-extrabold">-34%</span>
+          </div>
+          <div class="flex items-baseline gap-1.5">
+            <span class="text-4xl font-black text-brand-700 tracking-tight">฿389</span>
+            <span class="text-xs font-bold text-slate-500">/ 180 วัน</span>
+          </div>
+          <div class="bg-brand-50/90 border border-brand-200/80 rounded-xl px-3 py-2 space-y-0.5">
+            <div class="text-xs font-extrabold text-brand-800">เฉลี่ย ฿65 / เดือน (วันละ 2.1 บาท)</div>
+            <div class="text-[11px] font-semibold text-indigo-700">เพิ่มจาก 3 เดือนแค่ ฿90 ได้เวลาเพิ่มอีก 3 เดือนเต็ม!</div>
+          </div>
+        </div>
+
+        <!-- Exam Coverage Highlight -->
+        <div class="flex items-start gap-2 bg-amber-50/90 border border-amber-200/90 rounded-xl px-3 py-2 text-[11px] font-semibold text-amber-900 leading-snug">
+          <i data-lucide="calendar-check" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
+          <span>โปรโมชั่นรอบสอบนี้ — ใช้งานยาว 6 เดือน ครอบคลุมถึงวันสอบจริงพอดี ไม่ต้องต่ออายุเพิ่ม</span>
+        </div>
+
+        <ul class="space-y-2.5 text-xs text-slate-700">
+          <li class="flex items-start gap-2">
+            <i data-lucide="check" class="w-4 h-4 text-brand-600 shrink-0 mt-0.5"></i>
+            <span>คลังข้อสอบกลาง 5,000+ ข้อ <strong class="text-slate-900">ไม่จำกัด</strong></span>
+          </li>
+          <li class="flex items-start gap-2">
+            <i data-lucide="check" class="w-4 h-4 text-brand-600 shrink-0 mt-0.5"></i>
+            <span>Flagship Mock ครบทุกขนาด <strong class="text-slate-900">+ อัปเดตชุดใหม่ฟรี</strong></span>
+          </li>
+          <li class="flex items-start gap-2">
+            <i data-lucide="check" class="w-4 h-4 text-brand-600 shrink-0 mt-0.5"></i>
+            <span>Radar วิเคราะห์จุดอ่อน + ซ่อมข้อผิด <strong class="text-slate-900">ไม่จำกัด</strong></span>
+          </li>
+          <li class="flex items-start gap-2">
+            <i data-lucide="check" class="w-4 h-4 text-brand-600 shrink-0 mt-0.5"></i>
+            <span>AI เฉลยละเอียดสด <strong class="text-brand-700">150 ครั้ง / เดือน</strong></span>
+          </li>
+          <li class="flex items-start gap-2">
+            <i data-lucide="check" class="w-4 h-4 text-brand-600 shrink-0 mt-0.5"></i>
+            <span>อัปโหลดไฟล์ PDF ส่วนตัว <strong class="text-brand-700">40 ไฟล์</strong></span>
+          </li>
+        </ul>
+      </div>
+
+      <div class="pt-5">
+        <button type="button" onclick="handleSelectPricingPlan('6m')" class="w-full py-3 px-4 bg-gradient-to-r from-brand-600 via-indigo-600 to-brand-700 hover:from-brand-700 hover:to-indigo-700 text-white rounded-xl text-xs sm:text-sm font-black shadow-md shadow-brand-500/25 transition-all cursor-pointer flex items-center justify-center gap-2 active:scale-[0.99]">
+          <i data-lucide="zap" class="w-4 h-4 shrink-0"></i>
+          <span>สมัครโปร 6 เดือน — ฿389</span>
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Free Plan Compact Strip -->
+  <div class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+    <div class="space-y-1">
+      <div class="flex items-center gap-2">
+        <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-extrabold">ฟรี (฿0)</span>
+        <h3 class="text-sm font-extrabold text-slate-900">แพ็กเกจทดลองใช้งานฟรี</h3>
+      </div>
+      <p class="text-xs text-slate-600">
+        ลอง Flagship 30 ข้อ • ลองคลังข้อสอบกลาง • ดูภาพรวม Radar จุดอ่อน • AI เฉลย 3 ครั้ง/วัน
+      </p>
+    </div>
+    <button type="button" onclick="switchPage('library')" class="shrink-0 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-all cursor-pointer">
+      เริ่มทดลองฟรี
+    </button>
+  </div>
+
+  <!-- Compact Comparison Table -->
+  <div class="bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden">
+    <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
+      <h3 class="text-sm sm:text-base font-extrabold text-slate-900">เปรียบเทียบสิทธิ์ทุกแพ็กเกจแบบสั้น</h3>
+      <span class="text-[11px] font-semibold text-slate-400">เลื่อนตารางได้บนมือถือ</span>
+    </div>
+    <div class="overflow-x-auto custom-scrollbar">
+      <table class="w-full text-left border-collapse min-w-[560px]">
+        <thead>
+          <tr class="border-b border-slate-200 bg-slate-50/70 text-xs font-extrabold text-slate-700">
+            <th class="py-3 px-4">ฟังก์ชัน</th>
+            <th class="py-3 px-3 text-center">ฟรี</th>
+            <th class="py-3 px-3 text-center">1 เดือน<br><span class="text-slate-500 font-bold">฿149</span></th>
+            <th class="py-3 px-3 text-center">3 เดือน<br><span class="text-slate-500 font-bold">฿299</span></th>
+            <th class="py-3 px-3 text-center bg-brand-50/90 text-brand-800">6 เดือน (โปรฯ)<br><span class="text-brand-700 font-black">฿389</span></th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+          <tr>
+            <td class="py-3 px-4 font-semibold text-slate-800">ระยะเวลาใช้งาน</td>
+            <td class="py-3 px-3 text-center text-slate-500">ตลอดไป</td>
+            <td class="py-3 px-3 text-center">30 วัน</td>
+            <td class="py-3 px-3 text-center">90 วัน</td>
+            <td class="py-3 px-3 text-center bg-brand-50/50 font-extrabold text-brand-800">180 วัน (ถึงวันสอบ)</td>
+          </tr>
+          <tr>
+            <td class="py-3 px-4 font-semibold text-slate-800">คลังข้อสอบกลาง 5,000+ ข้อ</td>
+            <td class="py-3 px-3 text-center text-slate-500">จำกัด/วัน</td>
+            <td class="py-3 px-3 text-center font-bold text-emerald-700">ไม่จำกัด</td>
+            <td class="py-3 px-3 text-center font-bold text-emerald-700">ไม่จำกัด</td>
+            <td class="py-3 px-3 text-center bg-brand-50/50 font-extrabold text-brand-800">ไม่จำกัด</td>
+          </tr>
+          <tr>
+            <td class="py-3 px-4 font-semibold text-slate-800">Flagship Mock Exam (30/60/80)</td>
+            <td class="py-3 px-3 text-center text-slate-500">เฉพาะ 30 ข้อ</td>
+            <td class="py-3 px-3 text-center">ครบทุกขนาด</td>
+            <td class="py-3 px-3 text-center">ครบทุกขนาด</td>
+            <td class="py-3 px-3 text-center bg-brand-50/50 font-extrabold text-brand-800">ครบ + ชุดใหม่ฟรี</td>
+          </tr>
+          <tr>
+            <td class="py-3 px-4 font-semibold text-slate-800">Radar จุดอ่อน + ซ่อมข้อผิด</td>
+            <td class="py-3 px-3 text-center text-slate-500">ซ่อมจำกัด</td>
+            <td class="py-3 px-3 text-center font-bold text-emerald-700">ไม่จำกัด</td>
+            <td class="py-3 px-3 text-center font-bold text-emerald-700">ไม่จำกัด</td>
+            <td class="py-3 px-3 text-center bg-brand-50/50 font-extrabold text-brand-800">ไม่จำกัด</td>
+          </tr>
+          <tr>
+            <td class="py-3 px-4 font-semibold text-slate-800">AI เฉลยละเอียดสด</td>
+            <td class="py-3 px-3 text-center text-slate-500">3 ครั้ง/วัน</td>
+            <td class="py-3 px-3 text-center">30 ครั้ง/เดือน</td>
+            <td class="py-3 px-3 text-center">60 ครั้ง/เดือน</td>
+            <td class="py-3 px-3 text-center bg-brand-50/50 font-extrabold text-brand-800">150 ครั้ง/เดือน</td>
+          </tr>
+          <tr>
+            <td class="py-3 px-4 font-semibold text-slate-800">อัปโหลดไฟล์ PDF ส่วนตัว</td>
+            <td class="py-3 px-3 text-center text-slate-400">—</td>
+            <td class="py-3 px-3 text-center">5 ไฟล์</td>
+            <td class="py-3 px-3 text-center">15 ไฟล์</td>
+            <td class="py-3 px-3 text-center bg-brand-50/50 font-extrabold text-brand-800">40 ไฟล์</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Trust / Reassurance 3-column mini-cards -->
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+    <div class="bg-slate-50/90 rounded-2xl border border-slate-200/80 p-4 space-y-1">
+      <div class="flex items-center gap-2 text-xs font-extrabold text-slate-900">
+        <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+        <span>จ่ายครั้งเดียวจบ</span>
+      </div>
+      <p class="text-[11px] text-slate-600 leading-relaxed">ไม่ผูกบัตรเครดิต ไม่ตัดเงินต่ออายุอัตโนมัติ สบายใจได้เต็มที่</p>
+    </div>
+    <div class="bg-slate-50/90 rounded-2xl border border-slate-200/80 p-4 space-y-1">
+      <div class="flex items-center gap-2 text-xs font-extrabold text-slate-900">
+        <i data-lucide="sparkles" class="w-4 h-4 text-brand-600 shrink-0"></i>
+        <span>อัปเกรดจ่ายแค่ส่วนต่าง</span>
+      </div>
+      <p class="text-[11px] text-slate-600 leading-relaxed">ลอง 1 เดือนก่อนได้ ถ้าชอบอัปเกรดเป็น 6 เดือนภายใน 14 วัน จ่ายเพิ่มแค่ ฿240</p>
+    </div>
+    <div class="bg-slate-50/90 rounded-2xl border border-slate-200/80 p-4 space-y-1">
+      <div class="flex items-center gap-2 text-xs font-extrabold text-slate-900">
+        <i data-lucide="check" class="w-4 h-4 text-indigo-600 shrink-0"></i>
+        <span>เฉลย Flagship ฟรีทุกข้อ</span>
+      </div>
+      <p class="text-[11px] text-slate-600 leading-relaxed">ข้อสอบ Flagship ที่มีคำอธิบายเฉลยในระบบแล้ว เปิดอ่านได้ฟรีไม่หักโควต้า AI</p>
+    </div>
+  </div>
+
+</section>
+
   </main>
 
   <!-- Global Footer -->
@@ -3144,6 +3468,12 @@
             <a href="javascript:void(0)" onclick="switchPage('upload')" class="hover:text-white transition-colors flex items-center gap-2">
               <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-500"></i>
               <span>อัปโหลดและสกัดข้อสอบ</span>
+            </a>
+          </li>
+          <li>
+            <a href="javascript:void(0)" onclick="switchPage('pricing')" class="text-brand-300 hover:text-white font-bold transition-colors flex items-center gap-2">
+              <i data-lucide="crown" class="w-3.5 h-3.5 text-amber-400"></i>
+              <span>แพ็กเกจเตรียมสอบ (โปร 6 เดือน)</span>
             </a>
           </li>
           <li>
@@ -3820,8 +4150,8 @@
 
   <!-- รวมไฟล์ JavaScript -->
   
-  <script src="/supabase-adapter.js?v=10.12.11.56"></script>
-  <script src="/app-bundle.js?v=10.12.11.56"></script>
+  <script src="/supabase-adapter.js?v=10.12.12.21"></script>
+  <script src="/app-bundle.js?v=10.12.12.21"></script>
 
 
 </body>

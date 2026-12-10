@@ -1058,6 +1058,7 @@
     const pageDash = document.getElementById('page-dashboard');
     const pageAdmin = document.getElementById('page-admin');
     const pageAbout = document.getElementById('page-about');
+    const pagePricing = document.getElementById('page-pricing');
     const tabLib = document.getElementById('tab-library');
     const tabUp = document.getElementById('tab-upload');
     const tabDash = document.getElementById('tab-dashboard');
@@ -1079,6 +1080,7 @@
     if (pageDash) pageDash.classList.add('hidden');
     if (pageAdmin) pageAdmin.classList.add('hidden');
     if (pageAbout) pageAbout.classList.add('hidden');
+    if (pagePricing) pagePricing.classList.add('hidden');
 
     if (page !== 'exam') {
       document.documentElement.classList.remove('dark');
@@ -1187,6 +1189,15 @@
       mainNav.classList.remove('hidden');
       examIndicator.classList.add('hidden');
       if (pageAbout) pageAbout.classList.remove('hidden');
+      tabLib.classList.add(...inactiveClasses);
+      tabUp.classList.add(...inactiveClasses);
+      if (tabDash) tabDash.classList.add(...inactiveClasses);
+      if (tabAdmin && isAdminOrAssistant) tabAdmin.classList.add(...inactiveClasses);
+    } else if (page === 'pricing') {
+      stopExamTimer();
+      mainNav.classList.remove('hidden');
+      examIndicator.classList.add('hidden');
+      if (pagePricing) pagePricing.classList.remove('hidden');
       tabLib.classList.add(...inactiveClasses);
       tabUp.classList.add(...inactiveClasses);
       if (tabDash) tabDash.classList.add(...inactiveClasses);
@@ -1394,6 +1405,142 @@
       else upCountPill.textContent = `${usage.files}/${tier.maxFiles} ไฟล์`;
     }
   }
+
+  // ==========================================
+  // Pricing Plans & Selection Modal
+  // ==========================================
+  const PRICING_PLANS = {
+    '1m': {
+      id: '1m',
+      name: 'แพ็กเกจโค้งสั้น 1 เดือน',
+      duration: '30 วัน',
+      priceText: '฿149',
+      promoNote: 'เหมาะสำหรับทดลองใช้งานเต็มรูปแบบ 1 เดือน'
+    },
+    '3m': {
+      id: '3m',
+      name: 'แพ็กเกจติวเข้ม 3 เดือน',
+      duration: '90 วัน',
+      priceText: '฿299',
+      promoNote: 'เฉลี่ย ฿100/เดือน • ซ้อมเก็บจุดอ่อนระยะกลาง'
+    },
+    '6m': {
+      id: '6m',
+      name: 'แพ็กเกจสอบรอบนี้ 6 เดือน (โปรโมชั่น)',
+      duration: '180 วัน (ครอบคลุมถึงวันสอบ)',
+      priceText: '฿389',
+      promoNote: 'โปรโมชั่นจาก ฿590 • ครอบคลุมถึงวันสอบจริงพอดี (วันละ 2.1 บาท)'
+    }
+  };
+
+  function _escapePricingHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, function(ch) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
+    });
+  }
+
+  function _getValidContactHref(elId) {
+    const el = document.getElementById(elId);
+    if (!el) return '';
+    const href = (el.getAttribute('href') || '').trim();
+    if (!href || href === '#' || href.startsWith('javascript:')) return '';
+    return href;
+  }
+
+  async function handleSelectPricingPlan(planId) {
+    const plan = PRICING_PLANS[planId];
+    if (!plan) return;
+
+    const prof = (typeof currentUserProfile !== 'undefined') ? currentUserProfile : null;
+    const isGuest = !prof || prof.isGuest || !prof.email;
+
+    if (isGuest) {
+      const res = await Swal.fire({
+        title: `สมัคร ${plan.name}`,
+        html: `
+          <div class="text-left text-xs sm:text-sm space-y-3 text-slate-600">
+            <div class="p-3 rounded-xl bg-brand-50 border border-brand-200 text-brand-900">
+              <div class="font-extrabold text-sm">${_escapePricingHtml(plan.priceText)} <span class="text-xs font-semibold">/ ${_escapePricingHtml(plan.duration)}</span></div>
+              <div class="text-xs mt-0.5 text-brand-700">${_escapePricingHtml(plan.promoNote)}</div>
+            </div>
+            <p class="leading-relaxed">กรุณาเข้าสู่ระบบด้วยบัญชี Google ก่อน เพื่อผูกสิทธิ์แพ็กเกจและเก็บสถิติข้อสอบเข้ากับบัญชีของคุณครับ</p>
+          </div>
+        `,
+        icon: 'info',
+        showCancelButton: true,
+        showDenyButton: true,
+        confirmButtonText: 'เข้าสู่ระบบด้วย Google',
+        denyButtonText: 'ดูรายละเอียดการชำระเงิน',
+        cancelButtonText: 'ปิด',
+        confirmButtonColor: '#4f46e5',
+        denyButtonColor: '#0f172a'
+      });
+      if (res.isConfirmed && typeof openAuthModal === 'function') {
+        openAuthModal('signin');
+        return;
+      }
+      if (!res.isDenied) return;
+    }
+
+    const userEmail = (!isGuest && prof.email) ? prof.email : '(กรุณาระบุอีเมลที่ใช้ล็อกอิน QuizSilo)';
+    const orderMessage = `แจ้งสมัครแพ็กเกจ QuizSilo: ${plan.name} (${plan.priceText} / ${plan.duration}) | อีเมลบัญชี: ${userEmail}`;
+    const lineHref = _getValidContactHref('footer-link-line');
+    const fbHref = _getValidContactHref('footer-link-facebook');
+
+    const contactLinksHtml = (lineHref || fbHref) ? `
+      <div class="flex flex-wrap gap-2 pt-1">
+        ${lineHref ? `<a href="${_escapePricingHtml(lineHref)}" target="_blank" rel="noopener noreferrer" class="flex-1 text-center py-2 px-3 rounded-xl bg-[#06C755] hover:opacity-90 text-white text-xs font-extrabold transition-opacity">ติดต่อผ่าน LINE Official</a>` : ''}
+        ${fbHref ? `<a href="${_escapePricingHtml(fbHref)}" target="_blank" rel="noopener noreferrer" class="flex-1 text-center py-2 px-3 rounded-xl bg-[#1877F2] hover:opacity-90 text-white text-xs font-extrabold transition-opacity">ติดต่อผ่าน Facebook</a>` : ''}
+      </div>
+    ` : '';
+
+    const summaryRes = await Swal.fire({
+      title: 'สรุปแพ็กเกจที่เลือก',
+      html: `
+        <div class="text-left text-xs sm:text-sm space-y-3 text-slate-700">
+          <div class="p-3.5 rounded-2xl bg-brand-50/80 border border-brand-200 space-y-1">
+            <div class="font-black text-slate-900 text-sm">${_escapePricingHtml(plan.name)}</div>
+            <div class="flex items-baseline gap-1.5">
+              <span class="text-xl font-black text-brand-700">${_escapePricingHtml(plan.priceText)}</span>
+              <span class="text-xs font-semibold text-slate-600">/ ${_escapePricingHtml(plan.duration)}</span>
+            </div>
+            <div class="text-[11px] font-semibold text-indigo-700">${_escapePricingHtml(plan.promoNote)}</div>
+          </div>
+
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1 text-xs">
+            <div class="text-slate-500 font-semibold">บัญชีที่รับสิทธิ์</div>
+            <div class="font-bold text-slate-900 break-all">${_escapePricingHtml(userEmail)}</div>
+          </div>
+
+          <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed">
+            <strong>ระบบชำระเงินอัตโนมัติ (PromptPay / บัตร) กำลังจะเปิดเร็วๆ นี้</strong><br>
+            ระหว่างนี้สามารถคัดลอกข้อความด้านล่างส่งให้แอดมินเพื่อเปิดสิทธิ์ใช้งานได้ทันทีครับ
+          </div>
+          ${contactLinksHtml}
+        </div>
+      `,
+      icon: 'success',
+      showCancelButton: true,
+      confirmButtonText: 'คัดลอกข้อความแจ้งสมัคร',
+      cancelButtonText: 'ปิดหน้าต่าง',
+      confirmButtonColor: '#4f46e5'
+    });
+
+    if (summaryRes.isConfirmed) {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(orderMessage);
+          if (typeof showToast === 'function') showToast('success', 'คัดลอกรายละเอียดแพ็กเกจแล้ว ส่งให้แอดมินได้เลยครับ');
+        } else {
+          Swal.fire({ title: 'คัดลอกข้อความนี้', input: 'text', inputValue: orderMessage });
+        }
+      } catch (e) {
+        Swal.fire({ title: 'คัดลอกข้อความนี้', input: 'text', inputValue: orderMessage });
+      }
+    }
+  }
+
+  window.handleSelectPricingPlan = handleSelectPricingPlan;
 
   // ==========================================
   // In-Progress Exams Logic (ทำค้างไว้)
