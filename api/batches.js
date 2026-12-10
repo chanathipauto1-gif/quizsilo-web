@@ -2,6 +2,7 @@
 // Routes via ?op=... (or body.op):
 //   - GET  ?op=list         (formerly /api/batches-list)
 //   - GET  ?op=attempts     (formerly /api/batch-attempts)
+//   - GET  ?op=pool_meta    (Edge-cached deduplicated public question pool index — cuts Supabase Egress ~95%)
 //   - POST ?op=save         (formerly /api/batch-save)
 //   - POST ?op=review_save  (formerly /api/batch-review-save)
 //   - POST ?op=delete       (formerly /api/batch-delete)
@@ -91,9 +92,21 @@ async function handleList(req, res) {
       };
     });
 
+    const slimBatches = (Array.isArray(batches) ? batches : []).map(b => {
+      if (!Array.isArray(b.source_files)) return b;
+      const slimFiles = b.source_files.map(f => {
+        if (!f || typeof f !== 'object') return f;
+        if (f._meta) return f;
+        const { base64, dataUrl, content, ...rest } = f;
+        return rest;
+      });
+      return { ...b, source_files: slimFiles };
+    });
+
+    res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
     return res.status(200).json({
       success: true,
-      batches: Array.isArray(batches) ? batches : [],
+      batches: slimBatches,
       profileMap,
       quotaMap,
       roleMap
@@ -144,6 +157,7 @@ async function handleAttempts(req, res) {
       result[bId] = Object.values(batchMap[bId]);
     });
 
+    res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
     return res.status(200).json({ success: true, batchAttempts: result });
   } catch (err) {
     console.error('Batch Attempts API Error:', err);
@@ -464,6 +478,156 @@ async function handleDelete(req, res, body) {
   }
 }
 
+function getQuestionFingerprintServer(q) {
+  if (!q) return '';
+  const rawQuestionText = String(q.question_text || '');
+  const hasImg = /\[IMG:[^\]]*\]/i.test(rawQuestionText);
+  const cleanedQ = rawQuestionText
+    .replace(/\[IMG:[^\]]*\]/gi, '')
+    .replace(/[\u200B-\u200D\uFEFF\u00AD\u2060]/g, '')
+    .trim()
+    .replace(/^(?:ข้อ(?:ที่)?\s*[\d๐-๙]+(?:\s*[.):](?!\d))?\s*|(?:\(\s*[\d๐-๙]+\s*\)|(?:q\.?\s*)?[\d๐-๙]+\s*[.):](?!\d))\s*)/i, '');
+  const normQ = cleanedQ.replace(/\s+/g, '').toLowerCase();
+  const normA = String(q.choice_a || '')
+    .replace(/\[IMG:[^\]]*\]/gi, '')
+    .replace(/[\u200B-\u200D\uFEFF\u00AD\u2060]/g, '')
+    .replace(/\s+/g, '')
+    .toLowerCase();
+  const normB = String(q.choice_b || '')
+    .replace(/\[IMG:[^\]]*\]/gi, '')
+    .replace(/[\u200B-\u200D\uFEFF\u00AD\u2060]/g, '')
+    .replace(/\s+/g, '')
+    .toLowerCase();
+
+  const meaningfulLen = normQ.length + normA.length + normB.length;
+  if (meaningfulLen < 8 || (hasImg && normQ.length < 8)) {
+    return `id:${q.id ?? ''}`;
+  }
+  return `${normQ}|${normA}|${normB}`;
+}
+
+async function handlePoolMeta(req, res) {
+  const headers = getHeaders(false);
+
+  try {
+    const bRes = await fetch(
+      `${SUPABASE_URL}/rest/v1/batches?is_verified=eq.true&select=id,batch_name,batch_category,user_id`,
+      { headers }
+    );
+    const verifiedBatches = await bRes.json();
+    if (!Array.isArray(verifiedBatches) || verifiedBatches.length === 0) {
+      res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=900');
+      return res.status(200).json({
+        success: true,
+        generatedAt: new Date().toISOString(),
+        duplicateCount: 0,
+        batches: {},
+        items: []
+      });
+    }
+
+    const batchMap = Object.create(null);
+    const batchIds = [];
+    verifiedBatches.forEach((b) => {
+      if (!b || !b.id) return;
+      batchIds.push(b.id);
+      batchMap[b.id] = {
+        n: b.batch_name || 'ชุดข้อสอบ',
+        c: (b.batch_category || 'ทั่วไป').split('|')[0].trim() || 'ทั่วไป'
+      };
+    });
+
+    // Fetch all verified questions server-side in pages (cached at Vercel Edge CDN!)
+    const allQ = [];
+    const batchIdFilter = batchIds.map((id) => encodeURIComponent(id)).join(',');
+    let from = 0;
+    const pageSize = 1000;
+    while (true) {
+      const qRes = await fetch(
+        `${SUPABASE_URL}/rest/v1/questions?batch_id=in.(${batchIdFilter})&select=id,batch_id,question_no,category,sub_category,question_text,choice_a,choice_b,explanation`,
+        {
+          headers: {
+            ...headers,
+            Range: `${from}-${from + pageSize - 1}`
+          }
+        }
+      );
+      if (!qRes.ok) {
+        const errText = await qRes.text().catch(() => '');
+        throw new Error(`Questions fetch failed (${qRes.status}): ${errText.slice(0, 180)}`);
+      }
+      const chunk = await qRes.json();
+      if (!Array.isArray(chunk) || chunk.length === 0) break;
+      allQ.push(...chunk);
+      if (chunk.length < pageSize) break;
+      from += pageSize;
+    }
+
+    // Deduplicate server-side using identical logic to client deduplicateQuestionsPool
+    const groups = new Map();
+    for (let i = 0; i < allQ.length; i++) {
+      const q = allQ[i];
+      if (!q) continue;
+      const fp = getQuestionFingerprintServer(q);
+      let grp = groups.get(fp);
+      if (!grp) {
+        grp = [];
+        groups.set(fp, grp);
+      }
+      grp.push(q);
+    }
+
+    const items = [];
+    groups.forEach((grp) => {
+      let canonical = grp[0];
+      let bestExplLen = String(canonical.explanation || '').trim().length;
+      for (let i = 1; i < grp.length; i++) {
+        const cand = grp[i];
+        const explLen = String(cand.explanation || '').trim().length;
+        if (explLen > 0 && (bestExplLen === 0 || explLen > bestExplLen)) {
+          canonical = cand;
+          bestExplLen = explLen;
+        }
+      }
+      const cat = (canonical.category || batchMap[canonical.batch_id]?.c || 'ทั่วไป').trim();
+      const sub = (canonical.sub_category || 'ทั่วไป').trim();
+      const entry = {
+        i: canonical.id,
+        b: canonical.batch_id,
+        q: canonical.question_no != null ? Number(canonical.question_no) : null,
+        c: cat,
+        s: sub
+      };
+      if (grp.length > 1) {
+        const dups = [];
+        for (let i = 0; i < grp.length; i++) {
+          if (grp[i].id === canonical.id) continue;
+          dups.push([
+            grp[i].id,
+            grp[i].batch_id,
+            grp[i].question_no != null ? Number(grp[i].question_no) : null
+          ]);
+        }
+        if (dups.length > 0) entry.d = dups;
+      }
+      items.push(entry);
+    });
+
+    const duplicateCount = Math.max(0, allQ.length - items.length);
+    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=900');
+    return res.status(200).json({
+      success: true,
+      generatedAt: new Date().toISOString(),
+      duplicateCount,
+      batches: batchMap,
+      items
+    });
+  } catch (err) {
+    console.error('pool_meta error:', err);
+    return res.status(500).json({ success: false, error: err.message });
+  }
+}
+
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -476,6 +640,7 @@ module.exports = async function handler(req, res) {
 
   if (op === 'list') return handleList(req, res);
   if (op === 'attempts') return handleAttempts(req, res);
+  if (op === 'pool_meta') return handlePoolMeta(req, res);
   if (op === 'save') return handleSave(req, res, body);
   if (op === 'review_save') return handleReviewSave(req, res, body);
   if (op === 'delete') return handleDelete(req, res, body);

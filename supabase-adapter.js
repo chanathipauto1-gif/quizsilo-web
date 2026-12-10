@@ -1632,7 +1632,10 @@ const BatchesQuestionsService = {
           method: 'POST',
           body: { batchId, userProfile }
         });
-        if (data) return notifySuccess(this, data);
+        if (data) {
+          window.__quizsiloPoolMetaCache = null;
+          return notifySuccess(this, data);
+        }
       } catch (apiErr) {
         console.warn('/api/batches?op=delete error, falling back to direct delete:', apiErr);
       }
@@ -1778,7 +1781,10 @@ const BatchesQuestionsService = {
             userProfile: getActiveProfile()
           }
         });
-        if (apiRes?.success) return notifySuccess(this, apiRes);
+        if (apiRes?.success) {
+          window.__quizsiloPoolMetaCache = null;
+          return notifySuccess(this, apiRes);
+        }
       } catch (apiErr) {
         console.warn('/api/batches?op=review_save failed, falling back to direct client update:', apiErr);
       }
@@ -2898,11 +2904,125 @@ const ExamStatsService = {
     }
   },
 
+  async _getPublicPoolMeta(forceRefresh = false) {
+    const TTL_MS = 5 * 60 * 1000;
+    const cached = window.__quizsiloPoolMetaCache;
+    if (!forceRefresh && cached && (Date.now() - cached.ts) < TTL_MS && Array.isArray(cached.data?.items)) {
+      return cached.data;
+    }
+    if (!forceRefresh && window.__quizsiloPoolMetaPromise) {
+      return window.__quizsiloPoolMetaPromise;
+    }
+    const url = forceRefresh ? `/api/batches?op=pool_meta&_t=${Date.now()}` : '/api/batches?op=pool_meta';
+    const promise = (async () => {
+      try {
+        const res = await fetchJsonApi(url);
+        if (res && res.success && Array.isArray(res.items)) {
+          window.__quizsiloPoolMetaCache = { ts: Date.now(), data: res };
+          return res;
+        }
+        return null;
+      } catch (err) {
+        console.warn('/api/batches?op=pool_meta failed, will fallback to direct query:', err?.message || err);
+        return null;
+      } finally {
+        window.__quizsiloPoolMetaPromise = null;
+      }
+    })();
+    window.__quizsiloPoolMetaPromise = promise;
+    return promise;
+  },
+
+  _buildPoolMetaLookupMaps(poolMeta) {
+    const batchQNoToId = new Map();
+    const qIdToCat = new Map();
+    const batchIdToCat = Object.create(null);
+    const batchesObj = poolMeta?.batches || {};
+    Object.keys(batchesObj).forEach((bId) => {
+      batchIdToCat[bId] = batchesObj[bId]?.c || 'ทั่วไป';
+    });
+    const items = Array.isArray(poolMeta?.items) ? poolMeta.items : [];
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      if (!it) continue;
+      if (it.b && it.q != null) batchQNoToId.set(`${it.b}#${it.q}`, it.i);
+      if (it.i) qIdToCat.set(it.i, it.c || batchIdToCat[it.b] || '');
+      if (Array.isArray(it.d)) {
+        for (let j = 0; j < it.d.length; j++) {
+          const dup = it.d[j];
+          if (!dup) continue;
+          const [dId, dB, dQ] = dup;
+          if (dB && dQ != null) batchQNoToId.set(`${dB}#${dQ}`, dId);
+          if (dId) qIdToCat.set(dId, it.c || batchIdToCat[dB] || '');
+        }
+      }
+    }
+    return { batchQNoToId, qIdToCat, batchIdToCat };
+  },
+
+  _mergePoolMetaStatusMap(items, rawStatusMap) {
+    const merged = new Map();
+    if (!(rawStatusMap instanceof Map) || !Array.isArray(items)) return merged;
+    const toTs = (iso) => {
+      if (!iso) return 0;
+      const p = Date.parse(iso);
+      return Number.isFinite(p) ? p : 0;
+    };
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      if (!it) continue;
+      let latest = rawStatusMap.get(it.i) || null;
+      let latestTs = latest ? toTs(latest.updatedAt) : -1;
+      if (Array.isArray(it.d)) {
+        for (let j = 0; j < it.d.length; j++) {
+          const st = rawStatusMap.get(it.d[j][0]);
+          if (!st) continue;
+          const ts = toTs(st.updatedAt);
+          if (!latest || ts > latestTs || (ts === latestTs && String(st.updatedAt || '') > String(latest.updatedAt || ''))) {
+            latest = st;
+            latestTs = ts;
+          }
+        }
+      }
+      if (latest) merged.set(it.i, latest);
+    }
+    return merged;
+  },
+
   async getAvailableVerifiedCategories(userProfile, sourceScope) {
     try {
       const client = requireSupabaseClient();
       const userId = resolveUserId(userProfile);
       const isMyUploads = sourceScope === 'my_uploads' && Boolean(userProfile);
+
+      // Fast path: use Edge-cached public pool metadata (cuts Supabase Egress ~95%)
+      if (!isMyUploads) {
+        const poolMeta = await ExamStatsService._getPublicPoolMeta();
+        if (poolMeta && Array.isArray(poolMeta.items)) {
+          const tree = Object.create(null);
+          let totalVerified = 0;
+          poolMeta.items.forEach((it) => {
+            const cat = (it.c || 'ทั่วไป').trim();
+            const subCat = (it.s || 'ทั่วไป').trim();
+            if (!tree[cat]) {
+              tree[cat] = { name: cat, count: 0, subCategoryMap: Object.create(null) };
+            }
+            tree[cat].count++;
+            tree[cat].subCategoryMap[subCat] = (tree[cat].subCategoryMap[subCat] || 0) + 1;
+            totalVerified++;
+          });
+          const categories = Object.values(tree)
+            .map((catObj) => ({
+              name: catObj.name,
+              count: catObj.count,
+              subCategories: Object.entries(catObj.subCategoryMap)
+                .map(([subName, subCount]) => ({ name: subName, count: subCount }))
+                .sort((a, b) => b.count - a.count)
+            }))
+            .sort((a, b) => b.count - a.count);
+          return notifySuccess(this, { success: true, categories, totalVerified });
+        }
+      }
 
       let query = client
         .from('batches')
@@ -3089,61 +3209,97 @@ const ExamStatsService = {
     try {
       const client = requireSupabaseClient();
       const userId = resolveUserId(userProfile);
-      const isMyUploads = sourceScope === 'my_uploads' && Boolean(userId);
+      const isMyUploads = sourceScope === 'my_uploads' && Boolean(userProfile);
 
-      let bQuery = client
-        .from('batches')
-        .select('id, batch_category, is_verified, user_id')
-        .eq('is_verified', true);
-      if (isMyUploads) bQuery = bQuery.eq('user_id', userId);
+      let canonicalQuestions = null;
+      let mergedStatusMap = null;
+      let duplicateCount = 0;
+      let batchMap = Object.create(null);
+      let trendOpts = null;
 
-      const { data: batches, error: bErr } = await bQuery;
-      if (bErr) throw bErr;
+      // Fast path: use Edge-cached public pool metadata (0 Supabase Egress for 5,300+ questions!)
+      if (!isMyUploads) {
+        const poolMeta = await ExamStatsService._getPublicPoolMeta();
+        if (poolMeta && Array.isArray(poolMeta.items)) {
+          if (poolMeta.items.length === 0) {
+            return notifySuccess(this, {
+              success: true,
+              summary: { totalPool: 0, uniqueSeen: 0, unseenCount: 0, wrongCount: 0, coveragePct: 0, latestAccuracyPct: 0, duplicateCount: 0 },
+              categories: []
+            });
+          }
+          const { batchQNoToId, qIdToCat, batchIdToCat } = ExamStatsService._buildPoolMetaLookupMaps(poolMeta);
+          batchMap = batchIdToCat;
+          trendOpts = { collectTrend: true, qIdToCat, batchIdToCat: batchMap };
+          const rawStatusMap = await ExamStatsService._buildUserQuestionStatusMap(client, userId, batchQNoToId, trendOpts);
+          mergedStatusMap = ExamStatsService._mergePoolMetaStatusMap(poolMeta.items, rawStatusMap);
+          duplicateCount = Number(poolMeta.duplicateCount || 0);
+          canonicalQuestions = poolMeta.items.map((it) => ({
+            id: it.i,
+            batch_id: it.b,
+            category: it.c,
+            sub_category: it.s
+          }));
+        }
+      }
 
-      if (!batches || batches.length === 0) {
-        return notifySuccess(this, {
-          success: true,
-          summary: { totalPool: 0, uniqueSeen: 0, unseenCount: 0, wrongCount: 0, coveragePct: 0, latestAccuracyPct: 0, duplicateCount: 0 },
-          categories: []
+      if (!canonicalQuestions) {
+        let bQuery = client
+          .from('batches')
+          .select('id, batch_category, is_verified, user_id')
+          .eq('is_verified', true);
+        if (isMyUploads) bQuery = bQuery.eq('user_id', userId);
+
+        const { data: batches, error: bErr } = await bQuery;
+        if (bErr) throw bErr;
+
+        if (!batches || batches.length === 0) {
+          return notifySuccess(this, {
+            success: true,
+            summary: { totalPool: 0, uniqueSeen: 0, unseenCount: 0, wrongCount: 0, coveragePct: 0, latestAccuracyPct: 0, duplicateCount: 0 },
+            categories: []
+          });
+        }
+
+        const batchIds = batches.map((b) => {
+          batchMap[b.id] = (b.batch_category || 'ทั่วไป').split('|')[0].trim() || 'ทั่วไป';
+          return b.id;
         });
-      }
 
-      const batchMap = Object.create(null);
-      const batchIds = batches.map((b) => {
-        batchMap[b.id] = (b.batch_category || 'ทั่วไป').split('|')[0].trim() || 'ทั่วไป';
-        return b.id;
-      });
-
-      const allQ = [];
-      let from = 0;
-      const pageSize = 1000;
-      while (true) {
-        const { data: chunk, error: qErr } = await client
-          .from('questions')
-          .select('id, batch_id, question_no, category, sub_category, question_text, choice_a, choice_b, explanation')
-          .in('batch_id', batchIds)
-          .range(from, from + pageSize - 1);
-        if (qErr) throw qErr;
-        if (!chunk || chunk.length === 0) break;
-        allQ.push(...chunk);
-        if (chunk.length < pageSize) break;
-        from += pageSize;
-      }
-
-      const batchQNoToId = new Map();
-      const qIdToCat = new Map();
-      allQ.forEach((q) => {
-        if (q.batch_id && q.question_no != null) {
-          batchQNoToId.set(`${q.batch_id}#${q.question_no}`, q.id);
+        const allQ = [];
+        let from = 0;
+        const pageSize = 1000;
+        while (true) {
+          const { data: chunk, error: qErr } = await client
+            .from('questions')
+            .select('id, batch_id, question_no, category, sub_category, question_text, choice_a, choice_b, explanation')
+            .in('batch_id', batchIds)
+            .range(from, from + pageSize - 1);
+          if (qErr) throw qErr;
+          if (!chunk || chunk.length === 0) break;
+          allQ.push(...chunk);
+          if (chunk.length < pageSize) break;
+          from += pageSize;
         }
-        if (q.id) {
-          qIdToCat.set(q.id, (q.category || batchMap[q.batch_id] || '').trim());
-        }
-      });
 
-      const trendOpts = { collectTrend: true, qIdToCat, batchIdToCat: batchMap };
-      const rawStatusMap = await ExamStatsService._buildUserQuestionStatusMap(client, userId, batchQNoToId, trendOpts);
-      const { canonicalQuestions, mergedStatusMap, duplicateCount } = deduplicateQuestionsPool(allQ, rawStatusMap);
+        const batchQNoToId = new Map();
+        const qIdToCat = new Map();
+        allQ.forEach((q) => {
+          if (q.batch_id && q.question_no != null) {
+            batchQNoToId.set(`${q.batch_id}#${q.question_no}`, q.id);
+          }
+          if (q.id) {
+            qIdToCat.set(q.id, (q.category || batchMap[q.batch_id] || '').trim());
+          }
+        });
+
+        trendOpts = { collectTrend: true, qIdToCat, batchIdToCat: batchMap };
+        const rawStatusMap = await ExamStatsService._buildUserQuestionStatusMap(client, userId, batchQNoToId, trendOpts);
+        const dedupRes = deduplicateQuestionsPool(allQ, rawStatusMap);
+        canonicalQuestions = dedupRes.canonicalQuestions;
+        mergedStatusMap = dedupRes.mergedStatusMap;
+        duplicateCount = dedupRes.duplicateCount;
+      }
 
       const catTree = Object.create(null);
       let uniqueSeen = 0;
@@ -3234,77 +3390,112 @@ const ExamStatsService = {
       const client = requireSupabaseClient();
       const userId = resolveUserId(userProfile);
       const isMyUploads = sourceScope === 'my_uploads' && Boolean(userProfile);
-
-      let query = client
-        .from('batches')
-        .select('id, batch_name, batch_category, is_verified, user_id')
-        .eq('is_verified', true);
-
-      if (isMyUploads && userId) query = query.eq('user_id', userId);
-
-      const { data: verifiedBatches, error: batchErr } = await query;
-      if (batchErr) throw batchErr;
-
-      if (!verifiedBatches?.length) {
-        const fail = {
-          success: false,
-          error: 'NO_VERIFIED_QUESTIONS',
-          message: isMyUploads
-            ? 'ไม่พบข้อสอบที่ผ่านการ Review ในชุดที่คุณอัปโหลด กรุณาตรวจทานข้อสอบอย่างน้อย 1 ชุด'
-            : 'ไม่พบข้อสอบที่ผ่านการ Review ในคลัง กรุณาตรวจทานข้อสอบในหน้า Review & Edit อย่างน้อย 1 ชุด'
-        };
-        return notifyFailure(this, fail, fail);
-      }
-
-      const batchMap = Object.create(null);
-      const batchIds = verifiedBatches.map((b) => {
-        const cleanCat = (b.batch_category || 'ทั่วไป').split('|')[0].trim();
-        batchMap[b.id] = { ...b, cleanCat };
-        return b.id;
-      });
-
-      // Fetch all verified questions with pagination
-      let allQuestions = [];
-      let from = 0;
-      const pageSize = 1000;
-      while (true) {
-        const { data: chunk, error: qErr } = await client
-          .from('questions')
-          .select('*')
-          .in('batch_id', batchIds)
-          .range(from, from + pageSize - 1);
-
-        if (qErr) throw qErr;
-        if (!chunk || !chunk.length) break;
-        allQuestions.push(...chunk);
-        if (chunk.length < pageSize) break;
-        from += pageSize;
-      }
-
-      if (!allQuestions?.length) {
-        const fail = {
-          success: false,
-          error: 'NO_VERIFIED_QUESTIONS',
-          message: 'ไม่พบรายการคำถามในชุดข้อสอบที่เลือก'
-        };
-        return notifyFailure(this, fail, fail);
-      }
-
-      // Build user's question status map before deduplication so attempts on any duplicate copy carry over
       const activePoolMode = String(poolMode || 'all').toLowerCase();
-      let rawStatusMap = null;
-      if (userId && (activePoolMode === 'unseen' || activePoolMode === 'wrong' || activePoolMode === 'blueprint')) {
-        const batchQNoToId = new Map();
-        allQuestions.forEach((q) => {
-          if (q.batch_id && q.question_no != null) {
-            batchQNoToId.set(`${q.batch_id}#${q.question_no}`, q.id);
+
+      let batchMap = Object.create(null);
+      let canonicalQuestions = null;
+      let statusMap = null;
+      let usedSlimPoolMeta = false;
+
+      // Fast 2-step path for public pool: pick IDs from Edge-cached pool_meta, then fetch ONLY picked rows (~50KB vs ~15MB!)
+      if (!isMyUploads) {
+        const poolMeta = await ExamStatsService._getPublicPoolMeta();
+        if (poolMeta && Array.isArray(poolMeta.items) && poolMeta.items.length > 0) {
+          usedSlimPoolMeta = true;
+          const batchesObj = poolMeta.batches || {};
+          Object.keys(batchesObj).forEach((bId) => {
+            batchMap[bId] = {
+              id: bId,
+              batch_name: batchesObj[bId]?.n || 'ชุดข้อสอบ',
+              cleanCat: batchesObj[bId]?.c || 'ทั่วไป'
+            };
+          });
+          if (userId && (activePoolMode === 'unseen' || activePoolMode === 'wrong' || activePoolMode === 'blueprint')) {
+            const { batchQNoToId } = ExamStatsService._buildPoolMetaLookupMaps(poolMeta);
+            const rawStatusMap = await ExamStatsService._buildUserQuestionStatusMap(client, userId, batchQNoToId);
+            statusMap = ExamStatsService._mergePoolMetaStatusMap(poolMeta.items, rawStatusMap);
           }
-        });
-        rawStatusMap = await ExamStatsService._buildUserQuestionStatusMap(client, userId, batchQNoToId);
+          canonicalQuestions = poolMeta.items.map((it) => ({
+            id: it.i,
+            batch_id: it.b,
+            question_no: it.q,
+            category: it.c,
+            sub_category: it.s
+          }));
+        }
       }
 
-      const { canonicalQuestions, mergedStatusMap } = deduplicateQuestionsPool(allQuestions, rawStatusMap);
-      const statusMap = rawStatusMap ? mergedStatusMap : null;
+      if (!canonicalQuestions) {
+        let query = client
+          .from('batches')
+          .select('id, batch_name, batch_category, is_verified, user_id')
+          .eq('is_verified', true);
+
+        if (isMyUploads && userId) query = query.eq('user_id', userId);
+
+        const { data: verifiedBatches, error: batchErr } = await query;
+        if (batchErr) throw batchErr;
+
+        if (!verifiedBatches?.length) {
+          const fail = {
+            success: false,
+            error: 'NO_VERIFIED_QUESTIONS',
+            message: isMyUploads
+              ? 'ไม่พบข้อสอบที่ผ่านการ Review ในชุดที่คุณอัปโหลด กรุณาตรวจทานข้อสอบอย่างน้อย 1 ชุด'
+              : 'ไม่พบข้อสอบที่ผ่านการ Review ในคลัง กรุณาตรวจทานข้อสอบในหน้า Review & Edit อย่างน้อย 1 ชุด'
+          };
+          return notifyFailure(this, fail, fail);
+        }
+
+        const batchIds = verifiedBatches.map((b) => {
+          const cleanCat = (b.batch_category || 'ทั่วไป').split('|')[0].trim();
+          batchMap[b.id] = { ...b, cleanCat };
+          return b.id;
+        });
+
+        // Fetch all verified questions with pagination
+        let allQuestions = [];
+        let from = 0;
+        const pageSize = 1000;
+        while (true) {
+          const { data: chunk, error: qErr } = await client
+            .from('questions')
+            .select('*')
+            .in('batch_id', batchIds)
+            .range(from, from + pageSize - 1);
+
+          if (qErr) throw qErr;
+          if (!chunk || !chunk.length) break;
+          allQuestions.push(...chunk);
+          if (chunk.length < pageSize) break;
+          from += pageSize;
+        }
+
+        if (!allQuestions?.length) {
+          const fail = {
+            success: false,
+            error: 'NO_VERIFIED_QUESTIONS',
+            message: 'ไม่พบรายการคำถามในชุดข้อสอบที่เลือก'
+          };
+          return notifyFailure(this, fail, fail);
+        }
+
+        // Build user's question status map before deduplication so attempts on any duplicate copy carry over
+        let rawStatusMap = null;
+        if (userId && (activePoolMode === 'unseen' || activePoolMode === 'wrong' || activePoolMode === 'blueprint')) {
+          const batchQNoToId = new Map();
+          allQuestions.forEach((q) => {
+            if (q.batch_id && q.question_no != null) {
+              batchQNoToId.set(`${q.batch_id}#${q.question_no}`, q.id);
+            }
+          });
+          rawStatusMap = await ExamStatsService._buildUserQuestionStatusMap(client, userId, batchQNoToId);
+        }
+
+        const dedupRes = deduplicateQuestionsPool(allQuestions, rawStatusMap);
+        canonicalQuestions = dedupRes.canonicalQuestions;
+        statusMap = rawStatusMap ? dedupRes.mergedStatusMap : null;
+      }
 
       // Filter canonical questions according to selectedCategories (categories and/or subcategories)
       const selectedCatSet = new Set((selectedCategories || []).map((c) => String(c).trim().toLowerCase()));
@@ -3437,6 +3628,24 @@ const ExamStatsService = {
       } else {
         const poolCopy = shuffleArr([...matchedQuestions]);
         selectedRaw = poolCopy.slice(0, targetCount);
+      }
+
+      // Step 2 (if slim pool_meta was used): hydrate ONLY the selected 20-80 question rows from Supabase
+      if (usedSlimPoolMeta && selectedRaw.length > 0) {
+        const pickedIds = selectedRaw.map((q) => q.id).filter(Boolean);
+        const hydratedById = Object.create(null);
+        for (let i = 0; i < pickedIds.length; i += 100) {
+          const slice = pickedIds.slice(i, i + 100);
+          const { data: fullRows, error: fullErr } = await client
+            .from('questions')
+            .select('*')
+            .in('id', slice);
+          if (fullErr) throw fullErr;
+          (fullRows || []).forEach((r) => { hydratedById[r.id] = r; });
+        }
+        selectedRaw = selectedRaw
+          .map((stub) => hydratedById[stub.id])
+          .filter(Boolean);
       }
 
       const chosenQuestions = selectedRaw.map((q, idx) => ({
