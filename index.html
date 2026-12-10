@@ -138,7 +138,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight">QuizSilo</span>
-              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 10.12.21.20</span>
+              <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 10.12.21.24</span>
             </div>
             <span class="hidden sm:block text-[10px] text-slate-400 dark:text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
           </div>
@@ -1939,10 +1939,17 @@
       </button>
     </div>
 
-    <div id="admin-nav-card-body" class="p-3 sm:p-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+    <div id="admin-nav-card-body" class="p-3 sm:p-4 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
       <button id="admin-tab-btn-stats" onclick="switchAdminTab('stats')" class="p-3 rounded-2xl font-extrabold text-xs bg-brand-600 text-white shadow-md ring-2 ring-brand-500/20 transition-all flex flex-col items-start justify-between gap-2 cursor-pointer text-left">
         <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
         <span class="leading-snug">สถิติสมาชิกและภาพรวม</span>
+      </button>
+      <button id="admin-tab-btn-billing" onclick="switchAdminTab('billing')" class="p-3 rounded-2xl font-bold text-xs bg-slate-50 text-slate-700 border border-slate-200/80 hover:bg-slate-100 hover:text-slate-900 transition-all flex flex-col items-start justify-between gap-2 cursor-pointer text-left relative">
+        <div class="w-full flex items-center justify-between">
+          <i data-lucide="wallet" class="w-4 h-4 text-emerald-600"></i>
+          <span id="admin-billing-pending-badge" class="hidden px-2 py-0.5 rounded-full text-[10px] bg-amber-500 text-white font-black animate-pulse">0</span>
+        </div>
+        <span class="leading-snug">รายได้ &amp; สมาชิก</span>
       </button>
       <button id="admin-tab-btn-logs" onclick="switchAdminTab('logs')" class="p-3 rounded-2xl font-bold text-xs bg-slate-50 text-slate-700 border border-slate-200/80 hover:bg-slate-100 hover:text-slate-900 transition-all flex flex-col items-start justify-between gap-2 cursor-pointer text-left">
         <i data-lucide="history" class="w-4 h-4 text-slate-500"></i>
@@ -2871,6 +2878,149 @@
 
       </div>
 
+    </div>
+
+  </div>
+
+  <!-- TAB 7: รายได้ & สมาชิก (Billing, Slips & Subscriptions) -->
+  <div id="admin-tab-content-billing" class="hidden space-y-6">
+
+    <!-- Top Controls: Auto-Approve Switch, Grant/Gift Modal, Refresh -->
+    <div class="bg-white rounded-3xl border border-slate-200/90 shadow-xs p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-center gap-3 flex-wrap">
+        <label class="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-slate-50 border border-slate-200 cursor-pointer select-none">
+          <input id="admin-billing-auto-approve-toggle" type="checkbox" checked onchange="adminToggleAutoApprove(this)" class="w-4 h-4 accent-emerald-600 rounded cursor-pointer">
+          <span class="text-xs font-extrabold text-slate-800">อนุมัติสลิปอัตโนมัติ (Auto-Approve)</span>
+        </label>
+        <span class="text-[11px] text-slate-500 font-medium">เมื่อปิด ระบบจะส่งสลิปทั้งหมดเข้าคิวรอแอดมินกดอนุมัติด้วยตนเอง</span>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap">
+        <button type="button" onclick="openAdminGrantPackageModal()" class="px-3.5 py-2 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white rounded-xl text-xs font-extrabold shadow-xs transition-all cursor-pointer inline-flex items-center gap-1.5">
+          <i data-lucide="gift" class="w-3.5 h-3.5"></i>
+          <span>ให้สิทธิ์ / สร้างโค้ดแจก</span>
+        </button>
+        <button type="button" onclick="loadAdminBillingOverview(true)" class="px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-all cursor-pointer inline-flex items-center gap-1.5">
+          <i id="admin-billing-refresh-icon" data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          <span>รีเฟรช</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 4 Billing KPI Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div class="bg-white rounded-3xl border border-slate-200/90 shadow-xs p-5 space-y-1">
+        <div class="text-xs font-bold text-slate-500">รายได้รวมทั้งหมด</div>
+        <div id="admin-bill-rev-total" class="text-2xl sm:text-3xl font-black text-emerald-600">฿0</div>
+        <div id="admin-bill-paid-count" class="text-[11px] text-slate-500 font-semibold">0 บิลที่ชำระแล้ว</div>
+      </div>
+      <div class="bg-white rounded-3xl border border-slate-200/90 shadow-xs p-5 space-y-1">
+        <div class="text-xs font-bold text-slate-500">รายได้เดือนนี้ / วันนี้</div>
+        <div id="admin-bill-rev-month" class="text-2xl sm:text-3xl font-black text-slate-900">฿0</div>
+        <div id="admin-bill-rev-today" class="text-[11px] text-brand-600 font-bold">วันนี้: ฿0</div>
+      </div>
+      <div class="bg-white rounded-3xl border border-slate-200/90 shadow-xs p-5 space-y-1.5">
+        <div class="text-xs font-bold text-slate-500">สมาชิก Pro ที่ยัง Active</div>
+        <div id="admin-bill-active-paid" class="text-2xl sm:text-3xl font-black text-brand-700">0 คน</div>
+        <div id="admin-bill-plan-pills" class="flex flex-wrap gap-1 text-[10px] font-bold text-slate-600"></div>
+      </div>
+      <div class="bg-white rounded-3xl border border-slate-200/90 shadow-xs p-5 space-y-1">
+        <div class="text-xs font-bold text-slate-500">สลิปรอตรวจสอบ</div>
+        <div id="admin-bill-pending-count" class="text-2xl sm:text-3xl font-black text-amber-600">0 รายการ</div>
+        <div class="text-[11px] text-slate-500 font-medium">กดดูสลิปแล้วอนุมัติ/ระงับได้ใน 1 คลิก</div>
+      </div>
+    </div>
+
+    <!-- Orders & Slip Verification Table -->
+    <div class="bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h3 class="text-sm sm:text-base font-extrabold text-slate-900">รายการโอนเงินและสลิป</h3>
+          <p class="text-[11px] text-slate-500">ตรวจยอดเศษสตางค์ ชื่อผู้โอน ผลตรวจ AI และดูรูปสลิปจริงได้ทันที</p>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <input id="admin-bill-order-search" type="text" oninput="renderAdminBillingOrders()" placeholder="ค้นหา Order / อีเมล / ชื่อผู้โอน..." class="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500">
+          <select id="admin-bill-order-filter" onchange="renderAdminBillingOrders()" class="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 cursor-pointer">
+            <option value="all">ทุกสถานะ</option>
+            <option value="pending_review">รอแอดมินตรวจ</option>
+            <option value="paid">ชำระแล้ว (Paid)</option>
+            <option value="pending">รอโอน</option>
+            <option value="rejected">ไม่ผ่าน</option>
+            <option value="revoked">ระงับสิทธิ์แล้ว</option>
+          </select>
+        </div>
+      </div>
+      <div class="overflow-x-auto custom-scrollbar">
+        <table class="w-full text-left border-collapse min-w-[820px]">
+          <thead>
+            <tr class="border-b border-slate-200 bg-slate-50/70 text-[11px] font-extrabold text-slate-600 uppercase">
+              <th class="py-3 px-4">วันที่ / Order</th>
+              <th class="py-3 px-3">ผู้ใช้ / ชื่อผู้โอน</th>
+              <th class="py-3 px-3">แพ็กเกจ</th>
+              <th class="py-3 px-3 text-right">ยอดเงิน</th>
+              <th class="py-3 px-3">สถานะ / ผล AI</th>
+              <th class="py-3 px-4 text-right">จัดการ</th>
+            </tr>
+          </thead>
+          <tbody id="admin-bill-orders-tbody" class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td colspan="6" class="py-10 text-center text-slate-400">กำลังโหลดข้อมูลการเงิน...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Active / Expired Subscriptions Table -->
+    <div class="bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h3 class="text-sm sm:text-base font-extrabold text-slate-900">รายชื่อสมาชิกแบบแพ็กเกจ</h3>
+          <p class="text-[11px] text-slate-500">ดูได้ว่าใครอยู่แพ็กไหน ใช้งานได้ถึงวันไหน และเหลือกี่วัน</p>
+        </div>
+        <select id="admin-bill-sub-filter" onchange="renderAdminBillingSubs()" class="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 cursor-pointer">
+          <option value="all">ทั้งหมด</option>
+          <option value="active">กำลัง Active</option>
+          <option value="expired">หมดอายุ / ถูกระงับ</option>
+        </select>
+      </div>
+      <div class="overflow-x-auto custom-scrollbar">
+        <table class="w-full text-left border-collapse min-w-[680px]">
+          <thead>
+            <tr class="border-b border-slate-200 bg-slate-50/70 text-[11px] font-extrabold text-slate-600 uppercase">
+              <th class="py-3 px-4">สมาชิก</th>
+              <th class="py-3 px-3">แพ็กเกจ</th>
+              <th class="py-3 px-3">สถานะ</th>
+              <th class="py-3 px-3">วันหมดอายุ</th>
+              <th class="py-3 px-3 text-right">โควต้า PDF</th>
+            </tr>
+          </thead>
+          <tbody id="admin-bill-subs-tbody" class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td colspan="5" class="py-10 text-center text-slate-400">กำลังโหลดรายชื่อสมาชิก...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Team Codes & Gift Codes Table -->
+    <div class="bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100">
+        <h3 class="text-sm sm:text-base font-extrabold text-slate-900">โค้ดทีม &amp; โค้ดแจกสิทธิ์</h3>
+        <p class="text-[11px] text-slate-500">ตรวจสอบจำนวนที่นั่งที่ใช้ไปแล้ว (เช่น 3/5) และรายชื่ออีเมลสมาชิกในทีม</p>
+      </div>
+      <div class="overflow-x-auto custom-scrollbar">
+        <table class="w-full text-left border-collapse min-w-[700px]">
+          <thead>
+            <tr class="border-b border-slate-200 bg-slate-50/70 text-[11px] font-extrabold text-slate-600 uppercase">
+              <th class="py-3 px-4">โค้ด</th>
+              <th class="py-3 px-3">หัวหน้าทีม / ผู้สร้าง</th>
+              <th class="py-3 px-3">ที่นั่ง</th>
+              <th class="py-3 px-3">สมาชิกที่ใช้โค้ดแล้ว</th>
+              <th class="py-3 px-3">หมดอายุพร้อมทีม</th>
+            </tr>
+          </thead>
+          <tbody id="admin-bill-teams-tbody" class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td colspan="5" class="py-10 text-center text-slate-400">กำลังโหลดรายการโค้ดทีม...</td></tr>
+          </tbody>
+        </table>
+      </div>
     </div>
 
   </div>
@@ -4348,8 +4498,8 @@
 
   <!-- รวมไฟล์ JavaScript -->
   
-  <script src="/supabase-adapter.js?v=10.12.21.20"></script>
-  <script src="/app-bundle.js?v=10.12.21.20"></script>
+  <script src="/supabase-adapter.js?v=10.12.21.24"></script>
+  <script src="/app-bundle.js?v=10.12.21.24"></script>
 
 
 </body>

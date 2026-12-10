@@ -13458,12 +13458,14 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
   function switchAdminTab(tab) {
     currentAdminTab = tab;
     const btnStats = document.getElementById('admin-tab-btn-stats');
+    const btnBilling = document.getElementById('admin-tab-btn-billing');
     const btnLogs = document.getElementById('admin-tab-btn-logs');
     const btnFlags = document.getElementById('admin-tab-btn-flags');
     const btnAnn = document.getElementById('admin-tab-btn-announcement');
     const btnFooter = document.getElementById('admin-tab-btn-footer');
     const btnPromo = document.getElementById('admin-tab-btn-promo');
     const contentStats = document.getElementById('admin-tab-content-stats');
+    const contentBilling = document.getElementById('admin-tab-content-billing');
     const contentLogs = document.getElementById('admin-tab-content-logs');
     const contentFlags = document.getElementById('admin-tab-content-flags');
     const contentAnn = document.getElementById('admin-tab-content-announcement');
@@ -13474,6 +13476,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     const inactiveCls = 'p-3 rounded-2xl font-bold text-xs bg-slate-50 text-slate-700 border border-slate-200/80 hover:bg-slate-100 hover:text-slate-900 transition-all flex flex-col items-start justify-between gap-2 cursor-pointer text-left';
 
     if (btnStats) btnStats.className = tab === 'stats' ? activeCls : inactiveCls;
+    if (btnBilling) btnBilling.className = (tab === 'billing' ? activeCls : inactiveCls) + ' relative';
     if (btnLogs) btnLogs.className = tab === 'logs' ? activeCls : inactiveCls;
     if (btnFlags) btnFlags.className = (tab === 'flags' ? activeCls : inactiveCls) + ' relative';
     if (btnAnn) btnAnn.className = tab === 'announcement' ? activeCls : inactiveCls;
@@ -13482,6 +13485,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
 
     const tabLabels = {
       stats: 'สถิติสมาชิกและภาพรวม',
+      billing: 'รายได้ & สมาชิก',
       logs: 'บันทึกความเคลื่อนไหว (Audit Log)',
       flags: 'ศูนย์รับรายงานข้อสอบ',
       announcement: 'จัดการประกาศหน้าแรก',
@@ -13503,13 +13507,16 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     }
 
     if (contentStats) contentStats.classList.toggle('hidden', tab !== 'stats');
+    if (contentBilling) contentBilling.classList.toggle('hidden', tab !== 'billing');
     if (contentLogs) contentLogs.classList.toggle('hidden', tab !== 'logs');
     if (contentFlags) contentFlags.classList.toggle('hidden', tab !== 'flags');
     if (contentAnn) contentAnn.classList.toggle('hidden', tab !== 'announcement');
     if (contentFooter) contentFooter.classList.toggle('hidden', tab !== 'footer');
     if (contentPromo) contentPromo.classList.toggle('hidden', tab !== 'promo');
 
-    if (tab === 'logs') {
+    if (tab === 'billing') {
+      loadAdminBillingOverview();
+    } else if (tab === 'logs') {
       loadAdminAuditLogs();
     } else if (tab === 'flags') {
       loadAdminFlags();
@@ -16164,6 +16171,416 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
   window.confirmAndFlushQuickEdits = confirmAndFlushQuickEdits;
   window.toggleExamMoreMenu = toggleExamMoreMenu;
   window.closeExamMoreMenu = closeExamMoreMenu;
+
+  // ==========================================
+  // Admin Billing & Subscriptions Dashboard (Phase 4)
+  // ==========================================
+  let _adminBillingCache = null;
+
+  async function _callAdminBillingApi(op, method = 'GET', body = null, queryExtra = '') {
+    let token = '';
+    if (typeof getSupabaseAccessToken === 'function') {
+      token = await getSupabaseAccessToken();
+    } else if (typeof sbClient !== 'undefined' && sbClient?.auth?.getSession) {
+      const { data } = await sbClient.auth.getSession();
+      token = data?.session?.access_token || '';
+    }
+    if (!token) throw new Error('กรุณาล็อกอินใหม่เพื่อใช้งานสิทธิ์ผู้ดูแลระบบ');
+
+    const opts = {
+      method,
+      headers: { Authorization: 'Bearer ' + token }
+    };
+    if (method !== 'GET' && body !== null) {
+      opts.headers['Content-Type'] = 'application/json';
+      opts.body = JSON.stringify(body);
+    }
+    const url = `/api/admin?op=${encodeURIComponent(op)}${queryExtra ? '&' + queryExtra : ''}`;
+    const resp = await fetch(url, opts);
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || data?.success === false) {
+      throw new Error(data?.error || `Admin Billing HTTP ${resp.status}`);
+    }
+    return data;
+  }
+
+  async function loadAdminBillingOverview(force = false) {
+    const icon = document.getElementById('admin-billing-refresh-icon');
+    if (force && icon) icon.classList.add('animate-spin');
+
+    try {
+      const data = await _callAdminBillingApi('billing_overview', 'GET');
+      _adminBillingCache = data;
+
+      const toggleEl = document.getElementById('admin-billing-auto-approve-toggle');
+      if (toggleEl) toggleEl.checked = Boolean(data.autoApprove);
+
+      const kpi = data.kpi || {};
+      const fmtBaht = (n) => `฿${Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+
+      const revTotalEl = document.getElementById('admin-bill-rev-total');
+      const paidCountEl = document.getElementById('admin-bill-paid-count');
+      const revMonthEl = document.getElementById('admin-bill-rev-month');
+      const revTodayEl = document.getElementById('admin-bill-rev-today');
+      const activePaidEl = document.getElementById('admin-bill-active-paid');
+      const planPillsEl = document.getElementById('admin-bill-plan-pills');
+      const pendingCountEl = document.getElementById('admin-bill-pending-count');
+      const pendingBadge = document.getElementById('admin-billing-pending-badge');
+
+      if (revTotalEl) revTotalEl.textContent = fmtBaht(kpi.revenueTotal);
+      if (paidCountEl) paidCountEl.textContent = `${Number(kpi.paidOrdersCount || 0)} บิลที่ชำระแล้ว`;
+      if (revMonthEl) revMonthEl.textContent = fmtBaht(kpi.revenueThisMonth);
+      if (revTodayEl) revTodayEl.textContent = `วันนี้: ${fmtBaht(kpi.revenueToday)}`;
+      if (activePaidEl) activePaidEl.textContent = `${Number(kpi.activePaidUsersCount || 0)} คน`;
+      if (pendingCountEl) pendingCountEl.textContent = `${Number(kpi.pendingReviewCount || 0)} รายการ`;
+
+      if (pendingBadge) {
+        if (Number(kpi.pendingReviewCount || 0) > 0) {
+          pendingBadge.textContent = String(kpi.pendingReviewCount);
+          pendingBadge.classList.remove('hidden');
+        } else {
+          pendingBadge.classList.add('hidden');
+        }
+      }
+
+      const pb = data.planBreakdown || {};
+      if (planPillsEl) {
+        const pillSpecs = [
+          ['1m', '1ด.'], ['3m', '3ด.'], ['6m', '6ด.'], ['duo_6m', '2คน'], ['squad5_6m', '5คน']
+        ];
+        planPillsEl.innerHTML = pillSpecs
+          .map(([k, lbl]) => `<span class="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200">${lbl}: ${Number(pb[k] || 0)}</span>`)
+          .join('');
+      }
+
+      renderAdminBillingOrders();
+      renderAdminBillingSubs();
+      renderAdminBillingTeams();
+    } catch (err) {
+      const tbody = document.getElementById('admin-bill-orders-tbody');
+      if (tbody) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-rose-600 font-bold">${escapeHtml(err?.message || 'โหลดข้อมูลไม่สำเร็จ')}</td></tr>`;
+      }
+    } finally {
+      if (icon) icon.classList.remove('animate-spin');
+      if (window.lucide) lucide.createIcons();
+    }
+  }
+
+  function renderAdminBillingOrders() {
+    const tbody = document.getElementById('admin-bill-orders-tbody');
+    if (!tbody || !_adminBillingCache) return;
+
+    const search = (document.getElementById('admin-bill-order-search')?.value || '').trim().toLowerCase();
+    const filter = document.getElementById('admin-bill-order-filter')?.value || 'all';
+    const orders = (_adminBillingCache.orders || []).filter(o => {
+      if (filter !== 'all' && o.status !== filter) return false;
+      if (search) {
+        const hay = `${o.order_no || ''} ${o.userEmail || ''} ${o.userName || ''} ${o.payer_name || ''}`.toLowerCase();
+        if (!hay.includes(search)) return false;
+      }
+      return true;
+    });
+
+    if (orders.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" class="py-10 text-center text-slate-400">ไม่พบรายการโอนเงินตามเงื่อนไขที่เลือก</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = orders.map(o => {
+      const dt = o.paid_at || o.created_at;
+      const dtStr = dt ? new Date(dt).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }) : '-';
+      const stMap = {
+        paid: '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-extrabold">ชำระแล้ว</span>',
+        pending_review: '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-extrabold">รอตรวจสลิป</span>',
+        pending: '<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-bold">รอโอน</span>',
+        rejected: '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold">ไม่ผ่าน</span>',
+        revoked: '<span class="px-2 py-0.5 rounded-full bg-rose-200 text-rose-900 font-extrabold">ระงับสิทธิ์แล้ว</span>'
+      };
+      const chk = o.slip_ai_result?._checks;
+      const aiNote = chk
+        ? `ยอด:${chk.amountOk ? '✓' : '✗'} รับ:${chk.receiverOk ? '✓' : '✗'} โอน:${chk.senderOk ? '✓' : '?'}`
+        : (o.verified_by ? `โดย ${o.verified_by}` : '');
+
+      const slipBtn = o.slip_image_path
+        ? `<button type="button" onclick="viewAdminSlipImage('${escapeHtml(o.slip_image_path)}', '${escapeHtml(o.order_no)}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer">ดูสลิป</button>`
+        : '';
+      const approveBtn = o.status !== 'paid'
+        ? `<button type="button" onclick="adminApproveOrder('${escapeHtml(o.id)}', '${escapeHtml(o.order_no)}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer">อนุมัติ</button>`
+        : '';
+      const rejectBtn = (o.status === 'pending_review' || o.status === 'pending')
+        ? `<button type="button" onclick="adminRejectOrder('${escapeHtml(o.id)}', '${escapeHtml(o.order_no)}')" class="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold cursor-pointer">ปฏิเสธ</button>`
+        : '';
+      const revokeBtn = o.status === 'paid'
+        ? `<button type="button" onclick="adminRevokeOrder('${escapeHtml(o.id)}', '${escapeHtml(o.order_no)}')" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer">ระงับสิทธิ์</button>`
+        : '';
+
+      return `
+        <tr class="hover:bg-slate-50/70">
+          <td class="py-3 px-4">
+            <div class="font-mono font-bold text-slate-900">${escapeHtml(o.order_no)}</div>
+            <div class="text-[10px] text-slate-400">${escapeHtml(dtStr)}</div>
+          </td>
+          <td class="py-3 px-3">
+            <div class="font-bold text-slate-900">${escapeHtml(o.userName)}</div>
+            <div class="text-[11px] text-slate-500">${escapeHtml(o.userEmail)}</div>
+            ${o.payer_name ? `<div class="text-[10px] text-indigo-700 font-semibold">ชื่อผู้โอน: ${escapeHtml(o.payer_name)}</div>` : ''}
+          </td>
+          <td class="py-3 px-3 font-bold text-slate-800">${escapeHtml(o.plan_code)}</td>
+          <td class="py-3 px-3 text-right font-black text-slate-900">฿${Number(o.amount_thb || 0).toFixed(2)}</td>
+          <td class="py-3 px-3 space-y-1">
+            <div>${stMap[o.status] || escapeHtml(o.status)}</div>
+            ${aiNote ? `<div class="text-[10px] text-slate-500 font-mono">${escapeHtml(aiNote)}</div>` : ''}
+            ${o.reject_reason ? `<div class="text-[10px] text-rose-600">${escapeHtml(o.reject_reason)}</div>` : ''}
+          </td>
+          <td class="py-3 px-4 text-right">
+            <div class="inline-flex items-center gap-1.5 flex-wrap justify-end">${slipBtn}${approveBtn}${rejectBtn}${revokeBtn}</div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function renderAdminBillingSubs() {
+    const tbody = document.getElementById('admin-bill-subs-tbody');
+    if (!tbody || !_adminBillingCache) return;
+
+    const filter = document.getElementById('admin-bill-sub-filter')?.value || 'all';
+    const subs = (_adminBillingCache.subscriptions || []).filter(s => {
+      if (filter === 'active') return s.isPaidActive;
+      if (filter === 'expired') return !s.isPaidActive;
+      return true;
+    });
+
+    if (subs.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" class="py-10 text-center text-slate-400">ยังไม่มีข้อมูลสมาชิกแบบแพ็กเกจ</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = subs.map(s => {
+      const expStr = s.expires_at ? new Date(s.expires_at).toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' }) : '-';
+      const stBadge = s.isPaidActive
+        ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-extrabold">Active (${s.daysLeft} วัน)</span>`
+        : `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-bold">${s.status === 'revoked' ? 'ถูกระงับ' : 'หมดอายุ'}</span>`;
+      return `
+        <tr class="hover:bg-slate-50/70">
+          <td class="py-3 px-4">
+            <div class="font-bold text-slate-900">${escapeHtml(s.userName)}</div>
+            <div class="text-[11px] text-slate-500">${escapeHtml(s.userEmail)}</div>
+          </td>
+          <td class="py-3 px-3 font-extrabold text-brand-700">${escapeHtml(s.plan_code)}</td>
+          <td class="py-3 px-3">${stBadge}</td>
+          <td class="py-3 px-3 text-slate-700 font-semibold">${escapeHtml(expStr)}</td>
+          <td class="py-3 px-3 text-right font-bold text-slate-700">${Number(s.max_pdf_files || 0)} ไฟล์ (${Number(s.max_pdf_questions || 0)} ข้อ)</td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function renderAdminBillingTeams() {
+    const tbody = document.getElementById('admin-bill-teams-tbody');
+    if (!tbody || !_adminBillingCache) return;
+
+    const teams = _adminBillingCache.teamCodes || [];
+    if (teams.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" class="py-10 text-center text-slate-400">ยังไม่มีโค้ดทีมหรือโค้ดแจกสิทธิ์</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = teams.map(tc => {
+      const expStr = tc.team_expires_at ? new Date(tc.team_expires_at).toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' }) : '-';
+      const membersText = (tc.memberEmails || []).length > 0 ? tc.memberEmails.join(', ') : 'ยังไม่มีเพื่อนกรอกเข้าร่วม';
+      return `
+        <tr class="hover:bg-slate-50/70">
+          <td class="py-3 px-4">
+            <span class="font-mono font-black text-indigo-800 select-all">${escapeHtml(tc.code)}</span>
+            <div class="text-[10px] text-slate-400">${escapeHtml(tc.plan_code)} • ${escapeHtml(tc.status)}</div>
+          </td>
+          <td class="py-3 px-3">
+            <div class="font-bold text-slate-900">${escapeHtml(tc.ownerName)}</div>
+            <div class="text-[11px] text-slate-500">${escapeHtml(tc.ownerEmail)}</div>
+          </td>
+          <td class="py-3 px-3 font-black text-slate-900">${Number(tc.used_seats || 0)} / ${Number(tc.max_seats || 0)}</td>
+          <td class="py-3 px-3 text-[11px] text-slate-600 max-w-xs break-words">${escapeHtml(membersText)}</td>
+          <td class="py-3 px-3 text-slate-700 font-semibold">${escapeHtml(expStr)}</td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  async function viewAdminSlipImage(slipPath, orderNo) {
+    Swal.fire({ title: 'กำลังโหลดรูปสลิป...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+    try {
+      const data = await _callAdminBillingApi('slip_signed_url', 'GET', null, `path=${encodeURIComponent(slipPath)}`);
+      if (!data?.signedUrl) throw new Error('ไม่พบไฟล์รูปสลิป');
+      Swal.fire({
+        title: `สลิปของบิล ${orderNo}`,
+        imageUrl: data.signedUrl,
+        imageAlt: `Slip ${orderNo}`,
+        confirmButtonText: 'ปิดหน้าต่าง',
+        confirmButtonColor: '#0f172a'
+      });
+    } catch (err) {
+      Swal.fire('เปิดรูปสลิปไม่สำเร็จ', err?.message || '', 'error');
+    }
+  }
+
+  async function adminApproveOrder(orderId, orderNo) {
+    const confirm = await Swal.fire({
+      title: `อนุมัติบิล ${orderNo}?`,
+      text: 'ระบบจะเปิดสิทธิ์แพ็กเกจ (และสร้างโค้ดทีมอัตโนมัติถ้าเป็นแพ็กทีม)',
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'อนุมัติทันที',
+      cancelButtonText: 'ยกเลิก',
+      confirmButtonColor: '#059669'
+    });
+    if (!confirm.isConfirmed) return;
+
+    try {
+      const res = await _callAdminBillingApi('approve_order', 'POST', { orderId });
+      showToast('success', res.teamCode ? `อนุมัติแล้ว! โค้ดทีม: ${res.teamCode}` : `อนุมัติบิล ${orderNo} เรียบร้อย`);
+      loadAdminBillingOverview(true);
+    } catch (err) {
+      Swal.fire('อนุมัติไม่สำเร็จ', err?.message || '', 'error');
+    }
+  }
+
+  async function adminRejectOrder(orderId, orderNo) {
+    const res = await Swal.fire({
+      title: `ปฏิเสธบิล ${orderNo}?`,
+      input: 'text',
+      inputLabel: 'เหตุผล (แสดงให้ผู้ใช้เห็น)',
+      inputValue: 'สลิปไม่ถูกต้องหรือยอดโอนไม่ตรง',
+      showCancelButton: true,
+      confirmButtonText: 'ยืนยันปฏิเสธ',
+      cancelButtonText: 'ยกเลิก',
+      confirmButtonColor: '#e11d48'
+    });
+    if (!res.isConfirmed) return;
+
+    try {
+      await _callAdminBillingApi('reject_order', 'POST', { orderId, reason: res.value });
+      showToast('info', `ปฏิเสธบิล ${orderNo} แล้ว`);
+      loadAdminBillingOverview(true);
+    } catch (err) {
+      Swal.fire('ดำเนินการไม่สำเร็จ', err?.message || '', 'error');
+    }
+  }
+
+  async function adminRevokeOrder(orderId, orderNo) {
+    const res = await Swal.fire({
+      title: `ระงับสิทธิ์ของบิล ${orderNo}?`,
+      text: 'สิทธิ์ Pro ของเจ้าของบิล (และเพื่อนในทีมทั้งหมดของบิลนี้) จะถูกยกเลิกทันที',
+      input: 'text',
+      inputLabel: 'เหตุผลในการระงับ',
+      inputValue: 'ตรวจพบสลิปไม่ถูกต้องจากการตรวจสอบย้อนหลัง',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'ยืนยันระงับสิทธิ์',
+      cancelButtonText: 'ยกเลิก',
+      confirmButtonColor: '#e11d48'
+    });
+    if (!res.isConfirmed) return;
+
+    try {
+      await _callAdminBillingApi('revoke_order', 'POST', { orderId, reason: res.value });
+      showToast('warning', `ระงับสิทธิ์บิล ${orderNo} เรียบร้อยแล้ว`);
+      loadAdminBillingOverview(true);
+    } catch (err) {
+      Swal.fire('ระงับสิทธิ์ไม่สำเร็จ', err?.message || '', 'error');
+    }
+  }
+
+  async function adminToggleAutoApprove(checkboxEl) {
+    const enabled = Boolean(checkboxEl?.checked);
+    try {
+      await _callAdminBillingApi('toggle_auto_approve', 'POST', { enabled });
+      showToast('success', enabled ? 'เปิด Auto-Approve สลิปอัตโนมัติแล้ว' : 'ปิด Auto-Approve แล้ว (เข้าคิวแอดมินตรวจทั้งหมด)');
+    } catch (err) {
+      if (checkboxEl) checkboxEl.checked = !enabled;
+      Swal.fire('เปลี่ยนการตั้งค่าไม่สำเร็จ', err?.message || '', 'error');
+    }
+  }
+
+  async function openAdminGrantPackageModal() {
+    const res = await Swal.fire({
+      title: 'ให้สิทธิ์แพ็กเกจ / สร้างโค้ดแจกฟรี',
+      html: `
+        <div class="text-left text-xs space-y-3 pt-1">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">รูปแบบ</label>
+            <select id="admin-grant-mode" onchange="document.getElementById('admin-grant-email-wrap').classList.toggle('hidden', this.value === 'gift'); document.getElementById('admin-grant-seats-wrap').classList.toggle('hidden', this.value !== 'gift');" class="w-full px-3 py-2 border border-slate-200 rounded-xl font-bold text-slate-800">
+              <option value="direct">เพิ่มสิทธิ์เข้าอีเมลผู้ใช้โดยตรง</option>
+              <option value="gift">สร้างโค้ดแจกฟรี (GIFT-XXXXXX)</option>
+            </select>
+          </div>
+          <div id="admin-grant-email-wrap">
+            <label class="block font-bold text-slate-700 mb-1">อีเมล Google ของผู้ใช้</label>
+            <input id="admin-grant-email" type="email" placeholder="example@gmail.com" class="w-full px-3 py-2 border border-slate-200 rounded-xl font-semibold text-slate-800">
+          </div>
+          <div id="admin-grant-seats-wrap" class="hidden">
+            <label class="block font-bold text-slate-700 mb-1">จำนวนที่นั่งของโค้ดแจก</label>
+            <input id="admin-grant-seats" type="number" min="1" max="50" value="1" class="w-full px-3 py-2 border border-slate-200 rounded-xl font-bold text-slate-800">
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">ระดับแพ็กเกจ</label>
+              <select id="admin-grant-plan" class="w-full px-3 py-2 border border-slate-200 rounded-xl font-bold text-slate-800">
+                <option value="6m">6 เดือน (PDF 40 ไฟล์)</option>
+                <option value="3m">3 เดือน (PDF 15 ไฟล์)</option>
+                <option value="1m">1 เดือน (PDF 5 ไฟล์)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">จำนวนวัน</label>
+              <input id="admin-grant-days" type="number" min="1" max="730" value="180" class="w-full px-3 py-2 border border-slate-200 rounded-xl font-bold text-slate-800">
+            </div>
+          </div>
+        </div>
+      `,
+      showCancelButton: true,
+      confirmButtonText: 'ยืนยันดำเนินการ',
+      cancelButtonText: 'ยกเลิก',
+      confirmButtonColor: '#4f46e5',
+      preConfirm: () => {
+        const mode = document.getElementById('admin-grant-mode')?.value || 'direct';
+        const email = document.getElementById('admin-grant-email')?.value.trim() || '';
+        const seats = Number(document.getElementById('admin-grant-seats')?.value || 1);
+        const planCode = document.getElementById('admin-grant-plan')?.value || '6m';
+        const days = Number(document.getElementById('admin-grant-days')?.value || 180);
+        if (mode === 'direct' && !email) {
+          Swal.showValidationMessage('กรุณากรอกอีเมลผู้ใช้');
+          return false;
+        }
+        return { createGiftCode: mode === 'gift', email, seats, planCode, days };
+      }
+    });
+    if (!res.isConfirmed || !res.value) return;
+
+    try {
+      const out = await _callAdminBillingApi('grant_package', 'POST', res.value);
+      loadAdminBillingOverview(true);
+      if (out.mode === 'gift_code') {
+        Swal.fire('สร้างโค้ดแจกสำเร็จ!', `โค้ด: ${out.code} (ใช้ได้ ${out.seats} ที่นั่ง • ${out.days} วัน)`, 'success');
+      } else {
+        Swal.fire('เพิ่มสิทธิ์เรียบร้อย!', `เปิดสิทธิ์ให้ ${out.email} (${out.days} วัน) แล้วครับ`, 'success');
+      }
+    } catch (err) {
+      Swal.fire('ดำเนินการไม่สำเร็จ', err?.message || '', 'error');
+    }
+  }
+
+  window.loadAdminBillingOverview = loadAdminBillingOverview;
+  window.renderAdminBillingOrders = renderAdminBillingOrders;
+  window.renderAdminBillingSubs = renderAdminBillingSubs;
+  window.renderAdminBillingTeams = renderAdminBillingTeams;
+  window.viewAdminSlipImage = viewAdminSlipImage;
+  window.adminApproveOrder = adminApproveOrder;
+  window.adminRejectOrder = adminRejectOrder;
+  window.adminRevokeOrder = adminRevokeOrder;
+  window.adminToggleAutoApprove = adminToggleAutoApprove;
+  window.openAdminGrantPackageModal = openAdminGrantPackageModal;
 
   // ==========================================
   // PWA Install (Add to Home Screen)
