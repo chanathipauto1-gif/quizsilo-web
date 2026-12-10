@@ -1198,6 +1198,204 @@
 
 
   // ==========================================
+  // Tier & Lifetime Upload Quota Engine
+  // ==========================================
+  function getUserTierInfo(userProfile) {
+    if (!userProfile || userProfile.isGuest) {
+      return {
+        tierId: 'guest',
+        name: 'ผู้เยี่ยมชม (Guest)',
+        badgeText: '👤 ผู้เยี่ยมชม',
+        badgeCls: 'bg-white/20 text-white border-white/30',
+        maxFiles: 0,
+        maxQuestions: 0,
+        isUnlimited: false
+      };
+    }
+    if (userProfile.role === 'admin') {
+      return {
+        tierId: 'admin',
+        name: 'Super Admin',
+        badgeText: '👑 Super Admin',
+        badgeCls: 'bg-amber-100 text-amber-900 border-amber-300',
+        maxFiles: Infinity,
+        maxQuestions: Infinity,
+        isUnlimited: true
+      };
+    }
+    if (userProfile.role === 'assistant_admin') {
+      return {
+        tierId: 'assistant_admin',
+        name: 'ผู้ช่วย Admin',
+        badgeText: '⭐ ผู้ช่วย Admin',
+        badgeCls: 'bg-indigo-100 text-indigo-900 border-indigo-300',
+        maxFiles: Infinity,
+        maxQuestions: Infinity,
+        isUnlimited: true
+      };
+    }
+    const bonusFiles = Number(userProfile?.bonusFiles || 0);
+    const bonusQuestions = Number(userProfile?.bonusQuestions || 0);
+    return {
+      tierId: 'member',
+      name: 'สมาชิกทั่วไป',
+      badgeText: bonusFiles > 0 ? `🎓 สมาชิกทั่วไป (+${bonusFiles} ไฟล์)` : '🎓 สมาชิกทั่วไป',
+      badgeCls: 'bg-brand-50 text-brand-700 border-brand-200',
+      maxFiles: 10 + bonusFiles,
+      maxQuestions: 500 + bonusQuestions,
+      bonusFiles: bonusFiles,
+      bonusQuestions: bonusQuestions,
+      isUnlimited: false
+    };
+  }
+
+  function getUserLifetimeUsage(userProfile) {
+    if (!userProfile) return { files: 0, questions: 0 };
+    const storageKey = userProfile.isGuest ? 'QUIZSILO_GUEST_LIFETIME_USAGE' : ('QUIZSILO_LIFETIME_USAGE_' + (userProfile.uuid || 'user'));
+    let usage = { files: 0, questions: 0 };
+    const resetTime = userProfile.resetAt ? new Date(userProfile.resetAt).getTime() : 0;
+
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (resetTime > 0 && (!parsed.savedAt || parsed.savedAt < resetTime)) {
+          usage = { files: 0, questions: 0 };
+          localStorage.removeItem(storageKey);
+        } else {
+          usage = { files: Number(parsed.files || 0), questions: Number(parsed.questions || 0) };
+        }
+      }
+    } catch (e) {}
+
+    // Synchronize with user's existing batches if higher (only batches created after resetTime)
+    if (Array.isArray(allBatches) && allBatches.length > 0) {
+      const myBatches = allBatches.filter(b => {
+        if (!isOwner(b)) return false;
+        const bDateStr = b.rawCreatedAt || b.created_at || b.createdAt;
+        const bTime = bDateStr ? new Date(bDateStr).getTime() : 0;
+        return !isNaN(bTime) && bTime >= resetTime;
+      });
+      const totalQ = myBatches.reduce((sum, b) => sum + (b.totalQuestions || 0), 0);
+      if (myBatches.length > usage.files) usage.files = myBatches.length;
+      if (totalQ > usage.questions) usage.questions = totalQ;
+    }
+    return usage;
+  }
+
+  function recordUserUploadUsage(fileCount, questionCount, userProfile) {
+    if (!userProfile) return;
+    const storageKey = userProfile.isGuest ? 'QUIZSILO_GUEST_LIFETIME_USAGE' : ('QUIZSILO_LIFETIME_USAGE_' + (userProfile.uuid || 'user'));
+    const usage = getUserLifetimeUsage(userProfile);
+    usage.files += (fileCount || 0);
+    usage.questions += (questionCount || 0);
+    usage.savedAt = Date.now();
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(usage));
+    } catch (e) {}
+    updateUserTierAndQuotaUI();
+  }
+
+  function updateUserTierAndQuotaUI() {
+    const prof = currentUserProfile;
+    const tier = getUserTierInfo(prof);
+    const usage = getUserLifetimeUsage(prof);
+
+    // 1. Dashboard Guest Banner
+    const guestBanner = document.getElementById('dash-guest-quota-banner');
+    if (guestBanner) {
+      if (prof && prof.isGuest) guestBanner.classList.remove('hidden');
+      else guestBanner.classList.add('hidden');
+    }
+
+    // 2. Dashboard Tier & Quota Card (Merged in Welcome Banner)
+    const tierIconWrap = document.getElementById('dash-tier-icon-wrap');
+    const tierNameBadge = document.getElementById('dash-tier-name-badge');
+    const quotaSummaryText = document.getElementById('dash-quota-summary-text');
+    const progressContainer = document.getElementById('dash-quota-progress-container');
+    const quotaNumbersWrap = document.getElementById('dash-quota-numbers-wrap');
+    const filesText = document.getElementById('dash-quota-files-text');
+    const questionsText = document.getElementById('dash-quota-questions-text');
+    const progressBar = document.getElementById('dash-quota-progress-bar');
+
+    if (tierNameBadge) {
+      tierNameBadge.textContent = tier.badgeText;
+      tierNameBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold border ' + tier.badgeCls;
+    }
+    if (tierIconWrap) {
+      tierIconWrap.textContent = tier.tierId === 'admin' ? '👑' : (tier.tierId === 'assistant_admin' ? '⭐' : (tier.tierId === 'guest' ? '👤' : '🎓'));
+    }
+
+    if (tier.isUnlimited) {
+      if (quotaSummaryText) quotaSummaryText.textContent = 'โควต้า ไม่จำกัด';
+      if (progressContainer) progressContainer.classList.add('hidden');
+      if (quotaNumbersWrap) quotaNumbersWrap.classList.add('hidden');
+    } else if (prof && prof.isGuest) {
+      if (quotaSummaryText) quotaSummaryText.textContent = 'ล็อกอิน Google ฟรีรับ 10 ไฟล์ (500 ข้อ)';
+      if (progressContainer) progressContainer.classList.add('hidden');
+      if (quotaNumbersWrap) quotaNumbersWrap.classList.add('hidden');
+    } else {
+      const remFiles = Math.max(0, tier.maxFiles - usage.files);
+      const remQuestions = Math.max(0, tier.maxQuestions - usage.questions);
+      if (quotaSummaryText) {
+        quotaSummaryText.textContent = `โควต้าคงเหลือ: ${remFiles} ไฟล์ (${remQuestions} ข้อ)`;
+      }
+      if (quotaNumbersWrap) quotaNumbersWrap.classList.remove('hidden');
+      if (progressContainer) {
+        progressContainer.classList.remove('hidden');
+        if (filesText) filesText.textContent = `ไฟล์คงเหลือ: ${remFiles}/${tier.maxFiles} ไฟล์`;
+        if (questionsText) questionsText.textContent = `ข้อคงเหลือ: ${remQuestions}/${tier.maxQuestions} ข้อ`;
+        if (progressBar) {
+          const filePct = (usage.files / tier.maxFiles) * 100;
+          const qPct = (usage.questions / tier.maxQuestions) * 100;
+          const maxPct = Math.min(100, Math.max(filePct, qPct));
+          progressBar.style.width = maxPct + '%';
+          progressBar.className = maxPct >= 100 ? 'h-full bg-rose-400 transition-all duration-500 rounded-full' : (maxPct >= 80 ? 'h-full bg-amber-400 transition-all duration-500 rounded-full' : 'h-full bg-emerald-400 transition-all duration-500 rounded-full');
+        }
+      }
+    }
+
+    // 3. Upload Page Quota Status Box & Guest Upgrade Notice
+    const uploadGuestLock = document.getElementById('upload-guest-lock-banner');
+    if (uploadGuestLock) {
+      if (prof && prof.isGuest) uploadGuestLock.classList.remove('hidden');
+      else uploadGuestLock.classList.add('hidden');
+    }
+
+    const upTierBadge = document.getElementById('upload-quota-tier-badge');
+    const upInfoText = document.getElementById('upload-quota-info-text');
+    const upCountPill = document.getElementById('upload-quota-count-pill');
+    if (upTierBadge) {
+      upTierBadge.textContent = tier.badgeText;
+      upTierBadge.className = 'px-2.5 py-0.5 rounded-full font-extrabold text-[10px] border ' + tier.badgeCls;
+    }
+    if (upInfoText) {
+      if (prof && prof.isGuest) {
+        upInfoText.textContent = 'โควต้าแปลงข้อสอบ: เฉพาะสมาชิก (ล็อกอิน Google ฟรีเพื่อรับ 10 ไฟล์ 500 ข้อ)';
+        upInfoText.className = 'text-amber-800 font-bold truncate';
+      } else if (tier.isUnlimited) {
+        upInfoText.textContent = 'โควต้าอัปโหลด: ไม่จำกัด (Unlimited 🚀)';
+        upInfoText.className = 'text-slate-700 font-bold truncate';
+      } else {
+        const remFiles = Math.max(0, tier.maxFiles - usage.files);
+        const remQuestions = Math.max(0, tier.maxQuestions - usage.questions);
+        if (remFiles <= 0 || remQuestions <= 0) {
+          upInfoText.textContent = '⚠️ โควต้าการอัปโหลดสะสมเต็มแล้ว';
+          upInfoText.className = 'text-rose-600 font-extrabold truncate';
+        } else {
+          upInfoText.textContent = `โควต้าคงเหลือ: อัปโหลดได้อีก ${remFiles} ไฟล์ (${remQuestions} ข้อ)`;
+          upInfoText.className = 'text-slate-700 font-bold truncate';
+        }
+      }
+    }
+    if (upCountPill) {
+      if (prof && prof.isGuest) upCountPill.textContent = 'เฉพาะสมาชิก';
+      else if (tier.isUnlimited) upCountPill.textContent = 'ไม่จำกัด';
+      else upCountPill.textContent = `${usage.files}/${tier.maxFiles} ไฟล์`;
+    }
+  }
+
+  // ==========================================
   // In-Progress Exams Logic (ทำค้างไว้)
   // ==========================================
   function renderInProgressExams() {
@@ -6910,204 +7108,6 @@ window.closeFlagshipDiagnosticModal = closeFlagshipDiagnosticModal;
 window.retakeFlagshipFromHistory = retakeFlagshipFromHistory;
 window.startFlagshipWrongRepairDrill = startFlagshipWrongRepairDrill;
 window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
-
-  // ==========================================
-  // Tier & Lifetime Upload Quota Engine
-  // ==========================================
-  function getUserTierInfo(userProfile) {
-    if (!userProfile || userProfile.isGuest) {
-      return {
-        tierId: 'guest',
-        name: 'ผู้เยี่ยมชม (Guest)',
-        badgeText: '👤 ผู้เยี่ยมชม',
-        badgeCls: 'bg-white/20 text-white border-white/30',
-        maxFiles: 0,
-        maxQuestions: 0,
-        isUnlimited: false
-      };
-    }
-    if (userProfile.role === 'admin') {
-      return {
-        tierId: 'admin',
-        name: 'Super Admin',
-        badgeText: '👑 Super Admin',
-        badgeCls: 'bg-amber-100 text-amber-900 border-amber-300',
-        maxFiles: Infinity,
-        maxQuestions: Infinity,
-        isUnlimited: true
-      };
-    }
-    if (userProfile.role === 'assistant_admin') {
-      return {
-        tierId: 'assistant_admin',
-        name: 'ผู้ช่วย Admin',
-        badgeText: '⭐ ผู้ช่วย Admin',
-        badgeCls: 'bg-indigo-100 text-indigo-900 border-indigo-300',
-        maxFiles: Infinity,
-        maxQuestions: Infinity,
-        isUnlimited: true
-      };
-    }
-    const bonusFiles = Number(userProfile?.bonusFiles || 0);
-    const bonusQuestions = Number(userProfile?.bonusQuestions || 0);
-    return {
-      tierId: 'member',
-      name: 'สมาชิกทั่วไป',
-      badgeText: bonusFiles > 0 ? `🎓 สมาชิกทั่วไป (+${bonusFiles} ไฟล์)` : '🎓 สมาชิกทั่วไป',
-      badgeCls: 'bg-brand-50 text-brand-700 border-brand-200',
-      maxFiles: 10 + bonusFiles,
-      maxQuestions: 500 + bonusQuestions,
-      bonusFiles: bonusFiles,
-      bonusQuestions: bonusQuestions,
-      isUnlimited: false
-    };
-  }
-
-  function getUserLifetimeUsage(userProfile) {
-    if (!userProfile) return { files: 0, questions: 0 };
-    const storageKey = userProfile.isGuest ? 'QUIZSILO_GUEST_LIFETIME_USAGE' : ('QUIZSILO_LIFETIME_USAGE_' + (userProfile.uuid || 'user'));
-    let usage = { files: 0, questions: 0 };
-    const resetTime = userProfile.resetAt ? new Date(userProfile.resetAt).getTime() : 0;
-
-    try {
-      const raw = localStorage.getItem(storageKey);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (resetTime > 0 && (!parsed.savedAt || parsed.savedAt < resetTime)) {
-          usage = { files: 0, questions: 0 };
-          localStorage.removeItem(storageKey);
-        } else {
-          usage = { files: Number(parsed.files || 0), questions: Number(parsed.questions || 0) };
-        }
-      }
-    } catch (e) {}
-
-    // Synchronize with user's existing batches if higher (only batches created after resetTime)
-    if (Array.isArray(allBatches) && allBatches.length > 0) {
-      const myBatches = allBatches.filter(b => {
-        if (!isOwner(b)) return false;
-        const bDateStr = b.rawCreatedAt || b.created_at || b.createdAt;
-        const bTime = bDateStr ? new Date(bDateStr).getTime() : 0;
-        return !isNaN(bTime) && bTime >= resetTime;
-      });
-      const totalQ = myBatches.reduce((sum, b) => sum + (b.totalQuestions || 0), 0);
-      if (myBatches.length > usage.files) usage.files = myBatches.length;
-      if (totalQ > usage.questions) usage.questions = totalQ;
-    }
-    return usage;
-  }
-
-  function recordUserUploadUsage(fileCount, questionCount, userProfile) {
-    if (!userProfile) return;
-    const storageKey = userProfile.isGuest ? 'QUIZSILO_GUEST_LIFETIME_USAGE' : ('QUIZSILO_LIFETIME_USAGE_' + (userProfile.uuid || 'user'));
-    const usage = getUserLifetimeUsage(userProfile);
-    usage.files += (fileCount || 0);
-    usage.questions += (questionCount || 0);
-    usage.savedAt = Date.now();
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(usage));
-    } catch (e) {}
-    updateUserTierAndQuotaUI();
-  }
-
-  function updateUserTierAndQuotaUI() {
-    const prof = currentUserProfile;
-    const tier = getUserTierInfo(prof);
-    const usage = getUserLifetimeUsage(prof);
-
-    // 1. Dashboard Guest Banner
-    const guestBanner = document.getElementById('dash-guest-quota-banner');
-    if (guestBanner) {
-      if (prof && prof.isGuest) guestBanner.classList.remove('hidden');
-      else guestBanner.classList.add('hidden');
-    }
-
-    // 2. Dashboard Tier & Quota Card (Merged in Welcome Banner)
-    const tierIconWrap = document.getElementById('dash-tier-icon-wrap');
-    const tierNameBadge = document.getElementById('dash-tier-name-badge');
-    const quotaSummaryText = document.getElementById('dash-quota-summary-text');
-    const progressContainer = document.getElementById('dash-quota-progress-container');
-    const quotaNumbersWrap = document.getElementById('dash-quota-numbers-wrap');
-    const filesText = document.getElementById('dash-quota-files-text');
-    const questionsText = document.getElementById('dash-quota-questions-text');
-    const progressBar = document.getElementById('dash-quota-progress-bar');
-
-    if (tierNameBadge) {
-      tierNameBadge.textContent = tier.badgeText;
-      tierNameBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold border ' + tier.badgeCls;
-    }
-    if (tierIconWrap) {
-      tierIconWrap.textContent = tier.tierId === 'admin' ? '👑' : (tier.tierId === 'assistant_admin' ? '⭐' : (tier.tierId === 'guest' ? '👤' : '🎓'));
-    }
-
-    if (tier.isUnlimited) {
-      if (quotaSummaryText) quotaSummaryText.textContent = 'โควต้า ไม่จำกัด';
-      if (progressContainer) progressContainer.classList.add('hidden');
-      if (quotaNumbersWrap) quotaNumbersWrap.classList.add('hidden');
-    } else if (prof && prof.isGuest) {
-      if (quotaSummaryText) quotaSummaryText.textContent = 'ล็อกอิน Google ฟรีรับ 10 ไฟล์ (500 ข้อ)';
-      if (progressContainer) progressContainer.classList.add('hidden');
-      if (quotaNumbersWrap) quotaNumbersWrap.classList.add('hidden');
-    } else {
-      const remFiles = Math.max(0, tier.maxFiles - usage.files);
-      const remQuestions = Math.max(0, tier.maxQuestions - usage.questions);
-      if (quotaSummaryText) {
-        quotaSummaryText.textContent = `โควต้าคงเหลือ: ${remFiles} ไฟล์ (${remQuestions} ข้อ)`;
-      }
-      if (quotaNumbersWrap) quotaNumbersWrap.classList.remove('hidden');
-      if (progressContainer) {
-        progressContainer.classList.remove('hidden');
-        if (filesText) filesText.textContent = `ไฟล์คงเหลือ: ${remFiles}/${tier.maxFiles} ไฟล์`;
-        if (questionsText) questionsText.textContent = `ข้อคงเหลือ: ${remQuestions}/${tier.maxQuestions} ข้อ`;
-        if (progressBar) {
-          const filePct = (usage.files / tier.maxFiles) * 100;
-          const qPct = (usage.questions / tier.maxQuestions) * 100;
-          const maxPct = Math.min(100, Math.max(filePct, qPct));
-          progressBar.style.width = maxPct + '%';
-          progressBar.className = maxPct >= 100 ? 'h-full bg-rose-400 transition-all duration-500 rounded-full' : (maxPct >= 80 ? 'h-full bg-amber-400 transition-all duration-500 rounded-full' : 'h-full bg-emerald-400 transition-all duration-500 rounded-full');
-        }
-      }
-    }
-
-    // 3. Upload Page Quota Status Box & Guest Upgrade Notice
-    const uploadGuestLock = document.getElementById('upload-guest-lock-banner');
-    if (uploadGuestLock) {
-      if (prof && prof.isGuest) uploadGuestLock.classList.remove('hidden');
-      else uploadGuestLock.classList.add('hidden');
-    }
-
-    const upTierBadge = document.getElementById('upload-quota-tier-badge');
-    const upInfoText = document.getElementById('upload-quota-info-text');
-    const upCountPill = document.getElementById('upload-quota-count-pill');
-    if (upTierBadge) {
-      upTierBadge.textContent = tier.badgeText;
-      upTierBadge.className = 'px-2.5 py-0.5 rounded-full font-extrabold text-[10px] border ' + tier.badgeCls;
-    }
-    if (upInfoText) {
-      if (prof && prof.isGuest) {
-        upInfoText.textContent = 'โควต้าแปลงข้อสอบ: เฉพาะสมาชิก (ล็อกอิน Google ฟรีเพื่อรับ 10 ไฟล์ 500 ข้อ)';
-        upInfoText.className = 'text-amber-800 font-bold truncate';
-      } else if (tier.isUnlimited) {
-        upInfoText.textContent = 'โควต้าอัปโหลด: ไม่จำกัด (Unlimited 🚀)';
-        upInfoText.className = 'text-slate-700 font-bold truncate';
-      } else {
-        const remFiles = Math.max(0, tier.maxFiles - usage.files);
-        const remQuestions = Math.max(0, tier.maxQuestions - usage.questions);
-        if (remFiles <= 0 || remQuestions <= 0) {
-          upInfoText.textContent = '⚠️ โควต้าการอัปโหลดสะสมเต็มแล้ว';
-          upInfoText.className = 'text-rose-600 font-extrabold truncate';
-        } else {
-          upInfoText.textContent = `โควต้าคงเหลือ: อัปโหลดได้อีก ${remFiles} ไฟล์ (${remQuestions} ข้อ)`;
-          upInfoText.className = 'text-slate-700 font-bold truncate';
-        }
-      }
-    }
-    if (upCountPill) {
-      if (prof && prof.isGuest) upCountPill.textContent = 'เฉพาะสมาชิก';
-      else if (tier.isUnlimited) upCountPill.textContent = 'ไม่จำกัด';
-      else upCountPill.textContent = `${usage.files}/${tier.maxFiles} ไฟล์`;
-    }
-  }
 
   /* ------------------------------------------------------------
    * ระบบอัปโหลดไฟล์ & คิวงาน
