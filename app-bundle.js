@@ -556,7 +556,7 @@
           dropRole.textContent = '⭐ ผู้ช่วย Admin (Unlimited)';
           dropRole.className = 'text-[9px] text-indigo-600 font-extrabold uppercase tracking-wider mt-0.5';
         } else if (currentUserProfile.isGuest) {
-          dropRole.textContent = '👤 ผู้เยี่ยมชม (โควต้า 3 ไฟล์ / 100 ข้อ)';
+          dropRole.textContent = '👤 ผู้เยี่ยมชม (โควต้า 0 ไฟล์ / ทดลองทำข้อสอบฟรี)';
           dropRole.className = 'text-[9px] text-slate-500 font-extrabold uppercase tracking-wider mt-0.5';
         } else {
           dropRole.textContent = '🎓 สมาชิกทั่วไป (โควต้า 10 ไฟล์ / 500 ข้อ)';
