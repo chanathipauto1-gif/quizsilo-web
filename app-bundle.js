@@ -11302,16 +11302,10 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     const cleanBody = String(body || '').trim();
     if (!cleanBody) return '';
     if (typeof window.formatAiExplanationPayload === 'function') {
-      return window.formatAiExplanationPayload({
-        provider,
-        label,
-        status: 'verified',
-        body: cleanBody,
-        sources
-      });
+      return window.formatAiExplanationPayload(provider, label, cleanBody, sources, { status: 'verified' });
     }
     const srcBlock = sources.length > 0 ? `\n\n[SOURCES]\n${sources.join('\n')}` : '';
-    return `[AI:${label}]\n${cleanBody}${srcBlock}`;
+    return `[[AI_META:${provider}|${label}|verified]]\n${cleanBody}${srcBlock}`;
   }
 
   function _updateCrossCheckStatusBar({ visible = true, running = false, done = 0, total = 0, passed = 0, flagged = 0, skipped = 0 }) {
