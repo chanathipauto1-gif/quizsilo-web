@@ -529,6 +529,8 @@
     if (!currentUserProfile || currentUserProfile.isGuest) {
       if (btnLogin) btnLogin.classList.remove('hidden');
       if (userWrap) userWrap.classList.add('hidden');
+      const navPricingBtnGuest = document.getElementById('btn-nav-pricing');
+      if (navPricingBtnGuest) navPricingBtnGuest.classList.remove('hidden');
       if (heroSub) heroSub.textContent = 'ทดลองฝึกทำข้อสอบได้ทันที หรือเข้าสู่ระบบด้วย Google เพื่อบันทึกสถิติ ประวัติการฝึกซ้อม และวิเคราะห์จุดอ่อนเฉพาะบุคคล';
       if (heroCta) heroCta.classList.remove('hidden');
     } else {
@@ -566,6 +568,17 @@
           dropRole.textContent = '🎓 สมาชิกฟรี (50 ข้อ/วัน • PDF 2 ไฟล์ / 100 ข้อ)';
           dropRole.className = 'text-[9px] text-brand-600 font-extrabold uppercase tracking-wider mt-0.5';
         }
+      }
+
+      // ซ่อนปุ่มแพ็กเกจบน Navbar สำหรับสมาชิกที่ซื้อแพ็กแล้ว, Admin และผู้ช่วย Admin (ยังเข้าผ่าน Sidebar ☰ ได้เสมอ)
+      const navPricingBtn = document.getElementById('btn-nav-pricing');
+      if (navPricingBtn) {
+        const shouldHideNavPricing = Boolean(
+          currentUserProfile.role === 'admin' ||
+          currentUserProfile.role === 'assistant_admin' ||
+          (currentUserProfile.subscription && currentUserProfile.subscription.isPaidActive)
+        );
+        navPricingBtn.classList.toggle('hidden', shouldHideNavPricing);
       }
 
       const effectiveAvatar = currentUserProfile.avatarUrl || ((currentUserProfile.avatar && currentUserProfile.avatar.startsWith('http')) ? currentUserProfile.avatar : null);
@@ -10094,6 +10107,29 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         sourceBadge.textContent = (flagMeta.type === 'VERIFIED') ? '📖 เฉลยจากไฟล์' : flagMeta.label;
       }
     }
+
+    // Double-Checkmark Verification Badge (✓✓ = ผู้อัปโหลด + Admin/AI Cross-Check, ✓ = ตรวจทานเบื้องต้น)
+    const verifyBadgeEl = document.getElementById('current-q-verify-badge');
+    if (verifyBadgeEl) {
+      const isFlagshipExam = Boolean(currentExamBatch && (currentExamBatch.isFlagship || String(currentExamBatch.batchId || '').startsWith('FLAGSHIP')));
+      const rawVLevel = Number(q.verifyLevel ?? q.verify_level ?? 0);
+      const effectiveVLevel = (rawVLevel >= 2 || q.sourceType === 'ยืนยันแล้ว (2 ชั้น)' || isFlagshipExam)
+        ? 2
+        : ((rawVLevel >= 1 || isBatchVerified || q.isVerified) ? 1 : 0);
+
+      if (effectiveVLevel >= 2) {
+        verifyBadgeEl.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-extrabold text-[10px] sm:text-[10.5px] bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/90 dark:border-emerald-800 shrink-0';
+        verifyBadgeEl.title = 'ยืนยันความถูกต้อง 2 ชั้น: ผ่านการตรวจทานโดยผู้อัปโหลดและยืนยันโดย Admin / AI Cross-Check แล้ว';
+        verifyBadgeEl.innerHTML = '<svg class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/></svg><span>ยืนยัน 2 ชั้น</span>';
+      } else if (effectiveVLevel === 1) {
+        verifyBadgeEl.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-bold text-[10px] sm:text-[10.5px] bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/70 shrink-0';
+        verifyBadgeEl.title = 'ผ่านการตรวจทานเบื้องต้นแล้ว (1 ชั้น)';
+        verifyBadgeEl.innerHTML = '<svg class="w-3 h-3 text-sky-600 dark:text-sky-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span>ตรวจแล้ว</span>';
+      } else {
+        verifyBadgeEl.className = 'hidden';
+        verifyBadgeEl.innerHTML = '';
+      }
+    }
     if (editBtn) {
       if (currentExamBatch && currentExamBatch.isVirtual) {
         editBtn.classList.add('hidden');
@@ -11787,8 +11823,22 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
                 <input type="checkbox" class="review-verify-cb w-4 h-4 accent-emerald-600 cursor-pointer" ${q.isVerified ? 'checked' : ''} onchange="toggleVerifyItem(${idx})">
                 <span class="review-verify-label text-[11px] font-semibold ${q.isVerified ? 'text-sky-600 font-bold' : 'text-slate-400'}">${q.isVerified ? 'ตรวจแล้ว' : 'ยังไม่ตรวจ'}</span>
               </label>
+              ${(currentUserProfile && (currentUserProfile.role === 'admin' || currentUserProfile.role === 'assistant_admin')) ? `
+                <button type="button" id="review-v2-btn-${idx}" onclick="toggleAdminDoubleVerify(${idx})"
+                  class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10.5px] font-extrabold border transition-all cursor-pointer ${(Number(q.verifyLevel || 0) >= 2 || q.sourceType === 'ยืนยันแล้ว (2 ชั้น)') ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs' : 'bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50'}"
+                  title="ยืนยันความถูกต้อง 2 ชั้น (แสดงสัญลักษณ์ ✓✓ ในห้องสอบ)">
+                  <span>✓✓</span><span>${(Number(q.verifyLevel || 0) >= 2 || q.sourceType === 'ยืนยันแล้ว (2 ชั้น)') ? 'ยืนยัน 2 ชั้นแล้ว' : 'ยืนยัน 2 ชั้น'}</span>
+                </button>
+                <button type="button" id="review-cc-btn-${idx}" onclick="runAdminAiCrossCheck(${idx})"
+                  class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10.5px] font-extrabold bg-indigo-50 hover:bg-indigo-600 hover:text-white text-indigo-700 border border-indigo-200 transition-all cursor-pointer"
+                  title="ให้ AI 2 โมเดล (Lazy 2-Pass) ทำโจทย์แบบไม่ดูเฉลย เพื่อตรวจความแม่นยำ">
+                  <span>🤖 Cross-Check</span>
+                </button>
+              ` : ''}
             </div>
           </div>
+
+          <div id="review-crosscheck-box-${idx}" class="hidden rounded-xl border p-3 text-xs space-y-2"></div>
 
           ${isFlagged ? `
             <div class="p-3.5 bg-gradient-to-r from-rose-50 to-orange-50 border border-rose-300 rounded-2xl text-xs space-y-2 shadow-2xs">
@@ -11956,6 +12006,217 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     updateVerifyCountDisplay();
     showToast('success', '✅ ยืนยันตรวจสอบครบทุกข้อแล้ว');
   }
+
+  // ==========================================
+  // Admin 2-Pass Double-Verify (✓✓) & Lazy 2-Pass AI Cross-Check
+  // ==========================================
+  async function toggleAdminDoubleVerify(idx, forceOn = null) {
+    if (!currentUserProfile || (currentUserProfile.role !== 'admin' && currentUserProfile.role !== 'assistant_admin')) return;
+    const q = currentQuestions && currentQuestions[idx];
+    if (!q) return;
+
+    const currentlyV2 = Number(q.verifyLevel || 0) >= 2 || q.sourceType === 'ยืนยันแล้ว (2 ชั้น)';
+    const nextV2 = forceOn !== null ? Boolean(forceOn) : !currentlyV2;
+    const nextLevel = nextV2 ? 2 : 1;
+    const nextSourceType = nextV2 ? 'ยืนยันแล้ว (2 ชั้น)' : 'ยืนยันแล้ว';
+
+    q.verifyLevel = nextLevel;
+    q.sourceType = nextSourceType;
+    q.isVerified = true;
+
+    const btn = document.getElementById(`review-v2-btn-${idx}`);
+    if (btn) {
+      btn.className = nextV2
+        ? 'inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10.5px] font-extrabold border transition-all cursor-pointer bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+        : 'inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10.5px] font-extrabold border transition-all cursor-pointer bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50';
+      btn.innerHTML = `<span>✓✓</span><span>${nextV2 ? 'ยืนยัน 2 ชั้นแล้ว' : 'ยืนยัน 2 ชั้น'}</span>`;
+    }
+
+    const item = document.getElementById(`review-q-item-${idx}`);
+    const cb = item ? item.querySelector('.review-verify-cb') : null;
+    if (cb && !cb.checked && nextV2) {
+      cb.checked = true;
+      toggleVerifyItem(idx);
+    }
+
+    // Persist immediately to Supabase (with graceful fallback if verify_level column not yet migrated)
+    if (typeof sbClient !== 'undefined' && sbClient && q.id) {
+      try {
+        const verifierLabel = currentUserProfile.name || currentUserProfile.email || 'admin';
+        const { error } = await sbClient
+          .from('questions')
+          .update({
+            verify_level: nextLevel,
+            verified_by: verifierLabel,
+            verified_at: new Date().toISOString(),
+            source_type: nextSourceType
+          })
+          .eq('id', q.id);
+        if (error) {
+          // Fallback: save source_type only if verify_level column not yet added
+          await sbClient
+            .from('questions')
+            .update({ source_type: nextSourceType })
+            .eq('id', q.id);
+        }
+        window.__quizsiloPoolMetaCache = null;
+        showToast('success', nextV2 ? '✓✓ บันทึกยืนยัน 2 ชั้นแล้ว' : 'ปรับเป็นตรวจทาน 1 ชั้นแล้ว');
+      } catch (err) {
+        console.warn('toggleAdminDoubleVerify DB save warning:', err);
+      }
+    }
+  }
+  window.toggleAdminDoubleVerify = toggleAdminDoubleVerify;
+
+  function _readReviewCardSnapshot(idx) {
+    const item = document.getElementById(`review-q-item-${idx}`);
+    const q = (currentQuestions && currentQuestions[idx]) || {};
+    if (!item) return { text: q.text || '', a: q.a || '', b: q.b || '', c: q.c || '', d: q.d || '', answer: q.answer || 'ก' };
+    const getVal = (sel, fallback) => {
+      const el = item.querySelector(sel);
+      return el ? String(el.value || '').trim() : String(fallback || '').trim();
+    };
+    return {
+      text: getVal('.review-q-text', q.text),
+      a: getVal('.review-q-a', q.a),
+      b: getVal('.review-q-b', q.b),
+      c: getVal('.review-q-c', q.c),
+      d: getVal('.review-q-d', q.d),
+      answer: getVal('.review-q-ans', q.answer) || 'ก'
+    };
+  }
+
+  async function _callBlindCrossCheckModel(modelId, snap, token) {
+    const prompt = `คุณคือผู้เชี่ยวชาญข้อสอบครูผู้ช่วย สพฐ. จงวิเคราะห์โจทย์ต่อไปนี้ด้วยตนเองและเลือกคำตอบที่ถูกต้องที่สุดเพียง 1 ข้อ (ก, ข, ค, หรือ ง) โดยตอบเป็น JSON เท่านั้น:
+{"answer": "ก|ข|ค|ง", "reason": "เหตุผลสั้น ๆ ไม่เกิน 2 ประโยค"}
+
+โจทย์: ${snap.text}
+ก. ${snap.a}
+ข. ${snap.b}
+ค. ${snap.c}
+ง. ${snap.d}`;
+
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+
+    const res = await fetch('/api/openrouter', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        model: modelId,
+        temperature: 0.1,
+        max_tokens: 350,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data?.error?.message || data?.error || `HTTP ${res.status}`);
+    const raw = data?.choices?.[0]?.message?.content || '';
+    const jsonMatch = raw.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      try {
+        const parsed = JSON.parse(jsonMatch[0]);
+        const ans = String(parsed.answer || '').trim().match(/[กขคง]/)?.[0] || '?';
+        return { answer: ans, reason: String(parsed.reason || '').trim(), model: modelId };
+      } catch (_) {}
+    }
+    const fallbackAns = raw.match(/[กขคง]/)?.[0] || '?';
+    return { answer: fallbackAns, reason: raw.slice(0, 180), model: modelId };
+  }
+
+  function applyCrossCheckAnswer(idx, newAns) {
+    const item = document.getElementById(`review-q-item-${idx}`);
+    const ansSel = item ? item.querySelector('.review-q-ans') : null;
+    if (ansSel && ['ก', 'ข', 'ค', 'ง'].includes(newAns)) {
+      ansSel.value = newAns;
+      if (currentQuestions && currentQuestions[idx]) currentQuestions[idx].answer = newAns;
+      showToast('success', `เปลี่ยนเฉลยข้อนี้เป็น "ข้อ ${newAns}" แล้ว (อย่าลืมกดบันทึกชุดข้อสอบ)`);
+    }
+  }
+  window.applyCrossCheckAnswer = applyCrossCheckAnswer;
+
+  async function runAdminAiCrossCheck(idx, usePerplexity = false) {
+    if (!currentUserProfile || (currentUserProfile.role !== 'admin' && currentUserProfile.role !== 'assistant_admin')) return;
+    const box = document.getElementById(`review-crosscheck-box-${idx}`);
+    const btn = document.getElementById(`review-cc-btn-${idx}`);
+    if (!box) return;
+
+    const snap = _readReviewCardSnapshot(idx);
+    const dbAns = String(snap.answer || 'ก').trim();
+
+    box.className = 'rounded-xl border border-indigo-200 bg-indigo-50/70 p-3 text-xs space-y-2';
+    box.innerHTML = `<div class="flex items-center gap-2 font-bold text-indigo-700"><span class="animate-spin inline-block">⏳</span><span>${usePerplexity ? 'กำลังตรวจเชิงลึกด้วย Perplexity Sonar...' : 'กำลังให้ AI 2 โมเดล (Gemini 2.5 + 3.1 Flash Lite) ทำโจทย์แบบไม่ดูเฉลย...'}</span></div>`;
+    if (btn) btn.disabled = true;
+
+    try {
+      let token = '';
+      if (typeof sbClient !== 'undefined' && sbClient) {
+        const { data: sessData } = await sbClient.auth.getSession();
+        token = sessData?.session?.access_token || '';
+      }
+
+      if (usePerplexity) {
+        const rPplx = await _callBlindCrossCheckModel('perplexity/sonar', snap, token);
+        const matchPplx = rPplx.answer === dbAns;
+        box.className = matchPplx
+          ? 'rounded-xl border border-emerald-300 bg-emerald-50/90 p-3 text-xs space-y-2'
+          : 'rounded-xl border border-rose-300 bg-rose-50/90 p-3 text-xs space-y-2';
+        box.innerHTML = `
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="font-extrabold ${matchPplx ? 'text-emerald-800' : 'text-rose-800'}">
+              ${matchPplx ? `✅ Perplexity ยืนยันตรงเฉลย (ข้อ ${dbAns})` : `⚠️ Perplexity ตอบ "ข้อ ${rPplx.answer}" (ต่างจาก DB: ข้อ ${dbAns})`}
+            </span>
+            <div class="flex items-center gap-1.5">
+              ${!matchPplx && ['ก', 'ข', 'ค', 'ง'].includes(rPplx.answer) ? `<button type="button" onclick="applyCrossCheckAnswer(${idx}, '${rPplx.answer}')" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold cursor-pointer">แก้เป็นข้อ ${rPplx.answer}</button>` : ''}
+              <button type="button" onclick="toggleAdminDoubleVerify(${idx}, true)" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold cursor-pointer">✓✓ ยืนยัน 2 ชั้น</button>
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-700 leading-relaxed"><b>Perplexity Sonar:</b> ${escapeHtml(rPplx.reason || '-')}</p>
+        `;
+        return;
+      }
+
+      const [r1, r2] = await Promise.all([
+        _callBlindCrossCheckModel('google/gemini-2.5-flash-lite', snap, token),
+        _callBlindCrossCheckModel('google/gemini-3.1-flash-lite', snap, token)
+      ]);
+
+      const m1Ok = r1.answer === dbAns;
+      const m2Ok = r2.answer === dbAns;
+      const allAgree = m1Ok && m2Ok;
+      const bothAgreeNew = !allAgree && r1.answer === r2.answer && ['ก', 'ข', 'ค', 'ง'].includes(r1.answer);
+
+      box.className = allAgree
+        ? 'rounded-xl border border-emerald-300 bg-emerald-50/90 p-3 text-xs space-y-2'
+        : 'rounded-xl border border-amber-300 bg-amber-50/90 p-3 text-xs space-y-2';
+
+      box.innerHTML = `
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span class="font-extrabold ${allAgree ? 'text-emerald-800' : 'text-amber-900'}">
+            ${allAgree
+              ? `✅ ตรงกัน 2/2 โมเดล (เฉลย DB: ข้อ ${dbAns})`
+              : `⚠️ พบความขัดแย้ง — DB: ข้อ ${dbAns} | AI#1: ข้อ ${r1.answer} | AI#2: ข้อ ${r2.answer}`}
+          </span>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            ${allAgree
+              ? `<button type="button" onclick="toggleAdminDoubleVerify(${idx}, true)" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold cursor-pointer">✓✓ ยืนยัน 2 ชั้นทันที</button>`
+              : `${bothAgreeNew ? `<button type="button" onclick="applyCrossCheckAnswer(${idx}, '${r1.answer}')" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-extrabold cursor-pointer">แก้เป็นข้อ ${r1.answer}</button>` : ''}
+                 <button type="button" onclick="runAdminAiCrossCheck(${idx}, true)" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-extrabold cursor-pointer">🔍 ตรวจลึกด้วย Perplexity</button>`}
+          </div>
+        </div>
+        <div class="space-y-1 text-[11px] text-slate-700">
+          <div><b>Gemini 2.5 Lite (ตอบ ${escapeHtml(r1.answer)}):</b> ${escapeHtml(r1.reason || '-')}</div>
+          <div><b>Gemini 3.1 Lite (ตอบ ${escapeHtml(r2.answer)}):</b> ${escapeHtml(r2.reason || '-')}</div>
+        </div>
+      `;
+    } catch (err) {
+      box.className = 'rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700 font-bold';
+      box.textContent = `❌ AI Cross-Check ไม่สำเร็จ: ${err?.message || err}`;
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+  window.runAdminAiCrossCheck = runAdminAiCrossCheck;
 
   function updateVerifyCountDisplay() {
     const total = document.querySelectorAll('.review-verify-cb').length;

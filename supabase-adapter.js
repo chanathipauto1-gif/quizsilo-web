@@ -1229,6 +1229,9 @@ const AuthService = {
         safeCallGlobal('updateNavbarProfile');
         safeCallGlobal('checkOnboardingStatus');
         safeCallGlobal('renderBatches'); // Re-renders batches to accurately hide/show admin actions
+
+        // Register device for 3-device concurrent session limit (non-blocking)
+        AuthService.registerDeviceSession(mappedProfile.uuid, mappedProfile.role);
       }
     } catch (err) {
       console.error('syncAuthWithProfile error:', err);
@@ -1237,10 +1240,94 @@ const AuthService = {
     }
 
     const pageDash = typeof document !== 'undefined' ? document.getElementById('page-dashboard') : null;
-    if (pageDash && !pageDash.classList.contains('hidden') && (!isSameUser || isExplicitSwitch)) {
-      safeCallGlobal('loadUserDashboard', true);
+      if (pageDash && !pageDash.classList.contains('hidden') && (!isSameUser || isExplicitSwitch)) {
+        safeCallGlobal('loadUserDashboard', true);
+      }
+    },
+
+    _getOrCreateDeviceId() {
+      const KEY = 'quizsilo_device_id_v1';
+      try {
+        let id = localStorage.getItem(KEY);
+        if (id && id.length >= 8) return id;
+        id = 'dev_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
+        localStorage.setItem(KEY, id);
+        return id;
+      } catch (_) {
+        return 'dev_mem_' + Math.random().toString(36).slice(2, 10);
+      }
+    },
+
+    _getDeviceLabel() {
+      try {
+        const ua = navigator.userAgent || '';
+        const os = /iPhone|iPad|iPod/i.test(ua) ? 'iOS'
+          : /Android/i.test(ua) ? 'Android'
+            : /Windows/i.test(ua) ? 'Windows'
+              : /Mac OS X/i.test(ua) ? 'macOS'
+                : 'Other';
+        const br = /Edg\//i.test(ua) ? 'Edge'
+          : /Chrome\//i.test(ua) ? 'Chrome'
+            : /Safari\//i.test(ua) ? 'Safari'
+              : /Firefox\//i.test(ua) ? 'Firefox'
+                : 'Browser';
+        return `${br} • ${os}`;
+      } catch (_) {
+        return 'Web Browser';
+      }
+    },
+
+    async registerDeviceSession(userId, role) {
+      if (!sbClient || !userId) return;
+      const isStaff = role === 'admin' || role === 'assistant_admin';
+      const maxDevices = isStaff ? 10 : 3;
+      const deviceId = AuthService._getOrCreateDeviceId();
+      const deviceLabel = AuthService._getDeviceLabel();
+      try {
+        await sbClient.rpc('register_user_device', {
+          p_user_id: userId,
+          p_device_id: deviceId,
+          p_device_label: deviceLabel,
+          p_max_devices: maxDevices
+        });
+        window._lastDeviceHeartbeatAt = Date.now();
+      } catch (_) {
+        // Silently ignore if SQL migration not yet executed
+      }
+    },
+
+    async verifyDeviceHeartbeat(userId, role) {
+      if (!sbClient || !userId || window._isDeviceEvicting) return;
+      if (role === 'admin' || role === 'assistant_admin') return;
+      const now = Date.now();
+      if (window._lastDeviceHeartbeatAt && (now - window._lastDeviceHeartbeatAt) < 120000) return;
+      window._lastDeviceHeartbeatAt = now;
+
+      const deviceId = AuthService._getOrCreateDeviceId();
+      try {
+        const { data, error } = await sbClient.rpc('heartbeat_user_device', {
+          p_user_id: userId,
+          p_device_id: deviceId
+        });
+        if (error) return;
+        if (data && data.active === false) {
+          window._isDeviceEvicting = true;
+          if (typeof Swal !== 'undefined') {
+            await Swal.fire({
+              icon: 'warning',
+              title: 'ออกจากระบบอัตโนมัติ',
+              html: '<p class="text-sm text-slate-600">บัญชีนี้มีการเข้าสู่ระบบครบ <b>3 อุปกรณ์</b> แล้ว เครื่องนี้ซึ่งเป็นอุปกรณ์เก่าที่สุดจึงถูกออกจากระบบอัตโนมัติครับ</p><p class="text-xs text-slate-400 mt-2">สามารถเข้าสู่ระบบใหม่ได้ทุกเมื่อ</p>',
+              confirmButtonText: 'รับทราบ',
+              confirmButtonColor: '#4f46e5',
+              allowOutsideClick: false
+            });
+          }
+          await AuthService.signOutUser();
+        }
+      } catch (_) {
+        // Silently ignore network or unmigrated RPC errors
+      }
     }
-  }
 };
 
 // Expose Global Auth Hooks & Presence Monitors
@@ -1257,8 +1344,18 @@ if (typeof window !== 'undefined') {
     const prof = getActiveProfile();
     if (prof && !prof.isGuest && prof.uuid) {
       AuthService.touchHeartbeat(prof.uuid);
+      AuthService.verifyDeviceHeartbeat(prof.uuid, prof.role);
     }
   }, CONFIG.HEARTBEAT_INTERVAL_MS);
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      const prof = getActiveProfile();
+      if (prof && !prof.isGuest && prof.uuid) {
+        AuthService.verifyDeviceHeartbeat(prof.uuid, prof.role);
+      }
+    }
+  });
 
   const initAuthSync = async () => {
     if (!sbClient) return;
@@ -1557,6 +1654,7 @@ const BatchesQuestionsService = {
             sourceType: q.source_type || 'เฉลยไฟล์',
             explanation: q.explanation || '',
             explanation_pro: q.explanation_pro || '',
+            verifyLevel: Number(q.verify_level || (q.source_type === 'ยืนยันแล้ว (2 ชั้น)' ? 2 : 1)),
             isVerified: true,
             isFreeQuestion: Boolean(q.is_free_question)
           };
@@ -1612,6 +1710,7 @@ const BatchesQuestionsService = {
         sourceType: q.source_type || 'เฉลยไฟล์',
         explanation: q.explanation || '',
         explanation_pro: q.explanation_pro || '',
+        verifyLevel: Number(q.verify_level || (q.source_type === 'ยืนยันแล้ว (2 ชั้น)' ? 2 : (isBatchVerified || q.source_type === 'ยืนยันแล้ว' ? 1 : 0))),
         lastResult: '',
         userChoice: '',
         isVerified: isBatchVerified ? true : q.source_type === 'ยืนยันแล้ว',
@@ -3581,6 +3680,7 @@ const ExamStatsService = {
           sourceType: q.source_type || 'เฉลยไฟล์',
           explanation: q.explanation || '',
           explanation_pro: q.explanation_pro || '',
+          verifyLevel: Number(q.verify_level || (q.source_type === 'ยืนยันแล้ว (2 ชั้น)' ? 2 : 1)),
           isVerified: true,
           isFreeQuestion: Boolean(q.is_free_question)
         };
