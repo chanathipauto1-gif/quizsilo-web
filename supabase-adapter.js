@@ -2775,22 +2775,28 @@ const ExamStatsService = {
       // Stage 1: Primary Blind Solve
       let primaryMeta = PROVIDER_META[chosenProvider] || PROVIDER_META.free_lite;
       let res1 = { meta: primaryMeta, ans: '', text: '', sources: [] };
+      let lastPrimaryErr = null;
       try {
         res1 = await runBlindSolve(primaryMeta);
       } catch (primaryErr) {
         if (primaryErr?.status === 429 || primaryErr?.code === 'AI_DAILY_LIMIT_REACHED') {
           throw primaryErr;
         }
+        lastPrimaryErr = primaryErr;
         console.warn(`generateExplanation (${primaryMeta.provider}) failed, trying fallback:`, primaryErr);
       }
 
       if (!res1.text && primaryMeta.provider !== 'gemini') {
         primaryMeta = isPaidActive ? PROVIDER_META.gemini : PROVIDER_META.free_lite;
-        res1 = await runBlindSolve(primaryMeta);
+        try {
+          res1 = await runBlindSolve(primaryMeta);
+        } catch (fallbackErr) {
+          lastPrimaryErr = lastPrimaryErr || fallbackErr;
+        }
       }
 
       if (!res1.text || res1.text === 'ไม่มีคำอธิบายเพิ่มเติม') {
-        throw new Error('AI ไม่สามารถสร้างคำอธิบายได้ในขณะนี้ กรุณาลองกดใหม่อีกครั้ง');
+        throw new Error(lastPrimaryErr?.message || 'AI ไม่สามารถสร้างคำอธิบายได้ในขณะนี้ กรุณาลองกดใหม่อีกครั้ง');
       }
 
       // Free tier: skip expensive Stage 2 cross-check; deliver & cache basic explanation cleanly
