@@ -558,8 +558,12 @@
         } else if (currentUserProfile.isGuest) {
           dropRole.textContent = '👤 ผู้เยี่ยมชม (โควต้า 0 ไฟล์ / ทดลองทำข้อสอบฟรี)';
           dropRole.className = 'text-[9px] text-slate-500 font-extrabold uppercase tracking-wider mt-0.5';
+        } else if (currentUserProfile.subscription && currentUserProfile.subscription.isPaidActive) {
+          const daysStr = currentUserProfile.subscription.daysLeft ? ` (${currentUserProfile.subscription.daysLeft} วัน)` : '';
+          dropRole.textContent = `👑 สมาชิก PRO${daysStr}`;
+          dropRole.className = 'text-[9px] text-amber-600 font-extrabold uppercase tracking-wider mt-0.5';
         } else {
-          dropRole.textContent = '🎓 สมาชิกทั่วไป (โควต้า 10 ไฟล์ / 500 ข้อ)';
+          dropRole.textContent = '🎓 สมาชิกฟรี (50 ข้อ/วัน • PDF 2 ไฟล์ / 100 ข้อ)';
           dropRole.className = 'text-[9px] text-brand-600 font-extrabold uppercase tracking-wider mt-0.5';
         }
       }
@@ -1220,6 +1224,9 @@
         badgeCls: 'bg-white/20 text-white border-white/30',
         maxFiles: 0,
         maxQuestions: 0,
+        dailyQuestionLimit: 50,
+        dailyAiLimit: 30,
+        isPaidActive: false,
         isUnlimited: false
       };
     }
@@ -1231,6 +1238,9 @@
         badgeCls: 'bg-amber-100 text-amber-900 border-amber-300',
         maxFiles: Infinity,
         maxQuestions: Infinity,
+        dailyQuestionLimit: Infinity,
+        dailyAiLimit: Infinity,
+        isPaidActive: true,
         isUnlimited: true
       };
     }
@@ -1242,20 +1252,59 @@
         badgeCls: 'bg-indigo-100 text-indigo-900 border-indigo-300',
         maxFiles: Infinity,
         maxQuestions: Infinity,
+        dailyQuestionLimit: Infinity,
+        dailyAiLimit: Infinity,
+        isPaidActive: true,
         isUnlimited: true
       };
     }
+
     const bonusFiles = Number(userProfile?.bonusFiles || 0);
     const bonusQuestions = Number(userProfile?.bonusQuestions || 0);
+    const sub = userProfile?.subscription;
+    if (sub && sub.isPaidActive) {
+      const planCode = sub.planCode || '6m';
+      const PLAN_QUOTA_DEFAULTS = {
+        '1m': { label: 'Pro 1 เดือน', files: 5, questions: 500 },
+        '3m': { label: 'Pro 3 เดือน', files: 15, questions: 1500 },
+        '6m': { label: 'Pro 6 เดือน', files: 40, questions: 4000 },
+        'duo_6m': { label: 'Pro คู่หู 6 เดือน', files: 40, questions: 4000 },
+        'squad5_6m': { label: 'Pro ยกแก๊ง 6 เดือน', files: 40, questions: 4000 }
+      };
+      const pDef = PLAN_QUOTA_DEFAULTS[planCode] || PLAN_QUOTA_DEFAULTS['6m'];
+      const daysLeft = Number(sub.daysLeft || 0);
+      const maxFiles = Math.max(pDef.files, Number(sub.maxPdfFiles || 0)) + bonusFiles;
+      const maxQuestions = Math.max(pDef.questions, Number(sub.maxPdfQuestions || 0)) + bonusQuestions;
+      return {
+        tierId: 'paid_' + planCode,
+        name: pDef.label,
+        badgeText: daysLeft > 0 ? `👑 ${pDef.label} (${daysLeft} วัน)` : `👑 ${pDef.label}`,
+        badgeCls: 'bg-amber-100 text-amber-900 border-amber-300',
+        maxFiles,
+        maxQuestions,
+        bonusFiles,
+        bonusQuestions,
+        dailyQuestionLimit: Infinity,
+        dailyAiLimit: Infinity,
+        daysLeft,
+        expiresAt: sub.expiresAt || null,
+        isPaidActive: true,
+        isUnlimited: false
+      };
+    }
+
     return {
       tierId: 'member',
-      name: 'สมาชิกทั่วไป',
-      badgeText: bonusFiles > 0 ? `🎓 สมาชิกทั่วไป (+${bonusFiles} ไฟล์)` : '🎓 สมาชิกทั่วไป',
+      name: 'สมาชิกฟรี',
+      badgeText: bonusFiles > 0 ? `🎓 สมาชิกฟรี (+${bonusFiles} ไฟล์)` : '🎓 สมาชิกฟรี',
       badgeCls: 'bg-brand-50 text-brand-700 border-brand-200',
-      maxFiles: 10 + bonusFiles,
-      maxQuestions: 500 + bonusQuestions,
+      maxFiles: 2 + bonusFiles,
+      maxQuestions: 100 + bonusQuestions,
       bonusFiles: bonusFiles,
       bonusQuestions: bonusQuestions,
+      dailyQuestionLimit: 50,
+      dailyAiLimit: 30,
+      isPaidActive: false,
       isUnlimited: false
     };
   }
@@ -1334,7 +1383,7 @@
       tierNameBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold border ' + tier.badgeCls;
     }
     if (tierIconWrap) {
-      tierIconWrap.textContent = tier.tierId === 'admin' ? '👑' : (tier.tierId === 'assistant_admin' ? '⭐' : (tier.tierId === 'guest' ? '👤' : '🎓'));
+      tierIconWrap.textContent = (tier.tierId === 'admin' || tier.isPaidActive) ? '👑' : (tier.tierId === 'assistant_admin' ? '⭐' : (tier.tierId === 'guest' ? '👤' : '🎓'));
     }
 
     if (tier.isUnlimited) {
@@ -1342,14 +1391,16 @@
       if (progressContainer) progressContainer.classList.add('hidden');
       if (quotaNumbersWrap) quotaNumbersWrap.classList.add('hidden');
     } else if (prof && prof.isGuest) {
-      if (quotaSummaryText) quotaSummaryText.textContent = 'ล็อกอิน Google ฟรีรับ 10 ไฟล์ (500 ข้อ)';
+      if (quotaSummaryText) quotaSummaryText.textContent = 'ล็อกอิน Google ฟรีรับ 2 ไฟล์ (100 ข้อ)';
       if (progressContainer) progressContainer.classList.add('hidden');
       if (quotaNumbersWrap) quotaNumbersWrap.classList.add('hidden');
     } else {
       const remFiles = Math.max(0, tier.maxFiles - usage.files);
       const remQuestions = Math.max(0, tier.maxQuestions - usage.questions);
       if (quotaSummaryText) {
-        quotaSummaryText.textContent = `โควต้าคงเหลือ: ${remFiles} ไฟล์ (${remQuestions} ข้อ)`;
+        quotaSummaryText.textContent = tier.isPaidActive
+          ? `ทำข้อสอบ & AI ไม่จำกัด • อัปโหลดคงเหลือ ${remFiles} ไฟล์`
+          : `ทำฟรี 50 ข้อ/วัน • AI ฟรี 30 ข้อ/วัน • PDF คงเหลือ ${remFiles} ไฟล์`;
       }
       if (quotaNumbersWrap) quotaNumbersWrap.classList.remove('hidden');
       if (progressContainer) {
@@ -1382,7 +1433,7 @@
     }
     if (upInfoText) {
       if (prof && prof.isGuest) {
-        upInfoText.textContent = 'โควต้าแปลงข้อสอบ: เฉพาะสมาชิก (ล็อกอิน Google ฟรีเพื่อรับ 10 ไฟล์ 500 ข้อ)';
+        upInfoText.textContent = 'โควต้าแปลงข้อสอบ: เฉพาะสมาชิก (ล็อกอิน Google ฟรีเพื่อรับ 2 ไฟล์ 100 ข้อ)';
         upInfoText.className = 'text-amber-800 font-bold truncate';
       } else if (tier.isUnlimited) {
         upInfoText.textContent = 'โควต้าอัปโหลด: ไม่จำกัด (Unlimited 🚀)';
@@ -7531,7 +7582,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     if (!currentUserProfile || currentUserProfile.isGuest) {
       Swal.fire({
         title: 'เข้าสู่ระบบด้วย Google เพื่อเริ่มสกัดข้อสอบ',
-        html: `ฟีเจอร์แปลงข้อสอบด้วย AI อัตโนมัติ สงวนสิทธิ์สำหรับสมาชิก<br><br><b>เข้าสู่ระบบด้วย Google ฟรี 100% ภายใน 1 คลิก</b><br>เพื่อรับโควต้าแปลงข้อสอบทันที <b>10 ไฟล์ (500 ข้อ)</b> โดยไม่มีค่าใช้จ่าย`,
+        html: `ฟีเจอร์แปลงข้อสอบด้วย AI อัตโนมัติ สงวนสิทธิ์สำหรับสมาชิก<br><br><b>เข้าสู่ระบบด้วย Google ฟรี 100% ภายใน 1 คลิก</b><br>เพื่อรับโควต้าแปลงข้อสอบทันที <b>2 ไฟล์ (100 ข้อ)</b> โดยไม่มีค่าใช้จ่าย`,
         icon: 'info',
         showCancelButton: true,
         confirmButtonText: '🌐 เข้าสู่ระบบด้วย Google (ฟรีทันที)',
@@ -9450,6 +9501,14 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         </div>`
       : '';
 
+    const isPaidActive = Boolean(!isAdminOrAssistant && currentUserProfile?.subscription?.isPaidActive);
+    const upsellLineHtml = (!isAdminOrAssistant && !isPaidActive)
+      ? `<div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 flex-wrap text-[11px] text-slate-500 dark:text-slate-400">
+           <span>อยากได้เฉลยเจาะลึกพร้อมแหล่งอ้างอิงจาก Perplexity ไม่จำกัด?</span>
+           <button type="button" onclick="switchPage('pricing')" class="font-extrabold text-brand-600 dark:text-indigo-400 hover:underline cursor-pointer">ดูแพ็กเกจ &rarr;</button>
+         </div>`
+      : '';
+
     expBox.innerHTML = `
       ${disputeBannerHtml}
       <div class="flex items-center gap-2 flex-wrap">
@@ -9461,6 +9520,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       </div>
       <div class="whitespace-pre-line leading-relaxed text-slate-700 dark:text-slate-300">${escapeHtml(parsed.body)}</div>
       ${sourcesHtml}
+      ${upsellLineHtml}
     `;
     if (window.lucide) lucide.createIcons();
   }
@@ -9474,15 +9534,28 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     if (!btn || !expBox) return;
 
     const cachedExp = typeof q.explanation === 'string' ? q.explanation.trim() : '';
+    const cachedProExp = typeof q.explanation_pro === 'string' ? q.explanation_pro.trim() : '';
     const isAdminOrAssistant = currentUserProfile && (currentUserProfile.role === 'admin' || currentUserProfile.role === 'assistant_admin');
+    const isPaidActive = Boolean(!isAdminOrAssistant && currentUserProfile?.subscription?.isPaidActive);
 
     if (isAdminOrAssistant) {
-      if (cachedExp && cachedExp !== 'ไม่มีคำอธิบายเพิ่มเติม') {
-        renderExplanationIntoBox(expBox, cachedExp);
+      const adminPreview = (cachedProExp && cachedProExp !== 'ไม่มีคำอธิบายเพิ่มเติม') ? cachedProExp : cachedExp;
+      if (adminPreview && adminPreview !== 'ไม่มีคำอธิบายเพิ่มเติม') {
+        renderExplanationIntoBox(expBox, adminPreview);
         expBox.classList.remove('hidden');
       }
       const dd = document.getElementById('ai-tutor-model-dropdown');
       if (dd) dd.classList.toggle('hidden');
+      return;
+    }
+
+    if (isPaidActive) {
+      if (cachedProExp && cachedProExp !== 'ไม่มีคำอธิบายเพิ่มเติม') {
+        renderExplanationIntoBox(expBox, cachedProExp);
+        expBox.classList.remove('hidden');
+        return;
+      }
+      askAiTutorWithProvider('perplexity', false);
       return;
     }
 
@@ -9527,10 +9600,23 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         `;
         if (window.lucide) lucide.createIcons();
         if (txt) {
-          q.explanation = txt;
+          const isPaidNow = Boolean(!isAdminOrAssistant && currentUserProfile?.subscription?.isPaidActive);
+          if (isPaidNow) {
+            q.explanation_pro = txt;
+            if (!q.explanation) q.explanation = txt;
+          } else {
+            q.explanation = txt;
+          }
           if (Array.isArray(originalExamQuestions)) {
             const origQ = originalExamQuestions.find(oq => (q.id && oq.id === q.id) || (oq.row === q.row));
-            if (origQ) origQ.explanation = txt;
+            if (origQ) {
+              if (isPaidNow) {
+                origQ.explanation_pro = txt;
+                if (!origQ.explanation) origQ.explanation = txt;
+              } else {
+                origQ.explanation = txt;
+              }
+            }
           }
           if (currentQuestionIndex === targetIdx) {
             renderExplanationIntoBox(expBox, txt);
@@ -9546,7 +9632,24 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
           <i id="current-q-tutor-chevron" data-lucide="chevron-down" class="${isAdminOrAssistant ? '' : 'hidden '}w-3.5 h-3.5 opacity-75"></i>
         `;
         if (window.lucide) lucide.createIcons();
-        Swal.fire('ไม่สามารถขอคำอธิบายได้', err?.message || 'เกิดข้อผิดพลาดในการเชื่อมต่อ AI', 'error');
+        const errMsg = err?.message || 'เกิดข้อผิดพลาดในการเชื่อมต่อ AI';
+        if (err?.code === 'AI_DAILY_LIMIT_REACHED' || /30\s*ข้อ/.test(errMsg)) {
+          Swal.fire({
+            title: 'โควต้าเฉลย AI ฟรีวันนี้ครบแล้ว',
+            html: `<p class="text-xs sm:text-sm text-slate-600 leading-relaxed">${escapeHtml(errMsg)}</p>`,
+            icon: 'info',
+            showCancelButton: true,
+            confirmButtonText: 'ดูแพ็กเกจ (เริ่ม ฿99)',
+            cancelButtonText: 'ไว้คราวหน้า',
+            confirmButtonColor: '#4f46e5'
+          }).then(res => {
+            if (res.isConfirmed && typeof switchPage === 'function') {
+              switchPage('pricing');
+            }
+          });
+          return;
+        }
+        Swal.fire('ไม่สามารถขอคำอธิบายได้', errMsg, 'error');
       })
       .generateExplanation(q.row || 0, q, {
         provider,

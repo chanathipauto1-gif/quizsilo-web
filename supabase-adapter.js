@@ -16,6 +16,7 @@ const CONFIG = Object.freeze({
   MODEL_SOLVER: 'anthropic/claude-haiku-5.5',
   MODEL_VISION_PRO: 'google/gemini-3.1-pro-preview',
   MODEL_FALLBACK: 'google/gemini-3-flash-preview',
+  MODEL_FREE_TUTOR: 'google/gemini-2.0-flash-lite-001',
   MODEL_PERPLEXITY: 'perplexity/sonar',
   ADMIN_EMAIL: 'chanathipauto1@gmail.com',
   DEFAULT_CATEGORY: 'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน',
@@ -484,7 +485,17 @@ async function fetchJsonApi(url, { method = 'GET', body = null, headers = {} } =
   return resp.json();
 }
 
-async function callOpenRouterApi(payload, title = 'QuizSilo') {
+async function getSupabaseAccessToken() {
+  try {
+    if (!sbClient || !sbClient.auth || typeof sbClient.auth.getSession !== 'function') return '';
+    const { data } = await sbClient.auth.getSession();
+    return data?.session?.access_token || '';
+  } catch {
+    return '';
+  }
+}
+
+async function callOpenRouterApi(payload, title = 'QuizSilo', extraOptions = {}) {
   let lastErr = null;
   const reqPayload = { ...payload };
   if (typeof reqPayload.model === 'string' && reqPayload.model.startsWith('anthropic/') && reqPayload.response_format) {
@@ -494,15 +505,51 @@ async function callOpenRouterApi(payload, title = 'QuizSilo') {
   // 1. Primary: Vercel Serverless Function (/api/openrouter)
   if (isHttpEnvironment()) {
     try {
+      const accessToken = await getSupabaseAccessToken();
+      const headers = {
+        'Content-Type': 'application/json',
+        'X-Title': title,
+        'X-QS-Purpose': extraOptions?.purpose || 'general'
+      };
+      if (accessToken) {
+        headers['Authorization'] = `Bearer ${accessToken}`;
+      }
+
       const resp = await fetch('/api/openrouter', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Title': title },
+        headers,
         body: JSON.stringify(reqPayload)
       });
-      if (resp.ok) return await resp.json();
+      if (resp.ok) {
+        try {
+          const usedHeader = resp.headers?.get('X-QS-AI-Used');
+          const limitHeader = resp.headers?.get('X-QS-AI-Limit');
+          if (usedHeader !== null && typeof getActiveProfile === 'function') {
+            const prof = getActiveProfile();
+            if (prof && !prof.isGuest) {
+              prof.dailyUsage = {
+                ...(prof.dailyUsage || {}),
+                aiExplainsDone: Number(usedHeader) || 0,
+                aiLimit: limitHeader === 'unlimited' ? Infinity : Number(limitHeader || 30)
+              };
+            }
+          }
+        } catch {}
+        return await resp.json();
+      }
 
       const errData = await resp.json().catch(() => ({}));
       const errMsg = extractApiErrorText(errData, `Vercel API error HTTP ${resp.status}`);
+
+      if (resp.status === 429) {
+        const limitErr = new Error(errMsg);
+        limitErr.status = 429;
+        limitErr.code = errData?.code || 'RATE_LIMITED';
+        limitErr.used = errData?.used;
+        limitErr.limit = errData?.limit;
+        throw limitErr;
+      }
+
       if (
         (resp.status === 404 || /no longer available|not a valid model|does not exist/i.test(errMsg)) &&
         reqPayload?.model &&
@@ -510,13 +557,14 @@ async function callOpenRouterApi(payload, title = 'QuizSilo') {
       ) {
         const retryResp = await fetch('/api/openrouter', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-Title': title },
+          headers,
           body: JSON.stringify({ ...reqPayload, model: CONFIG.MODEL_FALLBACK })
         });
         if (retryResp.ok) return await retryResp.json();
       }
       lastErr = new Error(errMsg);
     } catch (apiErr) {
+      if (apiErr?.status === 429) throw apiErr;
       lastErr = apiErr;
     }
   }
@@ -747,6 +795,26 @@ function getOrCreateGuestDeviceId() {
   }
 }
 
+function _buildDefaultSubscriptionState() {
+  return {
+    planCode: 'free',
+    status: 'active',
+    isPaidActive: false,
+    startsAt: null,
+    expiresAt: null,
+    daysLeft: 0,
+    maxPdfFiles: 2,
+    maxPdfQuestions: 100
+  };
+}
+
+function _buildDefaultDailyUsage() {
+  return {
+    questionsDone: 0,
+    aiExplainsDone: 0
+  };
+}
+
 function buildGuestProfile() {
   return {
     uuid: getOrCreateGuestDeviceId(),
@@ -763,7 +831,9 @@ function buildGuestProfile() {
     target_exams: '',
     preferred_major: '',
     referral_source: '',
-    is_onboarded: false
+    is_onboarded: false,
+    subscription: _buildDefaultSubscriptionState(),
+    dailyUsage: _buildDefaultDailyUsage()
   };
 }
 
@@ -962,6 +1032,52 @@ const AuthService = {
     return { bonusFiles, bonusQuestions, resetAt };
   },
 
+  async resolveSubscriptionAndUsage(userId) {
+    const defSub = _buildDefaultSubscriptionState();
+    const defUsage = _buildDefaultDailyUsage();
+    if (!userId || !sbClient) return { subscription: defSub, dailyUsage: defUsage };
+
+    try {
+      const bangkokDate = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+      const [subRes, usageRes] = await Promise.all([
+        sbClient.from('user_subscriptions').select('*').eq('user_id', userId).maybeSingle(),
+        sbClient.from('daily_usage').select('questions_done, ai_explains_done').eq('user_id', userId).eq('usage_date', bangkokDate).maybeSingle()
+      ]);
+
+      let subscription = { ...defSub };
+      const subRow = !subRes?.error ? subRes?.data : null;
+      if (subRow && subRow.plan_code && subRow.plan_code !== 'free') {
+        const expMs = subRow.expires_at ? new Date(subRow.expires_at).getTime() : 0;
+        const isUnexpired = !subRow.expires_at || (Number.isFinite(expMs) && expMs > Date.now());
+        const isActive = subRow.status === 'active' && isUnexpired;
+        const daysLeft = isActive && expMs > Date.now()
+          ? Math.max(1, Math.ceil((expMs - Date.now()) / 86400000))
+          : 0;
+        subscription = {
+          planCode: isActive ? subRow.plan_code : 'free',
+          status: isActive ? 'active' : 'expired',
+          isPaidActive: isActive,
+          startsAt: subRow.starts_at || null,
+          expiresAt: subRow.expires_at || null,
+          daysLeft,
+          maxPdfFiles: isActive ? Number(subRow.max_pdf_files || 5) : 2,
+          maxPdfQuestions: isActive ? Number(subRow.max_pdf_questions || 500) : 100,
+          previousPlanCode: subRow.plan_code
+        };
+      }
+
+      const usageRow = !usageRes?.error ? usageRes?.data : null;
+      const dailyUsage = {
+        questionsDone: Number(usageRow?.questions_done || 0),
+        aiExplainsDone: Number(usageRow?.ai_explains_done || 0)
+      };
+
+      return { subscription, dailyUsage };
+    } catch {
+      return { subscription: defSub, dailyUsage: defUsage };
+    }
+  },
+
   async syncAuthWithProfile(authUser) {
     currentSupabaseUser = authUser;
 
@@ -1012,7 +1128,9 @@ const AuthService = {
         bonusQuestions: 0,
         resetAt: null,
         isGuest: false,
-        is_onboarded: true
+        is_onboarded: true,
+        subscription: _buildDefaultSubscriptionState(),
+        dailyUsage: _buildDefaultDailyUsage()
       };
       setActiveProfile(optimisticProfile);
       try {
@@ -1024,11 +1142,12 @@ const AuthService = {
     try {
       const client = requireSupabaseClient();
 
-      // Parallelize profile query, role resolution, and quota lookup for lightning-fast loading
-      const [profileRes, effectiveRole, effectiveQuota] = await Promise.all([
+      // Parallelize profile query, role resolution, quota lookup, and subscription/daily usage for lightning-fast loading
+      const [profileRes, effectiveRole, effectiveQuota, subAndUsage] = await Promise.all([
         client.from('profiles').select('*').eq('id', authUser.id).single(),
         this.resolveEffectiveRole({ id: authUser.id, role: isAdminEmail ? 'admin' : 'student' }),
-        this.resolveEffectiveQuota({ id: authUser.id })
+        this.resolveEffectiveQuota({ id: authUser.id }),
+        this.resolveSubscriptionAndUsage(authUser.id)
       ]);
 
       let profile = profileRes?.data;
@@ -1092,7 +1211,9 @@ const AuthService = {
           target_exams: parsedTarget.examGoal,
           preferred_major: parsedTarget.major || '',
           referral_source: profile.referral_source || '',
-          is_onboarded: Boolean(profile.is_onboarded)
+          is_onboarded: Boolean(profile.is_onboarded),
+          subscription: subAndUsage?.subscription || _buildDefaultSubscriptionState(),
+          dailyUsage: subAndUsage?.dailyUsage || _buildDefaultDailyUsage()
         };
 
         setActiveProfile(mappedProfile);
@@ -1435,6 +1556,7 @@ const BatchesQuestionsService = {
             answer: q.answer || 'ก',
             sourceType: q.source_type || 'เฉลยไฟล์',
             explanation: q.explanation || '',
+            explanation_pro: q.explanation_pro || '',
             isVerified: true,
             isFreeQuestion: Boolean(q.is_free_question)
           };
@@ -1489,6 +1611,7 @@ const BatchesQuestionsService = {
         answer: q.answer || 'ก',
         sourceType: q.source_type || 'เฉลยไฟล์',
         explanation: q.explanation || '',
+        explanation_pro: q.explanation_pro || '',
         lastResult: '',
         userChoice: '',
         isVerified: isBatchVerified ? true : q.source_type === 'ยืนยันแล้ว',
@@ -2390,10 +2513,44 @@ const ExamStatsService = {
 
   async generateExplanation(row, qData, options = {}) {
     try {
+      const prof = getActiveProfile();
+      const isAdmin = Boolean(prof && (prof.role === 'admin' || prof.role === 'assistant_admin'));
+      const isPaidActive = Boolean(!isAdmin && prof?.subscription?.isPaidActive);
+
+      // 0. Check DB Cache First (0 API cost) unless admin forces regeneration
+      if (!isAdmin && !options?.forceRegenerate) {
+        if (isPaidActive) {
+          let proExp = typeof qData?.explanation_pro === 'string' ? qData.explanation_pro.trim() : '';
+          if (!proExp && qData?.id && sbClient) {
+            try {
+              const { data: proRow, error: proErr } = await sbClient
+                .from('questions')
+                .select('explanation_pro')
+                .eq('id', qData.id)
+                .maybeSingle();
+              if (!proErr && proRow?.explanation_pro) {
+                proExp = String(proRow.explanation_pro).trim();
+                qData.explanation_pro = proExp;
+              }
+            } catch {}
+          }
+          if (proExp && proExp !== 'ไม่มีคำอธิบายเพิ่มเติม') {
+            return notifySuccess(this, proExp);
+          }
+        } else {
+          const basicExp = typeof qData?.explanation === 'string' ? qData.explanation.trim() : '';
+          if (basicExp && basicExp !== 'ไม่มีคำอธิบายเพิ่มเติม') {
+            return notifySuccess(this, basicExp);
+          }
+        }
+      }
+
       const requested = String(options?.provider || 'auto').trim().toLowerCase();
-      const chosenProvider = ['claude', 'gemini', 'perplexity'].includes(requested)
-        ? requested
-        : (shouldUsePerplexityForQuestion(qData) ? 'perplexity' : 'claude');
+      const chosenProvider = isAdmin
+        ? (['claude', 'gemini', 'perplexity'].includes(requested)
+            ? requested
+            : (shouldUsePerplexityForQuestion(qData) ? 'perplexity' : 'claude'))
+        : (isPaidActive ? 'perplexity' : 'free_lite');
 
       const dbAns = normalizeAnswerText(qData?.answer || '');
       const validChoices = ['ก', 'ข', 'ค', 'ง'];
@@ -2406,7 +2563,8 @@ const ExamStatsService = {
       const PROVIDER_META = {
         claude: { provider: 'claude', shortName: 'Claude', model: CONFIG.MODEL_SOLVER, label: 'Claude (เริ่มต้น)', isSearch: false },
         gemini: { provider: 'gemini', shortName: 'Gemini', model: CONFIG.MODEL_FALLBACK, label: 'Gemini (มาตรฐาน)', isSearch: false },
-        perplexity: { provider: 'perplexity', shortName: 'Perplexity', model: CONFIG.MODEL_PERPLEXITY, label: 'Perplexity (มีแหล่งอ้างอิง)', isSearch: true }
+        perplexity: { provider: 'perplexity', shortName: 'Perplexity', model: CONFIG.MODEL_PERPLEXITY, label: 'Perplexity (มีแหล่งอ้างอิง)', isSearch: true },
+        free_lite: { provider: 'gemini', shortName: 'AI Tutor', model: CONFIG.MODEL_FREE_TUTOR || CONFIG.MODEL_FALLBACK, label: 'AI เฉลย (ฟรี)', isSearch: false }
       };
 
       const choicesText = [
@@ -2512,7 +2670,7 @@ const ExamStatsService = {
         } else {
           payload.reasoning = { enabled: false };
         }
-        const resJson = await callOpenRouterApi(payload, 'QuizSilo AI Tutor Verify');
+        const resJson = await callOpenRouterApi(payload, 'QuizSilo AI Tutor Verify', { purpose: 'ai_tutor' });
         const rawText = extractResponseText(resJson);
         const parsed = parseBlindReply(rawText);
         return {
@@ -2531,23 +2689,34 @@ const ExamStatsService = {
         return PROVIDER_META.claude;
       };
 
-      const cacheVerifiedExplanation = async (formattedText) => {
+      const cacheVerifiedExplanation = async (formattedText, cachePro = false) => {
         if (!qData?.id) return;
+        const updatePayload = cachePro
+          ? (qData?.explanation ? { explanation_pro: formattedText } : { explanation_pro: formattedText, explanation: formattedText })
+          : { explanation: formattedText };
         let savedDirect = false;
         if (sbClient) {
           try {
             const { data: upData, error: upErr } = await sbClient
               .from('questions')
-              .update({ explanation: formattedText })
+              .update(updatePayload)
               .eq('id', qData.id)
               .select('id');
             if (!upErr && Array.isArray(upData) && upData.length > 0) savedDirect = true;
+            else if (upErr && cachePro && !qData?.explanation) {
+              // Fallback if explanation_pro column isn't migrated yet
+              const { data: fbData, error: fbErr } = await sbClient
+                .from('questions')
+                .update({ explanation: formattedText })
+                .eq('id', qData.id)
+                .select('id');
+              if (!fbErr && Array.isArray(fbData) && fbData.length > 0) savedDirect = true;
+            }
           } catch (cacheErr) {
             console.warn('Could not cache explanation via direct client:', cacheErr);
           }
         }
         if (!savedDirect) {
-          const prof = getActiveProfile();
           if (prof && (prof.role === 'admin' || prof.role === 'assistant_admin')) {
             try {
               await fetchJsonApi('/api/batch-flag', {
@@ -2564,16 +2733,19 @@ const ExamStatsService = {
       };
 
       // Stage 1: Primary Blind Solve
-      let primaryMeta = PROVIDER_META[chosenProvider] || PROVIDER_META.claude;
+      let primaryMeta = PROVIDER_META[chosenProvider] || PROVIDER_META.free_lite;
       let res1 = { meta: primaryMeta, ans: '', text: '', sources: [] };
       try {
         res1 = await runBlindSolve(primaryMeta);
       } catch (primaryErr) {
+        if (primaryErr?.status === 429 || primaryErr?.code === 'AI_DAILY_LIMIT_REACHED') {
+          throw primaryErr;
+        }
         console.warn(`generateExplanation (${primaryMeta.provider}) failed, trying fallback:`, primaryErr);
       }
 
       if (!res1.text && primaryMeta.provider !== 'gemini') {
-        primaryMeta = PROVIDER_META.gemini;
+        primaryMeta = isPaidActive ? PROVIDER_META.gemini : PROVIDER_META.free_lite;
         res1 = await runBlindSolve(primaryMeta);
       }
 
@@ -2581,15 +2753,25 @@ const ExamStatsService = {
         throw new Error('AI ไม่สามารถสร้างคำอธิบายได้ในขณะนี้ กรุณาลองกดใหม่อีกครั้ง');
       }
 
+      // Free tier: skip expensive Stage 2 cross-check; deliver & cache basic explanation cleanly
+      if (!isAdmin && !isPaidActive) {
+        const verifiedMeta = (!isFreeQ && res1.ans === dbAns) ? { status: 'verified' } : null;
+        const formatted = formatAiExplanationPayload(res1.meta.provider, res1.meta.label, res1.text, res1.sources, verifiedMeta);
+        if (isFreeQ || !res1.ans || res1.ans === dbAns) {
+          await cacheVerifiedExplanation(formatted, false);
+        }
+        return notifySuccess(this, formatted);
+      }
+
       // Stage 1 Agrees with DB Answer (or non-verifiable / FREE) -> Verified in 1 call!
       if (isFreeQ || !res1.ans || res1.ans === dbAns) {
         const verifiedMeta = (!isFreeQ && res1.ans === dbAns) ? { status: 'verified' } : null;
         const formatted = formatAiExplanationPayload(res1.meta.provider, res1.meta.label, res1.text, res1.sources, verifiedMeta);
-        await cacheVerifiedExplanation(formatted);
+        await cacheVerifiedExplanation(formatted, isPaidActive || res1.meta.provider === 'perplexity');
         return notifySuccess(this, formatted);
       }
 
-      // Stage 2: Disagreement detected -> Lazy Cross-Check with a 2nd AI
+      // Stage 2: Disagreement detected -> Lazy Cross-Check with a 2nd AI (Admin & Paid Pro)
       const crossMeta = pickCrossCheckMeta(res1.meta.provider);
       let res2 = null;
       try {
@@ -2607,7 +2789,7 @@ const ExamStatsService = {
           res2.sources,
           { status: 'verified' }
         );
-        await cacheVerifiedExplanation(formatted);
+        await cacheVerifiedExplanation(formatted, isPaidActive || res2.meta.provider === 'perplexity');
         return notifySuccess(this, formatted);
       }
 
@@ -3161,6 +3343,7 @@ const ExamStatsService = {
           answer: q.answer || 'ก',
           sourceType: q.source_type || 'เฉลยไฟล์',
           explanation: q.explanation || '',
+          explanation_pro: q.explanation_pro || '',
           isVerified: true,
           isFreeQuestion: Boolean(q.is_free_question)
         };
