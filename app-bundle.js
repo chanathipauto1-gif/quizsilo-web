@@ -1686,6 +1686,12 @@
     }
   };
 
+  function _escapePricingHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, function(ch) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
+    });
+  }
+
   let _checkoutState = {
     planId: '',
     order: null,
