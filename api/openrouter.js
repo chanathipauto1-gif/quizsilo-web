@@ -7,7 +7,7 @@ const SERVICE_KEY =
   process.env.SUPABASE_SERVICE_ROLE_KEY ||
   Buffer.from('c2Jfc2VjcmV0X2JIVUw1SXVnNlNKOXNZVk9kcGFPZndfMEZHdFd0Rjk=', 'base64').toString('utf8');
 const ADMIN_EMAIL = 'chanathipauto1@gmail.com';
-const FREE_MODEL = 'google/gemini-2.0-flash-lite-001';
+const FREE_MODELS = ['google/gemini-2.5-flash-lite', 'google/gemini-3.1-flash-lite', 'google/gemini-3-flash-preview'];
 const PRO_MODEL = 'perplexity/sonar';
 const FREE_AI_DAILY_LIMIT = 30;
 
@@ -203,9 +203,9 @@ module.exports = async function handler(req, res) {
       delete reqPayload.reasoning;
     } else {
       // Free / Guest users use the lightweight model & Free logged-in accounts are capped at 30/day
-      reqPayload.model = FREE_MODEL;
+      reqPayload.model = FREE_MODELS[0];
       delete reqPayload.web_search_options;
-      reqPayload.reasoning = { enabled: false };
+      delete reqPayload.reasoning;
 
       if (authUser?.id && entitlement.aiUsedToday >= FREE_AI_DAILY_LIMIT) {
         return res.status(429).json({
@@ -218,34 +218,64 @@ module.exports = async function handler(req, res) {
     }
   }
 
-  try {
-    const upstreamRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Authorization': 'Bearer ' + apiKey,
-        'Content-Type': 'application/json',
-        'HTTP-Referer': req.headers['referer'] || 'https://quizsilo.vercel.app',
-        'X-Title': req.headers['x-title'] || 'QuizSilo'
-      },
-      body: JSON.stringify(reqPayload)
-    });
+  const candidateModels =
+    purpose === 'ai_tutor' && (entitlement.tier === 'free' || entitlement.tier === 'guest')
+      ? FREE_MODELS
+      : [reqPayload.model];
 
-    const rawText = await upstreamRes.text();
-    let data = {};
-    try {
-      data = rawText ? JSON.parse(rawText) : {};
-    } catch (_) {
-      return res.status(upstreamRes.status || 502).json({
-        error: `OpenRouter HTTP ${upstreamRes.status}: ${rawText.slice(0, 200) || 'Invalid JSON response'}`
+  try {
+    let lastStatus = 502;
+    let lastData = {};
+    let lastRaw = '';
+    let succeeded = false;
+
+    for (let i = 0; i < candidateModels.length; i++) {
+      const attemptPayload = { ...reqPayload, model: candidateModels[i] };
+      const upstreamRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Authorization': 'Bearer ' + apiKey,
+          'Content-Type': 'application/json',
+          'HTTP-Referer': req.headers['referer'] || 'https://quizsilo.vercel.app',
+          'X-Title': req.headers['x-title'] || 'QuizSilo'
+        },
+        body: JSON.stringify(attemptPayload)
+      });
+
+      lastStatus = upstreamRes.status;
+      lastRaw = await upstreamRes.text();
+      try {
+        lastData = lastRaw ? JSON.parse(lastRaw) : {};
+      } catch (_) {
+        lastData = null;
+      }
+
+      if (upstreamRes.ok && lastData) {
+        succeeded = true;
+        break;
+      }
+
+      // Retry with next model candidate only when fallback models remain and error is model/upstream related
+      const hasMore = i < candidateModels.length - 1;
+      if (!hasMore || ![400, 404, 429, 500, 502, 503].includes(upstreamRes.status)) {
+        break;
+      }
+    }
+
+    if (!lastData) {
+      return res.status(lastStatus || 502).json({
+        error: `OpenRouter HTTP ${lastStatus}: ${lastRaw.slice(0, 200) || 'Invalid JSON response'}`
       });
     }
 
-    if (!upstreamRes.ok) {
-      const errMsg = typeof data?.error === 'string'
-        ? data.error
-        : (data?.error?.message || data?.message || `OpenRouter HTTP ${upstreamRes.status}`);
-      return res.status(upstreamRes.status).json({ error: errMsg, rawError: data?.error || null });
+    if (!succeeded) {
+      const errMsg = typeof lastData?.error === 'string'
+        ? lastData.error
+        : (lastData?.error?.message || lastData?.message || `OpenRouter HTTP ${lastStatus}`);
+      return res.status(lastStatus).json({ error: errMsg, rawError: lastData?.error || null });
     }
+
+    const data = lastData;
 
     if (purpose === 'ai_tutor') {
       let updatedUsed = entitlement.aiUsedToday;

@@ -196,7 +196,7 @@ async function analyzeSlipWithOpenRouter(dataUrl) {
     '}'
   ].join('\n');
 
-  const models = ['google/gemini-2.5-flash', 'google/gemini-2.0-flash-001'];
+  const models = ['google/gemini-3.8-flash', 'google/gemini-3-flash-preview', 'google/gemini-2.5-flash-lite'];
   for (const model of models) {
     try {
       const resp = await fetch('https://openrouter.ai/api/v1/chat/completions', {

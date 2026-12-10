@@ -16,7 +16,7 @@ const CONFIG = Object.freeze({
   MODEL_SOLVER: 'anthropic/claude-haiku-5.5',
   MODEL_VISION_PRO: 'google/gemini-3.1-pro-preview',
   MODEL_FALLBACK: 'google/gemini-3-flash-preview',
-  MODEL_FREE_TUTOR: 'google/gemini-2.0-flash-lite-001',
+  MODEL_FREE_TUTOR: 'google/gemini-2.5-flash-lite',
   MODEL_PERPLEXITY: 'perplexity/sonar',
   ADMIN_EMAIL: 'chanathipauto1@gmail.com',
   DEFAULT_CATEGORY: 'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน',
