@@ -1779,7 +1779,7 @@
     const slipWrap = document.getElementById('checkout-slip-preview-wrap');
     const slipBtn = document.getElementById('btn-checkout-verify-slip');
     if (slipInput) slipInput.value = '';
-    if (slipFileName) slipFileName.textContent = 'คลิกเลือกรูปสลิป (JPG / PNG)';
+    if (slipFileName) slipFileName.textContent = 'คลิกหรือลากรูปสลิปมาวางที่นี่ (JPG / PNG)';
     if (slipWrap) slipWrap.classList.add('hidden');
     if (slipBtn) slipBtn.disabled = true;
 
@@ -1926,9 +1926,12 @@
     });
   }
 
-  async function handleCheckoutSlipFileChange(evt) {
-    const file = evt?.target?.files?.[0];
+  async function _processCheckoutSlipFile(file) {
     if (!file) return;
+    if (file.type && !file.type.startsWith('image/')) {
+      Swal.fire('ไฟล์ไม่ถูกต้อง', 'กรุณาใช้ไฟล์รูปภาพ JPG หรือ PNG เท่านั้นครับ', 'warning');
+      return;
+    }
     const filenameEl = document.getElementById('checkout-slip-filename');
     const previewWrap = document.getElementById('checkout-slip-preview-wrap');
     const previewImg = document.getElementById('checkout-slip-preview');
@@ -1945,6 +1948,51 @@
       _checkoutState.slipBase64 = '';
       if (submitBtn) submitBtn.disabled = true;
       Swal.fire('ไฟล์ไม่ถูกต้อง', err?.message || 'กรุณาเลือกไฟล์รูป JPG หรือ PNG', 'warning');
+    }
+  }
+
+  async function handleCheckoutSlipFileChange(evt) {
+    const file = evt?.target?.files?.[0];
+    await _processCheckoutSlipFile(file);
+  }
+
+  function _setCheckoutSlipDropHighlight(active) {
+    const dz = document.getElementById('checkout-slip-dropzone');
+    if (!dz) return;
+    if (active) {
+      dz.classList.add('border-brand-600', 'bg-brand-100/70', 'scale-[1.01]');
+      dz.classList.remove('border-brand-300', 'bg-brand-50/40');
+    } else {
+      dz.classList.remove('border-brand-600', 'bg-brand-100/70', 'scale-[1.01]');
+      dz.classList.add('border-brand-300', 'bg-brand-50/40');
+    }
+  }
+
+  function handleCheckoutSlipDragOver(evt) {
+    if (evt) {
+      evt.preventDefault();
+      evt.stopPropagation();
+    }
+    _setCheckoutSlipDropHighlight(true);
+  }
+
+  function handleCheckoutSlipDragLeave(evt) {
+    if (evt) {
+      evt.preventDefault();
+      evt.stopPropagation();
+    }
+    _setCheckoutSlipDropHighlight(false);
+  }
+
+  async function handleCheckoutSlipDrop(evt) {
+    if (evt) {
+      evt.preventDefault();
+      evt.stopPropagation();
+    }
+    _setCheckoutSlipDropHighlight(false);
+    const file = evt?.dataTransfer?.files?.[0];
+    if (file) {
+      await _processCheckoutSlipFile(file);
     }
   }
 
@@ -2260,6 +2308,9 @@
   window.handleSelectPricingPlan = handleSelectPricingPlan;
   window.submitCheckoutCreateOrder = submitCheckoutCreateOrder;
   window.handleCheckoutSlipFileChange = handleCheckoutSlipFileChange;
+  window.handleCheckoutSlipDragOver = handleCheckoutSlipDragOver;
+  window.handleCheckoutSlipDragLeave = handleCheckoutSlipDragLeave;
+  window.handleCheckoutSlipDrop = handleCheckoutSlipDrop;
   window.submitCheckoutVerifySlip = submitCheckoutVerifySlip;
   window.copyCheckoutPromptPay = copyCheckoutPromptPay;
   window.downloadCheckoutQrPng = downloadCheckoutQrPng;
