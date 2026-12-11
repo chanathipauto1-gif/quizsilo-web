@@ -49,6 +49,15 @@ function resolveOp(req, body) {
   return '';
 }
 
+function generateRoomCode(prefix = 'RM') {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = prefix + '-';
+  for (let i = 0; i < 5; i++) {
+    code += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return code;
+}
+
 function generateShareCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let code = 'QS-';
@@ -740,10 +749,14 @@ async function handlePrivateList(req, res) {
   }
 
   try {
-    const [ownedRes, accessRes, tutorStatsRes] = await Promise.all([
+    const [ownedRes, accessRes, tutorStatsRes, myRoomsRes, joinedMembersRes, myRoomMembersRes, mySubRes] = await Promise.all([
       fetch(`${SUPABASE_URL}/rest/v1/batches?user_id=eq.${encodeURIComponent(userId)}&visibility=neq.public&select=*&order=created_at.desc`, { headers }),
       fetch(`${SUPABASE_URL}/rest/v1/tutor_batch_access?user_id=eq.${encodeURIComponent(userId)}&select=batch_id,tutor_user_id,granted_pro,granted_at&order=granted_at.desc`, { headers }),
-      fetch(`${SUPABASE_URL}/rest/v1/tutor_batch_access?tutor_user_id=eq.${encodeURIComponent(userId)}&select=batch_id,user_id`, { headers })
+      fetch(`${SUPABASE_URL}/rest/v1/tutor_batch_access?tutor_user_id=eq.${encodeURIComponent(userId)}&select=batch_id,user_id`, { headers }),
+      fetch(`${SUPABASE_URL}/rest/v1/tutor_rooms?tutor_user_id=eq.${encodeURIComponent(userId)}&select=*&order=sort_order.asc,created_at.asc`, { headers }),
+      fetch(`${SUPABASE_URL}/rest/v1/tutor_room_members?student_user_id=eq.${encodeURIComponent(userId)}&select=room_id,tutor_user_id,granted_pro,joined_at&order=joined_at.desc`, { headers }),
+      fetch(`${SUPABASE_URL}/rest/v1/tutor_room_members?tutor_user_id=eq.${encodeURIComponent(userId)}&select=room_id,student_user_id,granted_pro,joined_at`, { headers }),
+      fetch(`${SUPABASE_URL}/rest/v1/user_subscriptions?user_id=eq.${encodeURIComponent(userId)}&select=plan_code,status,expires_at,tutor_max_students,tutor_grants_pro&limit=1`, { headers })
     ]);
 
     // Graceful empty response if migration SQL hasn't been executed yet
@@ -753,6 +766,9 @@ async function handlePrivateList(req, res) {
         migrationPending: true,
         ownedBatches: [],
         unlockedBatches: [],
+        tutorRooms: [],
+        joinedRooms: [],
+        roomMembers: [],
         studentCounts: {},
         profileMap: {}
       });
@@ -761,6 +777,37 @@ async function handlePrivateList(req, res) {
     const ownedRaw = await ownedRes.json();
     const accessRows = accessRes.ok ? await accessRes.json() : [];
     const tutorStatsRows = tutorStatsRes.ok ? await tutorStatsRes.json() : [];
+    let myRooms = myRoomsRes.ok ? await myRoomsRes.json() : [];
+    const joinedMemberRows = joinedMembersRes.ok ? await joinedMembersRes.json() : [];
+    const myRoomMemberRows = myRoomMembersRes.ok ? await myRoomMembersRes.json() : [];
+    const mySubRows = mySubRes.ok ? await mySubRes.json() : [];
+    const mySub = Array.isArray(mySubRows) && mySubRows[0] ? mySubRows[0] : null;
+
+    // Auto-ensure 1 Default Room if user has active tutor subscription or owns tutor rooms
+    const isPaidTutor = Boolean(
+      mySub && mySub.status === 'active' &&
+      (!mySub.expires_at || new Date(mySub.expires_at) > new Date()) &&
+      (String(mySub.plan_code || '').startsWith('tutor_') || Number(mySub.tutor_max_students || 0) > 0)
+    );
+    if (isPaidTutor && (!Array.isArray(myRooms) || myRooms.length === 0)) {
+      try {
+        const crRes = await fetch(`${SUPABASE_URL}/rest/v1/tutor_rooms`, {
+          method: 'POST',
+          headers: getHeaders(true),
+          body: JSON.stringify({
+            tutor_user_id: userId,
+            room_name: 'ห้องเรียนหลัก (Default)',
+            room_code: generateRoomCode('RM'),
+            is_default: true,
+            sort_order: 0
+          })
+        });
+        if (crRes.ok) {
+          const refetchRm = await fetch(`${SUPABASE_URL}/rest/v1/tutor_rooms?tutor_user_id=eq.${encodeURIComponent(userId)}&select=*&order=sort_order.asc`, { headers });
+          if (refetchRm.ok) myRooms = await refetchRm.json();
+        }
+      } catch {}
+    }
 
     const studentCounts = {};
     const distinctTutorStudents = new Set();
@@ -768,6 +815,66 @@ async function handlePrivateList(req, res) {
       if (r.batch_id) studentCounts[r.batch_id] = (studentCounts[r.batch_id] || 0) + 1;
       if (r.user_id) distinctTutorStudents.add(r.user_id);
     });
+
+    const roomMemberCountMap = {};
+    const memberRoomIdsByStudent = {};
+    (Array.isArray(myRoomMemberRows) ? myRoomMemberRows : []).forEach(m => {
+      if (m.room_id) roomMemberCountMap[m.room_id] = (roomMemberCountMap[m.room_id] || 0) + 1;
+      if (m.student_user_id) {
+        distinctTutorStudents.add(m.student_user_id);
+        if (!memberRoomIdsByStudent[m.student_user_id]) memberRoomIdsByStudent[m.student_user_id] = [];
+        if (m.room_id && !memberRoomIdsByStudent[m.student_user_id].includes(m.room_id)) {
+          memberRoomIdsByStudent[m.student_user_id].push(m.room_id);
+        }
+      }
+    });
+
+    const tutorRooms = (Array.isArray(myRooms) ? myRooms : []).map(r => ({
+      id: r.id,
+      roomName: r.room_name,
+      roomCode: r.room_code,
+      isDefault: Boolean(r.is_default),
+      sortOrder: Number(r.sort_order || 0),
+      memberCount: roomMemberCountMap[r.id] || 0
+    }));
+
+    // Fetch joined rooms info & batches assigned to those rooms
+    let joinedRooms = [];
+    const joinedRoomIds = (Array.isArray(joinedMemberRows) ? joinedMemberRows : []).map(m => m.room_id).filter(Boolean);
+    const joinedByRoomId = {};
+    (Array.isArray(joinedMemberRows) ? joinedMemberRows : []).forEach(m => {
+      if (m.room_id) joinedByRoomId[m.room_id] = m;
+    });
+
+    let roomBatchesRaw = [];
+    if (joinedRoomIds.length > 0) {
+      const rmFilter = joinedRoomIds.map(id => encodeURIComponent(id)).join(',');
+      const jrRes = await fetch(
+        `${SUPABASE_URL}/rest/v1/tutor_rooms?id=in.(${rmFilter})&select=id,tutor_user_id,room_name,is_default,sort_order&order=sort_order.asc`,
+        { headers }
+      );
+      if (jrRes.ok) {
+        const jrList = await jrRes.json();
+        joinedRooms = (Array.isArray(jrList) ? jrList : []).map(r => ({
+          id: r.id,
+          tutorUserId: r.tutor_user_id,
+          roomName: r.room_name,
+          isDefault: Boolean(r.is_default),
+          grantedPro: Boolean(joinedByRoomId[r.id]?.granted_pro),
+          joinedAt: joinedByRoomId[r.id]?.joined_at || null
+        }));
+      }
+
+      // Query batches where room_ids overlaps joinedRoomIds (PostgREST ov.{id1,id2})
+      const ovFilter = `{${joinedRoomIds.join(',')}}`;
+      const rbRes = await fetch(
+        `${SUPABASE_URL}/rest/v1/batches?room_ids=ov.${encodeURIComponent(ovFilter)}&visibility=neq.public&select=*&order=created_at.desc`,
+        { headers }
+      );
+      if (rbRes.ok) {
+        roomBatchesRaw = await rbRes.json();
+      }
+    }
 
     let unlockedBatches = [];
     const accessByBatch = {};
@@ -779,6 +886,7 @@ async function handlePrivateList(req, res) {
       }
     });
 
+    const unlockedMap = new Map();
     if (unlockedIds.length > 0) {
       const idFilter = unlockedIds.map(id => encodeURIComponent(id)).join(',');
       const uRes = await fetch(
@@ -787,25 +895,46 @@ async function handlePrivateList(req, res) {
       );
       if (uRes.ok) {
         const uRaw = await uRes.json();
-        unlockedBatches = (Array.isArray(uRaw) ? uRaw : [])
+        (Array.isArray(uRaw) ? uRaw : [])
           .filter(b => b.user_id !== userId)
-          .map(b => ({
-            ...slimBatchRow(b, false),
-            _unlockedViaTutorCode: true,
-            _grantedPro: Boolean(accessByBatch[b.id]?.granted_pro),
-            _grantedAt: accessByBatch[b.id]?.granted_at || null
-          }));
+          .forEach(b => {
+            unlockedMap.set(b.id, {
+              ...slimBatchRow(b, false),
+              _unlockedViaTutorCode: true,
+              _grantedPro: Boolean(accessByBatch[b.id]?.granted_pro),
+              _grantedAt: accessByBatch[b.id]?.granted_at || null
+            });
+          });
       }
     }
+
+    (Array.isArray(roomBatchesRaw) ? roomBatchesRaw : [])
+      .filter(b => b.user_id !== userId)
+      .forEach(b => {
+        if (!unlockedMap.has(b.id)) {
+          const matchingRoom = joinedRooms.find(jr => Array.isArray(b.room_ids) && b.room_ids.includes(jr.id));
+          unlockedMap.set(b.id, {
+            ...slimBatchRow(b, false),
+            _unlockedViaTutorCode: true,
+            _grantedPro: Boolean(matchingRoom?.grantedPro),
+            _grantedAt: matchingRoom?.joinedAt || null
+          });
+        }
+      });
+
+    unlockedBatches = [...unlockedMap.values()];
 
     const ownedBatches = (Array.isArray(ownedRaw) ? ownedRaw : []).map(b => ({
       ...slimBatchRow(b, true),
       _studentCount: studentCounts[b.id] || 0
     }));
 
+    const studentMemberIds = Object.keys(memberRoomIdsByStudent);
     const authorIds = [...new Set([
       ...ownedBatches.map(b => b.user_id),
-      ...unlockedBatches.map(b => b.user_id)
+      ...unlockedBatches.map(b => b.user_id),
+      ...joinedRooms.map(r => r.tutorUserId),
+      ...studentMemberIds
     ].filter(Boolean))];
 
     const profileMap = {};
@@ -815,7 +944,7 @@ async function handlePrivateList(req, res) {
     if (authorIds.length > 0) {
       const pFilter = authorIds.map(id => encodeURIComponent(id)).join(',');
       parallelMeta.push(
-        fetch(`${SUPABASE_URL}/rest/v1/profiles?id=in.(${pFilter})&select=id,nickname,display_name,avatar,role`, { headers })
+        fetch(`${SUPABASE_URL}/rest/v1/profiles?id=in.(${pFilter})&select=id,nickname,display_name,email,avatar,role`, { headers })
           .then(r => (r.ok ? r.json() : []))
           .then(pList => {
             (Array.isArray(pList) ? pList : []).forEach(p => { profileMap[p.id] = p; });
@@ -841,10 +970,32 @@ async function handlePrivateList(req, res) {
     }
     if (parallelMeta.length > 0) await Promise.all(parallelMeta);
 
+    const roomMembers = studentMemberIds.map(stId => {
+      const p = profileMap[stId];
+      return {
+        userId: stId,
+        name: p?.nickname || p?.display_name || 'นักเรียน',
+        email: p?.email || '',
+        avatar: p?.avatar || '',
+        roomIds: memberRoomIdsByStudent[stId] || []
+      };
+    });
+
+    const enrichedJoinedRooms = joinedRooms.map(jr => {
+      const tProf = profileMap[jr.tutorUserId];
+      return {
+        ...jr,
+        tutorName: tutorHomeMap[jr.tutorUserId]?.tutorTitle || tProf?.nickname || tProf?.display_name || 'ติวเตอร์'
+      };
+    });
+
     return res.status(200).json({
       success: true,
       ownedBatches,
       unlockedBatches,
+      tutorRooms,
+      joinedRooms: enrichedJoinedRooms,
+      roomMembers,
       studentCounts,
       totalDistinctStudents: distinctTutorStudents.size,
       profileMap,
@@ -1444,6 +1595,261 @@ async function handleBatchAnalytics(req, res) {
   }
 }
 
+async function handleTutorRoomCreate(req, res, body) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
+  const headers = getHeaders(true);
+  const readHeaders = getHeaders(false);
+  const userId = String(body.userId || '').trim();
+  const roomName = String(body.roomName || '').trim().slice(0, 60);
+
+  if (!userId || userId.startsWith('guest_')) return res.status(401).json({ success: false, error: 'กรุณาเข้าสู่ระบบก่อน' });
+  if (!roomName) return res.status(400).json({ success: false, error: 'กรุณาระบุชื่อห้องเรียนย่อย' });
+
+  try {
+    const curRes = await fetch(`${SUPABASE_URL}/rest/v1/tutor_rooms?tutor_user_id=eq.${encodeURIComponent(userId)}&select=id,is_default,sort_order`, { headers: readHeaders });
+    const curRooms = curRes.ok ? await curRes.json() : [];
+    const subCount = (Array.isArray(curRooms) ? curRooms : []).filter(r => !r.is_default).length;
+    if (subCount >= 3) {
+      return res.status(400).json({ success: false, error: 'สร้างห้องเรียนย่อยได้สูงสุด 3 ห้อง (รวมห้องหลักเป็น 4 ห้อง)' });
+    }
+
+    const insRes = await fetch(`${SUPABASE_URL}/rest/v1/tutor_rooms`, {
+      method: 'POST',
+      headers: { ...headers, Prefer: 'return=representation' },
+      body: JSON.stringify({
+        tutor_user_id: userId,
+        room_name: roomName,
+        room_code: generateRoomCode('RM'),
+        is_default: false,
+        sort_order: subCount + 1
+      })
+    });
+    if (!insRes.ok) return res.status(500).json({ success: false, error: await insRes.text() });
+    const created = await insRes.json();
+    return res.status(200).json({ success: true, room: Array.isArray(created) ? created[0] : created });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+}
+
+async function handleTutorRoomUpdate(req, res, body) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
+  const headers = getHeaders(true);
+  const readHeaders = getHeaders(false);
+  const userId = String(body.userId || '').trim();
+  const roomId = String(body.roomId || '').trim();
+  const action = String(body.action || 'rename').trim();
+  const roomName = String(body.roomName || '').trim().slice(0, 60);
+
+  if (!userId || !roomId) return res.status(400).json({ success: false, error: 'Missing userId or roomId' });
+
+  try {
+    const rRes = await fetch(`${SUPABASE_URL}/rest/v1/tutor_rooms?id=eq.${encodeURIComponent(roomId)}&select=*&limit=1`, { headers: readHeaders });
+    const rList = rRes.ok ? await rRes.json() : [];
+    const room = Array.isArray(rList) && rList[0] ? rList[0] : null;
+    if (!room) return res.status(404).json({ success: false, error: 'ไม่พบห้องเรียนนี้' });
+    if (room.tutor_user_id !== userId) return res.status(403).json({ success: false, error: 'ไม่มีสิทธิ์แก้ไขห้องนี้' });
+
+    if (action === 'delete') {
+      if (room.is_default) return res.status(400).json({ success: false, error: 'ไม่สามารถลบห้องเรียนหลัก (Default) ได้' });
+      await fetch(`${SUPABASE_URL}/rest/v1/tutor_rooms?id=eq.${encodeURIComponent(roomId)}`, { method: 'DELETE', headers });
+      return res.status(200).json({ success: true, deleted: true });
+    }
+
+    const patch = { updated_at: new Date().toISOString() };
+    if (action === 'regenerate_code') patch.room_code = generateRoomCode('RM');
+    if (roomName) patch.room_name = roomName;
+
+    const pRes = await fetch(`${SUPABASE_URL}/rest/v1/tutor_rooms?id=eq.${encodeURIComponent(roomId)}`, {
+      method: 'PATCH',
+      headers: { ...headers, Prefer: 'return=representation' },
+      body: JSON.stringify(patch)
+    });
+    if (!pRes.ok) return res.status(500).json({ success: false, error: await pRes.text() });
+    const updated = await pRes.json();
+    return res.status(200).json({ success: true, room: Array.isArray(updated) ? updated[0] : updated });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+}
+
+async function handleJoinRoomCode(req, res, body) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
+  const headers = getHeaders(true);
+  const readHeaders = getHeaders(false);
+  const userId = String(body.userId || '').trim();
+  const rawCode = String(body.roomCode || body.shareCode || '').trim().toUpperCase();
+
+  if (!userId || userId.startsWith('guest_')) return res.status(401).json({ success: false, error: 'กรุณาเข้าสู่ระบบด้วย Google ก่อนกรอกคีย์ห้องเรียน' });
+  if (!rawCode || rawCode.length < 4) return res.status(400).json({ success: false, error: 'กรุณากรอกคีย์ห้องเรียนให้ถูกต้อง' });
+
+  try {
+    // 1. Try matching tutor_rooms.room_code first
+    const rmRes = await fetch(`${SUPABASE_URL}/rest/v1/tutor_rooms?room_code=ilike.${encodeURIComponent(rawCode)}&select=*&limit=1`, { headers: readHeaders });
+    const rmList = rmRes.ok ? await rmRes.json() : [];
+    const targetRoom = Array.isArray(rmList) && rmList[0] ? rmList[0] : null;
+
+    if (!targetRoom) {
+      // Fallback to legacy per-batch share_code (QS-...)
+      return handleRedeemBatchCode(req, res, { userId, shareCode: rawCode });
+    }
+    if (targetRoom.tutor_user_id === userId) {
+      return res.status(200).json({ success: true, alreadyOwner: true, message: 'คุณเป็นติวเตอร์เจ้าของห้องนี้อยู่แล้ว' });
+    }
+
+    // Check existing membership in this room
+    const exRes = await fetch(`${SUPABASE_URL}/rest/v1/tutor_room_members?room_id=eq.${encodeURIComponent(targetRoom.id)}&student_user_id=eq.${encodeURIComponent(userId)}&select=id,granted_pro&limit=1`, { headers: readHeaders });
+    const exList = exRes.ok ? await exRes.json() : [];
+    if (Array.isArray(exList) && exList.length > 0) {
+      return res.status(200).json({
+        success: true,
+        alreadyJoined: true,
+        grantedPro: Boolean(exList[0].granted_pro),
+        message: `คุณอยู่ในห้อง "${targetRoom.room_name}" อยู่แล้ว`
+      });
+    }
+
+    // Check Tutor's distinct student seat limit & PRO grant
+    let grantedPro = false;
+    const subRes = await fetch(
+      `${SUPABASE_URL}/rest/v1/user_subscriptions?user_id=eq.${encodeURIComponent(targetRoom.tutor_user_id)}&select=plan_code,status,expires_at,tutor_max_students,tutor_grants_pro&limit=1`,
+      { headers: readHeaders }
+    );
+    const subList = subRes.ok ? await subRes.json() : [];
+    const tutorSub = Array.isArray(subList) && subList[0] ? subList[0] : null;
+    const tutorActive = tutorSub && tutorSub.status === 'active' && (!tutorSub.expires_at || new Date(tutorSub.expires_at) > new Date());
+
+    if (tutorSub && Number(tutorSub.tutor_max_students || 0) > 0) {
+      const maxSeats = Number(tutorSub.tutor_max_students);
+      const curMemRes = await fetch(`${SUPABASE_URL}/rest/v1/tutor_room_members?tutor_user_id=eq.${encodeURIComponent(targetRoom.tutor_user_id)}&select=student_user_id`, { headers: readHeaders });
+      const curMem = curMemRes.ok ? await curMemRes.json() : [];
+      const distinctIds = new Set((Array.isArray(curMem) ? curMem : []).map(m => m.student_user_id).filter(Boolean));
+      if (!distinctIds.has(userId) && distinctIds.size >= maxSeats) {
+        return res.status(403).json({ success: false, error: `ห้องเรียนของติวเตอร์เต็มจำนวนแล้ว (${distinctIds.size}/${maxSeats} คน)` });
+      }
+    }
+
+    if (tutorActive && tutorSub.tutor_grants_pro && tutorSub.expires_at) {
+      const stSubRes = await fetch(`${SUPABASE_URL}/rest/v1/user_subscriptions?user_id=eq.${encodeURIComponent(userId)}&select=status,expires_at&limit=1`, { headers: readHeaders });
+      const stSubList = stSubRes.ok ? await stSubRes.json() : [];
+      const stSub = Array.isArray(stSubList) && stSubList[0] ? stSubList[0] : null;
+      const tutorExpMs = new Date(tutorSub.expires_at).getTime();
+      const stExpMs = stSub?.expires_at ? new Date(stSub.expires_at).getTime() : 0;
+      if (!stSub || stSub.status !== 'active' || stExpMs < tutorExpMs) {
+        await fetch(`${SUPABASE_URL}/rest/v1/user_subscriptions?on_conflict=user_id`, {
+          method: 'POST',
+          headers: { ...headers, Prefer: 'resolution=merge-duplicates' },
+          body: JSON.stringify({
+            user_id: userId,
+            plan_code: 'tutor_student_pro',
+            status: 'active',
+            starts_at: new Date().toISOString(),
+            expires_at: tutorSub.expires_at,
+            max_pdf_files: 40,
+            max_pdf_questions: 4000,
+            granted_by_tutor_id: targetRoom.tutor_user_id,
+            updated_at: new Date().toISOString()
+          })
+        });
+      }
+      grantedPro = true;
+    }
+
+    const insRes = await fetch(`${SUPABASE_URL}/rest/v1/tutor_room_members`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        room_id: targetRoom.id,
+        tutor_user_id: targetRoom.tutor_user_id,
+        student_user_id: userId,
+        granted_pro: grantedPro
+      })
+    });
+    if (!insRes.ok) return res.status(500).json({ success: false, error: await insRes.text() });
+
+    return res.status(200).json({
+      success: true,
+      grantedPro,
+      room: { id: targetRoom.id, roomName: targetRoom.room_name },
+      message: grantedPro
+        ? `เข้าห้อง "${targetRoom.room_name}" สำเร็จ พร้อมรับสิทธิ์ PRO จากติวเตอร์แล้ว`
+        : `เข้าห้อง "${targetRoom.room_name}" เรียบร้อยแล้ว`
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+}
+
+async function handleApproveRoomMembers(req, res, body) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
+  const headers = getHeaders(true);
+  const readHeaders = getHeaders(false);
+  const userId = String(body.userId || '').trim();
+  const roomId = String(body.roomId || '').trim();
+  const studentIds = Array.isArray(body.studentIds) ? [...new Set(body.studentIds.map(s => String(s).trim()).filter(Boolean))] : [];
+
+  if (!userId || !roomId) return res.status(400).json({ success: false, error: 'Missing userId or roomId' });
+
+  try {
+    const rRes = await fetch(`${SUPABASE_URL}/rest/v1/tutor_rooms?id=eq.${encodeURIComponent(roomId)}&select=id,tutor_user_id&limit=1`, { headers: readHeaders });
+    const rList = rRes.ok ? await rRes.json() : [];
+    const room = Array.isArray(rList) && rList[0] ? rList[0] : null;
+    if (!room || room.tutor_user_id !== userId) return res.status(403).json({ success: false, error: 'ไม่มีสิทธิ์จัดการนักเรียนในห้องนี้' });
+
+    // Replace members of this sub-room with the selected studentIds
+    await fetch(`${SUPABASE_URL}/rest/v1/tutor_room_members?room_id=eq.${encodeURIComponent(roomId)}`, { method: 'DELETE', headers });
+    if (studentIds.length > 0) {
+      const rows = studentIds.map(stId => ({
+        room_id: roomId,
+        tutor_user_id: userId,
+        student_user_id: stId,
+        granted_pro: false
+      }));
+      await fetch(`${SUPABASE_URL}/rest/v1/tutor_room_members`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(rows)
+      });
+    }
+    return res.status(200).json({ success: true, roomId, count: studentIds.length });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+}
+
+async function handleUpdateBatchRooms(req, res, body) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
+  const headers = getHeaders(true);
+  const readHeaders = getHeaders(false);
+  const userId = String(body.userId || '').trim();
+  const batchId = String(body.batchId || '').trim();
+  const roomIds = Array.isArray(body.roomIds) ? [...new Set(body.roomIds.map(r => String(r).trim()).filter(Boolean))] : [];
+
+  if (!userId || !batchId) return res.status(400).json({ success: false, error: 'Missing userId or batchId' });
+
+  try {
+    const [bRes, callerRole] = await Promise.all([
+      fetch(`${SUPABASE_URL}/rest/v1/batches?id=eq.${encodeURIComponent(batchId)}&select=id,user_id&limit=1`, { headers: readHeaders }),
+      resolveUserRoleServer(userId, readHeaders)
+    ]);
+    const bList = bRes.ok ? await bRes.json() : [];
+    const batch = Array.isArray(bList) && bList[0] ? bList[0] : null;
+    if (!batch) return res.status(404).json({ success: false, error: 'ไม่พบชุดข้อสอบนี้' });
+    const isPrivileged = callerRole === 'admin' || callerRole === 'assistant_admin';
+    if (batch.user_id !== userId && !isPrivileged) return res.status(403).json({ success: false, error: 'ไม่มีสิทธิ์แก้ไขห้องของชุดนี้' });
+
+    const pRes = await fetch(`${SUPABASE_URL}/rest/v1/batches?id=eq.${encodeURIComponent(batchId)}`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ room_ids: roomIds, updated_at: new Date().toISOString() })
+    });
+    if (!pRes.ok) return res.status(500).json({ success: false, error: await pRes.text() });
+    return res.status(200).json({ success: true, batchId, roomIds });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+}
+
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -1466,6 +1872,11 @@ module.exports = async function handler(req, res) {
   if (op === 'tutor_home_save') return handleTutorHomeSave(req, res, body);
   if (op === 'set_batch_folder') return handleSetBatchFolder(req, res, body);
   if (op === 'batch_analytics') return handleBatchAnalytics(req, res);
+  if (op === 'tutor_room_create') return handleTutorRoomCreate(req, res, body);
+  if (op === 'tutor_room_update') return handleTutorRoomUpdate(req, res, body);
+  if (op === 'join_room_code') return handleJoinRoomCode(req, res, body);
+  if (op === 'approve_room_members') return handleApproveRoomMembers(req, res, body);
+  if (op === 'update_batch_rooms') return handleUpdateBatchRooms(req, res, body);
 
   return res.status(400).json({ success: false, error: `Invalid or missing op parameter: "${op}"` });
 };

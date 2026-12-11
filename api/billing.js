@@ -325,6 +325,7 @@ async function handleCreateOrder(req, res, body, authUser) {
 async function handleVerifySlip(req, res, body, authUser) {
   const orderId = String(body.orderId || '').trim();
   const slipBase64Raw = String(body.slipBase64 || '').trim();
+  const slipFileName = String(body.slipFileName || '').trim();
 
   if (!orderId || !slipBase64Raw) {
     return res.status(400).json({ ok: false, error: 'กรุณาแนบไฟล์รูปสลิปโอนเงิน' });
@@ -380,53 +381,82 @@ async function handleVerifySlip(req, res, body, authUser) {
     console.warn('Slip storage upload warning:', upErr?.message || upErr);
   }
 
-  // Analyze slip with OpenRouter Vision
-  const aiWrap = await analyzeSlipWithOpenRouter(dataUrl);
-  const aiResult = aiWrap.result || null;
-  const transRef = String(aiResult?.trans_ref || '').trim();
-
-  // Check duplicate trans_ref
-  if (transRef) {
-    const dupRes = await fetch(
-      `${SUPABASE_URL}/rest/v1/payment_orders?slip_trans_ref=eq.${encodeURIComponent(transRef)}&id=neq.${encodeURIComponent(order.id)}&select=id,order_no&limit=1`,
-      { headers }
-    );
-    const dupRows = dupRes.ok ? await dupRes.json().catch(() => []) : [];
-    if (Array.isArray(dupRows) && dupRows.length > 0) {
-      await fetch(`${SUPABASE_URL}/rest/v1/payment_orders?id=eq.${encodeURIComponent(order.id)}`, {
-        method: 'PATCH',
-        headers,
-        body: JSON.stringify({
-          status: 'rejected',
-          reject_reason: 'สลิปซ้ำ',
-          slip_image_path: slipImagePath,
-          slip_ai_result: aiResult
-        })
-      });
-      return res.status(400).json({
-        ok: false,
-        status: 'rejected',
-        error: 'สลิปนี้ถูกใช้งานในระบบไปแล้ว ไม่สามารถใช้ซ้ำได้ครับ'
-      });
-    }
-  }
-
-  const isBankSlip = Boolean(aiResult && aiResult.is_bank_slip === true && Number(aiResult.confidence || 0) >= 0.6 && !aiResult.suspicious_signs);
-  const amountOk = Boolean(aiResult && Math.abs(Number(aiResult.amount) - Number(order.amount_thb)) <= 0.02);
-  const receiverOk = Boolean(aiResult && checkReceiverMatch(aiResult));
-  const senderOk = Boolean(aiResult && checkSenderMatch(order.payer_name, aiResult.sender_name));
-
-  // Read auto-approve toggle from app_settings (default true)
-  // High-value Tutor B2B orders always require manual Admin approval (autoApprove = false)
-  let autoApprove = !plan.isTutor;
-  if (autoApprove) {
+  // Check server-side test bypass setting (app_settings.billing_test_bypass)
+  let isTestBypass = false;
+  if (slipFileName && slipFileName.toLowerCase().includes('bypasspayment7452')) {
     try {
-      const cfgRes = await fetch(`${SUPABASE_URL}/rest/v1/app_settings?key=eq.billing_auto_approve&select=value&limit=1`, { headers });
-      const cfgRows = cfgRes.ok ? await cfgRes.json().catch(() => []) : [];
-      if (cfgRows?.[0]?.value && cfgRows[0].value.enabled !== undefined) {
-        autoApprove = Boolean(cfgRows[0].value.enabled);
+      const tbRes = await fetch(`${SUPABASE_URL}/rest/v1/app_settings?key=eq.billing_test_bypass&select=value&limit=1`, { headers });
+      const tbRows = tbRes.ok ? await tbRes.json().catch(() => []) : [];
+      if (tbRows?.[0]?.value?.enabled === true) {
+        isTestBypass = true;
       }
     } catch {}
+  }
+
+  let aiWrap = { result: null, model: null, error: null };
+  let aiResult = null;
+  let transRef = '';
+  let isBankSlip = false;
+  let amountOk = false;
+  let receiverOk = false;
+  let senderOk = false;
+  let autoApprove = false;
+
+  if (isTestBypass) {
+    aiResult = { is_bank_slip: true, amount: Number(order.amount_thb), confidence: 1, note: 'test_bypass' };
+    isBankSlip = true;
+    amountOk = true;
+    receiverOk = true;
+    senderOk = true;
+    autoApprove = true;
+  } else {
+    // Analyze slip with OpenRouter Vision
+    aiWrap = await analyzeSlipWithOpenRouter(dataUrl);
+    aiResult = aiWrap.result || null;
+    transRef = String(aiResult?.trans_ref || '').trim();
+
+    // Check duplicate trans_ref
+    if (transRef) {
+      const dupRes = await fetch(
+        `${SUPABASE_URL}/rest/v1/payment_orders?slip_trans_ref=eq.${encodeURIComponent(transRef)}&id=neq.${encodeURIComponent(order.id)}&select=id,order_no&limit=1`,
+        { headers }
+      );
+      const dupRows = dupRes.ok ? await dupRes.json().catch(() => []) : [];
+      if (Array.isArray(dupRows) && dupRows.length > 0) {
+        await fetch(`${SUPABASE_URL}/rest/v1/payment_orders?id=eq.${encodeURIComponent(order.id)}`, {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify({
+            status: 'rejected',
+            reject_reason: 'สลิปซ้ำ',
+            slip_image_path: slipImagePath,
+            slip_ai_result: aiResult
+          })
+        });
+        return res.status(400).json({
+          ok: false,
+          status: 'rejected',
+          error: 'สลิปนี้ถูกใช้งานในระบบไปแล้ว ไม่สามารถใช้ซ้ำได้ครับ'
+        });
+      }
+    }
+
+    isBankSlip = Boolean(aiResult && aiResult.is_bank_slip === true && Number(aiResult.confidence || 0) >= 0.6 && !aiResult.suspicious_signs);
+    amountOk = Boolean(aiResult && Math.abs(Number(aiResult.amount) - Number(order.amount_thb)) <= 0.02);
+    receiverOk = Boolean(aiResult && checkReceiverMatch(aiResult));
+    senderOk = Boolean(aiResult && checkSenderMatch(order.payer_name, aiResult.sender_name));
+
+    // Read auto-approve toggle from app_settings (default true; false for Tutor B2B)
+    autoApprove = !plan.isTutor;
+    if (autoApprove) {
+      try {
+        const cfgRes = await fetch(`${SUPABASE_URL}/rest/v1/app_settings?key=eq.billing_auto_approve&select=value&limit=1`, { headers });
+        const cfgRows = cfgRes.ok ? await cfgRes.json().catch(() => []) : [];
+        if (cfgRows?.[0]?.value && cfgRows[0].value.enabled !== undefined) {
+          autoApprove = Boolean(cfgRows[0].value.enabled);
+        }
+      } catch {}
+    }
   }
 
   const auditPayload = {
@@ -468,7 +498,7 @@ async function handleVerifySlip(req, res, body, authUser) {
         slip_trans_ref: transRef || null,
         slip_image_path: slipImagePath,
         slip_ai_result: auditPayload,
-        verified_by: 'auto_ai',
+        verified_by: isTestBypass ? 'test_bypass' : 'auto_ai',
         paid_at: nowIso
       })
     });
@@ -509,22 +539,57 @@ async function handleVerifySlip(req, res, body, authUser) {
     }
 
     // Upsert user_subscriptions
-    await fetch(`${SUPABASE_URL}/rest/v1/user_subscriptions?on_conflict=user_id`, {
+    const subUpsertPayload = {
+      user_id: authUser.id,
+      plan_code: plan.code,
+      status: 'active',
+      starts_at: nowIso,
+      expires_at: expiresAt,
+      max_pdf_files: plan.maxFiles,
+      max_pdf_questions: plan.maxQuestions,
+      source_order_id: order.id,
+      team_code_id: teamCodeRow?.id || null,
+      tutor_max_students: Number(plan.maxStudents || 0),
+      tutor_grants_pro: Boolean(plan.grantsPro),
+      updated_at: nowIso
+    };
+    const subRes = await fetch(`${SUPABASE_URL}/rest/v1/user_subscriptions?on_conflict=user_id`, {
       method: 'POST',
       headers: sbHeaders({ Prefer: 'resolution=merge-duplicates,return=representation' }),
-      body: JSON.stringify({
-        user_id: authUser.id,
-        plan_code: plan.code,
-        status: 'active',
-        starts_at: nowIso,
-        expires_at: expiresAt,
-        max_pdf_files: plan.maxFiles,
-        max_pdf_questions: plan.maxQuestions,
-        source_order_id: order.id,
-        team_code_id: teamCodeRow?.id || null,
-        updated_at: nowIso
-      })
+      body: JSON.stringify(subUpsertPayload)
     });
+    if (!subRes.ok) {
+      const { tutor_max_students, tutor_grants_pro, ...legacySub } = subUpsertPayload;
+      await fetch(`${SUPABASE_URL}/rest/v1/user_subscriptions?on_conflict=user_id`, {
+        method: 'POST',
+        headers: sbHeaders({ Prefer: 'resolution=merge-duplicates,return=representation' }),
+        body: JSON.stringify(legacySub)
+      });
+    }
+
+    // Auto-create Default Tutor Room when Tutor plan activates
+    if (plan.isTutor) {
+      try {
+        const rmCheck = await fetch(
+          `${SUPABASE_URL}/rest/v1/tutor_rooms?tutor_user_id=eq.${encodeURIComponent(authUser.id)}&is_default=eq.true&select=id&limit=1`,
+          { headers }
+        );
+        const rmExist = rmCheck.ok ? await rmCheck.json().catch(() => []) : [];
+        if (!Array.isArray(rmExist) || rmExist.length === 0) {
+          await fetch(`${SUPABASE_URL}/rest/v1/tutor_rooms`, {
+            method: 'POST',
+            headers: sbHeaders(),
+            body: JSON.stringify({
+              tutor_user_id: authUser.id,
+              room_name: 'ห้องเรียนหลัก (Default)',
+              room_code: generateRandomCode('RM', 5),
+              is_default: true,
+              sort_order: 0
+            })
+          });
+        }
+      } catch {}
+    }
 
     return res.status(200).json({
       ok: true,

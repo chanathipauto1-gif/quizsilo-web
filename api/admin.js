@@ -857,6 +857,29 @@ async function activateSubscriptionForUser(userId, plan, opts = {}) {
     }
   }
 
+  if (plan.isTutor) {
+    try {
+      const rmCheck = await fetch(
+        `${SUPABASE_URL}/rest/v1/tutor_rooms?tutor_user_id=eq.${encodeURIComponent(userId)}&is_default=eq.true&select=id&limit=1`,
+        { headers: getHeaders() }
+      );
+      const rmExist = rmCheck.ok ? await rmCheck.json().catch(() => []) : [];
+      if (!Array.isArray(rmExist) || rmExist.length === 0) {
+        await fetch(`${SUPABASE_URL}/rest/v1/tutor_rooms`, {
+          method: 'POST',
+          headers: getHeaders(),
+          body: JSON.stringify({
+            tutor_user_id: userId,
+            room_name: 'ห้องเรียนหลัก (Default)',
+            room_code: generateAdminRandomCode('RM', 5),
+            is_default: true,
+            sort_order: 0
+          })
+        });
+      }
+    } catch {}
+  }
+
   return { nowIso, expiresAt };
 }
 
@@ -1337,6 +1360,26 @@ async function handleToggleAutoApprove(req, res, body) {
   return res.status(200).json({ success: true, enabled });
 }
 
+async function handleToggleTestBypass(req, res, body) {
+  if (req.method !== 'POST') return res.status(405).json({ success: false, error: 'Method Not Allowed' });
+  const auth = await verifyAdminJwt(req);
+  if (!auth.ok) return res.status(auth.status).json({ success: false, error: auth.error });
+
+  const enabled = Boolean(body.enabled);
+  const nowIso = new Date().toISOString();
+  await fetch(`${SUPABASE_URL}/rest/v1/app_settings?on_conflict=key`, {
+    method: 'POST',
+    headers: getHeaders({ Prefer: 'resolution=merge-duplicates,return=representation' }),
+    body: JSON.stringify({
+      key: 'billing_test_bypass',
+      value: { enabled },
+      updated_at: nowIso
+    })
+  });
+
+  return res.status(200).json({ success: true, enabled });
+}
+
 async function handleResetDailyQuota(req, res, body) {
   if (req.method !== 'POST') return res.status(405).json({ success: false, error: 'Method Not Allowed' });
   const auth = await verifyAdminJwt(req);
@@ -1460,6 +1503,7 @@ module.exports = async function handler(req, res) {
   if (op === 'delete_order') return handleDeleteOrder(req, res, body);
   if (op === 'grant_package') return handleGrantPackage(req, res, body);
   if (op === 'toggle_auto_approve') return handleToggleAutoApprove(req, res, body);
+  if (op === 'toggle_test_bypass') return handleToggleTestBypass(req, res, body);
   if (op === 'reset_daily_quota') return handleResetDailyQuota(req, res, body);
   if (op === 'set_user_tier') return handleSetUserTier(req, res, body);
 

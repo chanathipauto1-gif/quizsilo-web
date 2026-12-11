@@ -1155,6 +1155,10 @@ const AuthService = {
       let profile = profileRes?.data;
       const error = profileRes?.error;
 
+      let pendingRole = '';
+      try { pendingRole = localStorage.getItem('quizsilo_pending_account_role') || ''; } catch {}
+      const initialNonAdminRole = pendingRole === 'tutor' ? 'tutor' : 'student';
+
       if (error && error.code === 'PGRST116') {
         const { data: created, error: insertErr } = await client
           .from('profiles')
@@ -1166,7 +1170,7 @@ const AuthService = {
               authUser.user_metadata?.name ||
               authUser.email.split('@')[0],
             avatar: googlePhotoUrl || '👤',
-            role: isAdminEmail ? 'admin' : 'student',
+            role: isAdminEmail ? 'admin' : initialNonAdminRole,
             scan_credits: 500,
             is_onboarded: false,
             last_seen_at: new Date().toISOString()
@@ -1175,7 +1179,13 @@ const AuthService = {
           .single();
 
         if (!insertErr && created) profile = created;
+      } else if (profile && !isAdminEmail && pendingRole === 'tutor' && profile.role === 'student') {
+        try {
+          await client.from('profiles').update({ role: 'tutor' }).eq('id', profile.id);
+          profile.role = 'tutor';
+        } catch {}
       }
+      try { localStorage.removeItem('quizsilo_pending_account_role'); } catch {}
 
       if (profile) {
         if (googlePhotoUrl && (!profile.avatar || !profile.avatar.startsWith('http'))) {
@@ -2314,6 +2324,7 @@ const BatchesQuestionsService = {
           totalQuestions: Number(b.total_questions || 0),
           batchCategory: b.batch_category || 'ทั่วไป',
           personalFolder: b.personal_folder || '',
+          roomIds: Array.isArray(b.room_ids) ? b.room_ids : [],
           fileType: b.file_type || 'DOCUMENT',
           isVerified: Boolean(b.is_verified),
           visibility: b.visibility || 'private',
@@ -2334,6 +2345,9 @@ const BatchesQuestionsService = {
         migrationPending: Boolean(apiRes.migrationPending),
         ownedBatches: (apiRes.ownedBatches || []).map(b => mapRow(b, false)),
         unlockedBatches: (apiRes.unlockedBatches || []).map(b => mapRow(b, true)),
+        tutorRooms: Array.isArray(apiRes.tutorRooms) ? apiRes.tutorRooms : [],
+        joinedRooms: Array.isArray(apiRes.joinedRooms) ? apiRes.joinedRooms : [],
+        roomMembers: Array.isArray(apiRes.roomMembers) ? apiRes.roomMembers : [],
         studentCounts: apiRes.studentCounts || {},
         totalDistinctStudents: Number(apiRes.totalDistinctStudents || 0),
         tutorHomeMap: apiRes.tutorHomeMap || {}
@@ -2433,6 +2447,93 @@ const BatchesQuestionsService = {
       throw new Error(apiRes?.error || 'ไม่สามารถโหลดข้อมูลวิเคราะห์ได้');
     } catch (err) {
       console.error('getBatchAnalytics error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  async createTutorRoom(roomName, userProfile) {
+    try {
+      const activeProfile = getActiveProfile(userProfile);
+      const userId = resolveUserId(activeProfile) || currentSupabaseUser?.id;
+      if (!userId) throw new Error('User not authenticated');
+      const apiRes = await fetchJsonApi('/api/batches?op=tutor_room_create', {
+        method: 'POST',
+        body: { userId, roomName }
+      });
+      if (apiRes?.success) return notifySuccess(this, apiRes);
+      throw new Error(apiRes?.error || 'ไม่สามารถสร้างห้องเรียนย่อยได้');
+    } catch (err) {
+      console.error('createTutorRoom error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  async updateTutorRoom(roomId, action, roomName, userProfile) {
+    try {
+      const activeProfile = getActiveProfile(userProfile);
+      const userId = resolveUserId(activeProfile) || currentSupabaseUser?.id;
+      if (!userId) throw new Error('User not authenticated');
+      const apiRes = await fetchJsonApi('/api/batches?op=tutor_room_update', {
+        method: 'POST',
+        body: { userId, roomId, action, roomName }
+      });
+      if (apiRes?.success) return notifySuccess(this, apiRes);
+      throw new Error(apiRes?.error || 'ไม่สามารถแก้ไขห้องเรียนได้');
+    } catch (err) {
+      console.error('updateTutorRoom error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  async joinRoomByCode(roomCode, userProfile) {
+    try {
+      const activeProfile = getActiveProfile(userProfile);
+      const userId = resolveUserId(activeProfile) || currentSupabaseUser?.id;
+      if (!userId || String(userId).startsWith('guest_')) {
+        throw new Error('กรุณาเข้าสู่ระบบด้วย Google ก่อนกรอกคีย์ห้องเรียน');
+      }
+      const apiRes = await fetchJsonApi('/api/batches?op=join_room_code', {
+        method: 'POST',
+        body: { userId, roomCode }
+      });
+      if (apiRes?.success) return notifySuccess(this, apiRes);
+      throw new Error(apiRes?.error || 'ไม่สามารถเข้าห้องเรียนได้');
+    } catch (err) {
+      console.error('joinRoomByCode error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  async approveRoomMembers(roomId, studentIds, userProfile) {
+    try {
+      const activeProfile = getActiveProfile(userProfile);
+      const userId = resolveUserId(activeProfile) || currentSupabaseUser?.id;
+      if (!userId) throw new Error('User not authenticated');
+      const apiRes = await fetchJsonApi('/api/batches?op=approve_room_members', {
+        method: 'POST',
+        body: { userId, roomId, studentIds }
+      });
+      if (apiRes?.success) return notifySuccess(this, apiRes);
+      throw new Error(apiRes?.error || 'ไม่สามารถอนุมัตินักเรียนได้');
+    } catch (err) {
+      console.error('approveRoomMembers error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  async updateBatchRooms(batchId, roomIds, userProfile) {
+    try {
+      const activeProfile = getActiveProfile(userProfile);
+      const userId = resolveUserId(activeProfile) || currentSupabaseUser?.id;
+      if (!userId) throw new Error('User not authenticated');
+      const apiRes = await fetchJsonApi('/api/batches?op=update_batch_rooms', {
+        method: 'POST',
+        body: { userId, batchId, roomIds }
+      });
+      if (apiRes?.success) return notifySuccess(this, apiRes);
+      throw new Error(apiRes?.error || 'ไม่สามารถอัปเดตห้องของชุดข้อสอบได้');
+    } catch (err) {
+      console.error('updateBatchRooms error:', err);
       return notifyFailure(this, err);
     }
   }
@@ -4364,7 +4465,7 @@ function flagVisualQuestionsForManualCrop(rawQuestions) {
 }
 
 const UploadQueueService = {
-  async enqueueUploadJob(filesArray, customBatchName, selectedCategory, userProfile, selectedMajor = '', selectedVisibility = '') {
+  async enqueueUploadJob(filesArray, customBatchName, selectedCategory, userProfile, selectedMajor = '', selectedVisibility = '', selectedRoomIds = []) {
     try {
       if (!Array.isArray(filesArray) || filesArray.length === 0) {
         throw new Error('ไม่พบไฟล์ที่เลือกสำหรับสกัดข้อสอบ');
@@ -4444,6 +4545,7 @@ const UploadQueueService = {
         selectedCategory,
         selectedMajor: cleanMajor,
         selectedVisibility: resolvedVisibility,
+        selectedRoomIds: Array.isArray(selectedRoomIds) ? selectedRoomIds : [],
         fileTypeLabel,
         isGuest,
         userId
@@ -4615,7 +4717,8 @@ const UploadQueueService = {
         file_type: fileTypeLabel,
         source_files: sourceFilesList,
         is_verified: false,
-        visibility: task.selectedVisibility || 'private'
+        visibility: task.selectedVisibility || 'private',
+        room_ids: Array.isArray(task.selectedRoomIds) ? task.selectedRoomIds : []
       };
 
       const latestProfile = getActiveProfile();
@@ -5205,6 +5308,11 @@ const adapterImpl = {
   saveTutorHomeConfig: BatchesQuestionsService.saveTutorHomeConfig,
   setPrivateBatchFolder: BatchesQuestionsService.setPrivateBatchFolder,
   getBatchAnalytics: BatchesQuestionsService.getBatchAnalytics,
+  createTutorRoom: BatchesQuestionsService.createTutorRoom,
+  updateTutorRoom: BatchesQuestionsService.updateTutorRoom,
+  joinRoomByCode: BatchesQuestionsService.joinRoomByCode,
+  approveRoomMembers: BatchesQuestionsService.approveRoomMembers,
+  updateBatchRooms: BatchesQuestionsService.updateBatchRooms,
 
   // Exam, Custom Quiz & Stats
   recordExamAttempt: ExamStatsService.recordExamAttempt,
