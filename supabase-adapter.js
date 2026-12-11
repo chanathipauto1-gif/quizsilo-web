@@ -4177,7 +4177,7 @@ function isCustomSubjectCategory(selectedCategory) {
   return true;
 }
 
-function buildExtractionPrompt(majorHint = '', customSubjectName = '') {
+function buildExtractionPrompt(majorHint = '', customSubjectName = '', disableAutoCat = false) {
   const safeCustomSubject = String(customSubjectName || '').trim();
   const safeMajorHint = majorHint && MAJOR_SUB_CATEGORIES_MAP[majorHint] ? majorHint : '';
   const majorSubPromptLine = safeMajorHint
@@ -4187,12 +4187,16 @@ function buildExtractionPrompt(majorHint = '', customSubjectName = '') {
         .map(([m, subs]) => `        * วิชาเอก${m}: ${JSON.stringify(subs)}`)
         .join('\n');
 
-  const categorySectionPrompt = safeCustomSubject
-    ? `3. การจำแนกหมวดหมู่วิชา (cat) และหัวข้อย่อย (sub_cat) [โหมดวิชาอิสระ: "${safeCustomSubject}"]:
+  const categorySectionPrompt = disableAutoCat
+    ? `3. การจำแนกหมวดหมู่วิชา (cat) และหัวข้อย่อย (sub_cat) [โหมดติวเตอร์ตั้งเอง (Manual)]:
+   - ปิดการจัดหมวดหมู่และหัวข้อย่อยอัตโนมัติสำหรับชุดนี้
+   - ให้กำหนด "cat": 0 และ "sub_cat": "" (ข้อความว่างเปล่า) เหมือนกันทุกข้อ ห้ามตั้งชื่อหัวข้อย่อยขึ้นมาเอง`
+    : (safeCustomSubject
+      ? `3. การจำแนกหมวดหมู่วิชา (cat) และหัวข้อย่อย (sub_cat) [โหมดวิชาอิสระ: "${safeCustomSubject}"]:
    - ข้อสอบชุดนี้เป็นวิชาอิสระ/คอร์สติว ("${safeCustomSubject}") ไม่ใช่ข้อสอบสายครูผู้ช่วย 6 หมวดมาตรฐาน
    - ให้กำหนด "cat": 0 เสมอ
    - ให้กำหนด "sub_cat" เป็น **ชื่อบทเรียนหรือหัวข้อย่อยสั้นๆ ตามเนื้อหาจริงของข้อสอบข้อนั้น** (เช่น "อนุกรม", "เงื่อนไขสัญลักษณ์", "Grammar: Tense", "พันธุศาสตร์", "กฎหมายปกครอง") เพื่อให้ระบบวิเคราะห์จุดอ่อนรายบทได้อย่างแม่นยำ`
-    : `3. การจำแนกหมวดหมู่วิชา (cat) และหัวข้อย่อย (sub_cat):
+      : `3. การจำแนกหมวดหมู่วิชา (cat) และหัวข้อย่อย (sub_cat):
    - ระบุ "cat" เป็นดัชนีตัวเลข 0 ถึง 5 ตาม 6 หมวดหลัก และเลือก "sub_cat" ให้ **ตรงตัวอักษรทุกตัว** จากรายการในหมวดนั้นเท่านั้น (ห้ามย่อ ห้ามดัดแปลง หรือตั้งชื่อใหม่เอง):
      0: ความสามารถในการคิดวิเคราะห์ -> ["การคิดวิเคราะห์เชิงภาษา", "การคิดวิเคราะห์เชิงนามธรรม", "การคิดวิเคราะห์เชิงปริมาณ"]
      1: ทักษะภาษาอังกฤษ -> ["Conversation", "Grammar and Structure", "Vocabulary", "Reading"]
@@ -4200,7 +4204,7 @@ function buildExtractionPrompt(majorHint = '', customSubjectName = '') {
      3: มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน -> ["การเปลี่ยนแปลงบริบทของโลก สังคม และเศรษฐกิจพอเพียง", "จิตวิทยาพัฒนาการ จิตวิทยาการศึกษา และจิตวิทยาให้คำปรึกษา", "หลักสูตร ศาสตร์การสอน และเทคโนโลยีดิจิทัล", "การวัดและประเมินผล และการวิจัยในชั้นเรียน", "งานประกันคุณภาพการศึกษา"]
      ${majorSubPromptLine}
      5: ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา -> ["กฎหมายที่เกี่ยวข้องกับการการศึกษาและบุคลากร", "แนวทางการปฏิรูปการศึกษา", "ยุทธศาสตร์ชาติ แผนการศึกษาแห่งชาติ นโยบายและจุดเน้นกระทรวงศึกษาธิการ"]
-   - สำคัญ: ห้ามใส่ "sub_cat" นอกเหนือจากข้อความใน "..." ด้านบนเด็ดขาด และสำหรับหมวด 4 (วิชาเอก) ต้องใส่คำนำหน้าวิชาเอกตามรูปแบบ "วิชาเอก : สาระย่อย" เสมอ (หากเป็นวิชาเอกอื่นที่ไม่อยู่ในรายการให้ใส่ "อื่นๆ : วิชาเอกอื่นๆ")`;
+   - สำคัญ: ห้ามใส่ "sub_cat" นอกเหนือจากข้อความใน "..." ด้านบนเด็ดขาด และสำหรับหมวด 4 (วิชาเอก) ต้องใส่คำนำหน้าวิชาเอกตามรูปแบบ "วิชาเอก : สาระย่อย" เสมอ (หากเป็นวิชาเอกอื่นที่ไม่อยู่ในรายการให้ใส่ "อื่นๆ : วิชาเอกอื่นๆ")`);
 
   return `คุณคือผู้เชี่ยวชาญการคัดลอกข้อสอบจากเอกสาร
 หน้าที่ของคุณในขั้นตอนนี้: สกัดเฉพาะ "โจทย์ ตัวเลือกทั้งหมด และเฉลยตามที่ตาเห็น" จากเอกสารอย่างเที่ยงตรง 100% ถ่ายทอดตามที่ปรากฏจริง
@@ -4399,14 +4403,17 @@ function normalizeQuestionCategoryAndSub(rawCat, rawSub, qText = '', majorHint =
   return { category: validCat, subCategory: fallbackSub };
 }
 
-function reconcileExtractedQuestions(rawQuestions, aiAnswersArr, batchId, isAutoAI, selectedCategory, selectedMajor = '') {
+function reconcileExtractedQuestions(rawQuestions, aiAnswersArr, batchId, isAutoAI, selectedCategory, selectedMajor = '', disableAutoCat = false) {
   const catCounts = {};
 
   const questionsToInsert = rawQuestions.map((q, idx) => {
     let rawCat = '';
     const rawSub = String(q.sub_cat || '').trim();
 
-    if (isAutoAI) {
+    if (disableAutoCat) {
+      const manualCat = String(selectedCategory || '').trim();
+      rawCat = (manualCat && manualCat !== 'AUTO_AI' && manualCat !== 'OTHER') ? manualCat : 'ข้อสอบติวเตอร์';
+    } else if (isAutoAI) {
       const catIndex = parseInt(q.cat, 10);
       if (Number.isInteger(catIndex) && catIndex >= 0 && catIndex < MAIN_CATEGORIES_LIST.length) {
         rawCat = MAIN_CATEGORIES_LIST[catIndex];
@@ -4419,7 +4426,10 @@ function reconcileExtractedQuestions(rawQuestions, aiAnswersArr, batchId, isAuto
 
     let qCat = rawCat;
     let qSubCat = rawSub || 'ทั่วไป';
-    if (!isCustomSubjectCategory(selectedCategory)) {
+    if (disableAutoCat) {
+      qCat = rawCat;
+      qSubCat = '';
+    } else if (!isCustomSubjectCategory(selectedCategory)) {
       const norm = normalizeQuestionCategoryAndSub(rawCat, rawSub, q.t || '', selectedMajor);
       qCat = norm.category;
       qSubCat = norm.subCategory;
@@ -4706,8 +4716,9 @@ const UploadQueueService = {
       });
 
       // Build multi-modal content payload
-      const customSubjectHint = isCustomSubjectCategory(selectedCategory) ? String(selectedCategory).trim() : '';
-      const contentParts = [{ type: 'text', text: buildExtractionPrompt(selectedMajor, customSubjectHint) }];
+      const disableAutoCat = selectedVisibility === 'tutor_code';
+      const customSubjectHint = (!disableAutoCat && isCustomSubjectCategory(selectedCategory)) ? String(selectedCategory).trim() : '';
+      const contentParts = [{ type: 'text', text: buildExtractionPrompt(selectedMajor, customSubjectHint, disableAutoCat) }];
       for (const f of filesArray) {
         if (f.mimeType === 'application/pdf' || f.mimeType?.startsWith('image/')) {
           contentParts.push({
@@ -4791,14 +4802,15 @@ const UploadQueueService = {
       queueJob.errorMessage = 'Step 3/3: กำลังตรวจสอบความสอดคล้องและบันทึกลง Supabase...';
       refreshQueueUi();
 
-      const isAutoAI = !selectedCategory || selectedCategory === 'AUTO_AI';
+      const isAutoAI = !disableAutoCat && (!selectedCategory || selectedCategory === 'AUTO_AI');
       const { questionsToInsert, determinedCategory } = reconcileExtractedQuestions(
         rawQuestions,
         aiAnswersArr,
         batchId,
         isAutoAI,
         selectedCategory,
-        selectedMajor
+        selectedMajor,
+        disableAutoCat
       );
 
       const batchPayload = {
