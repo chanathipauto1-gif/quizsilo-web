@@ -2324,7 +2324,7 @@
     if (vUser) vUser.classList.toggle('hidden', isTutor);
     if (vTutor) vTutor.classList.toggle('hidden', !isTutor);
     if (bUser) bUser.className = !isTutor ? 'px-3 py-1.5 rounded-lg bg-white text-brand-700 shadow-2xs cursor-pointer transition-all' : 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-brand-700 cursor-pointer transition-all';
-    if (bTutor) bTutor.className = isTutor ? 'px-3 py-1.5 rounded-lg bg-emerald-600 text-white shadow-2xs cursor-pointer transition-all' : 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-emerald-700 cursor-pointer transition-all';
+    if (bTutor) bTutor.className = isTutor ? 'px-3 py-1.5 rounded-lg bg-zinc-900 text-amber-300 shadow-2xs cursor-pointer transition-all' : 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-amber-700 cursor-pointer transition-all';
     if (isTutor) renderTutorPricingCards();
     if (window.lucide) lucide.createIcons();
   }
@@ -2335,8 +2335,8 @@
       const btn = document.getElementById('tutor-dur-' + d);
       if (!btn) return;
       btn.className = d === _tutorPricingDur
-        ? 'px-3 py-1.5 rounded-lg bg-emerald-600 text-white cursor-pointer transition-all'
-        : 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-emerald-700 cursor-pointer transition-all';
+        ? 'px-3 py-1.5 rounded-lg bg-amber-600 text-white cursor-pointer transition-all'
+        : 'px-3 py-1.5 rounded-lg text-zinc-600 hover:text-amber-700 cursor-pointer transition-all';
     });
     renderTutorPricingCards();
   }
@@ -2346,25 +2346,25 @@
     if (!grid) return;
     const cfg = TUTOR_PRICING_MATRIX[_tutorPricingDur] || TUTOR_PRICING_MATRIX['1m'];
     grid.innerHTML = cfg.plans.map(p => `
-      <div class="rounded-2xl p-4 flex flex-col justify-between gap-4 bg-slate-50/70 border ${p.highlight ? 'border-2 border-emerald-600 ring-1 ring-emerald-500/20' : 'border-slate-200'}">
+      <div class="rounded-2xl p-4 flex flex-col justify-between gap-4 bg-white border ${p.highlight ? 'border-2 border-amber-500 ring-1 ring-amber-400/30 shadow-sm' : 'border-zinc-200'}">
         <div class="space-y-2.5">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-base font-black text-slate-900">${p.name} <span class="text-xs font-bold text-slate-500">(≤ ${p.seats} คน)</span></span>
-            ${p.badge ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-extrabold">${p.badge}</span>` : ''}
+            <span class="text-base font-black text-zinc-900">${p.name} <span class="text-xs font-bold text-zinc-500">(≤ ${p.seats} คน)</span></span>
+            ${p.badge ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-200 text-[11px] font-extrabold">${p.badge}</span>` : ''}
           </div>
           <div class="flex items-baseline gap-2 flex-wrap">
-            <span class="text-2xl sm:text-3xl font-black text-emerald-700">฿${p.promo.toLocaleString('th-TH')}</span>
-            <span class="text-xs line-through text-slate-400">฿${p.regular.toLocaleString('th-TH')}</span>
-            <span class="text-xs font-bold text-slate-500">/ ${cfg.label}</span>
+            <span class="text-2xl sm:text-3xl font-black text-amber-700">฿${p.promo.toLocaleString('th-TH')}</span>
+            <span class="text-xs line-through text-zinc-400">฿${p.regular.toLocaleString('th-TH')}</span>
+            <span class="text-xs font-bold text-zinc-500">/ ${cfg.label}</span>
           </div>
-          <div class="text-xs font-extrabold text-emerald-700">เฉลี่ยเพียง ฿${p.avg} / คน • เด็กทุกคนได้สิทธิ์ PRO</div>
-          <ul class="text-xs text-slate-600 space-y-1 pt-1.5 border-t border-slate-200/80">
-            <li>• นักเรียนไม่ซ้ำไอดีสูงสุด <strong class="text-slate-900">${p.seats} คน</strong></li>
-            <li>• อัปโหลดข้อสอบได้ <strong class="text-slate-900">${p.files} ไฟล์</strong> (1 ห้องหลัก + 3 ห้องย่อย)</li>
+          <div class="text-xs font-extrabold text-amber-800">เฉลี่ยเพียง ฿${p.avg} / คน • เด็กทุกคนได้สิทธิ์ PRO</div>
+          <ul class="text-xs text-zinc-600 space-y-1 pt-1.5 border-t border-zinc-200/80">
+            <li>• นักเรียนไม่ซ้ำไอดีสูงสุด <strong class="text-zinc-900">${p.seats} คน</strong></li>
+            <li>• อัปโหลดข้อสอบได้ <strong class="text-zinc-900">${p.files} ไฟล์</strong> (1 ห้องหลัก + 3 ห้องย่อย)</li>
             <li>• วิเคราะห์จุดอ่อนนักเรียนรายชุด &amp; รายข้อ</li>
           </ul>
         </div>
-        <button type="button" onclick="handleSelectPricingPlan('${p.code}')" class="w-full py-2.5 rounded-xl ${p.highlight ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-white hover:bg-emerald-50 border border-slate-200 text-slate-800'} text-xs font-extrabold cursor-pointer transition-all">
+        <button type="button" onclick="handleSelectPricingPlan('${p.code}')" class="w-full py-2.5 rounded-xl ${p.highlight ? 'bg-zinc-900 hover:bg-zinc-800 text-amber-300 border border-amber-500/40' : 'bg-zinc-50 hover:bg-amber-50 border border-zinc-200 text-zinc-800'} text-xs font-extrabold cursor-pointer transition-all">
           เลือก ${p.name} — ฿${p.promo.toLocaleString('th-TH')}
         </button>
       </div>
@@ -2409,9 +2409,9 @@
         icon: 'success',
         title: 'เปิดสิทธิ์ทดลองใช้ฟรี 14 วันสำเร็จ',
         html: data.roomCode
-          ? `คีย์ห้องเรียนหลักของคุณคือ <b class="font-mono text-emerald-700">${data.roomCode}</b><br><span class="text-xs text-slate-500">ดูและคัดลอกคีย์ได้ตลอดเวลาจาก Sidebar ในหน้า Tutor</span>`
+          ? `คีย์ห้องเรียนหลักของคุณคือ <b class="font-mono text-amber-700">${data.roomCode}</b><br><span class="text-xs text-slate-500">ดูและคัดลอกคีย์ได้ตลอดเวลาจาก Sidebar ในหน้า Tutor</span>`
           : (data.message || 'พร้อมเปิดห้องเรียนติวเตอร์ได้ทันที'),
-        confirmButtonColor: '#059669'
+        confirmButtonColor: '#ca8a04'
       }).then(() => {
         if (typeof setAppWorldMode === 'function') setAppWorldMode('tutor');
         else if (typeof switchPage === 'function') switchPage('classroom');
@@ -19744,6 +19744,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
 
   function applyWorldTheme(mode) {
     const isTutorTheme = mode === 'tutor';
+    document.body.classList.toggle('mode-tutor', isTutorTheme);
     const header = document.getElementById('app-header');
     const logoIcon = document.getElementById('brand-logo-icon');
     const logoText = document.getElementById('brand-logo-text');
@@ -19752,17 +19753,17 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     const btnTut = document.getElementById('btn-mode-tutor');
 
     if (header) {
-      header.classList.toggle('border-emerald-300', isTutorTheme);
+      header.classList.toggle('border-zinc-300', isTutorTheme);
       header.classList.toggle('border-slate-200/80', !isTutorTheme);
     }
     if (logoIcon) {
       logoIcon.className = isTutorTheme
-        ? 'bg-gradient-to-tr from-emerald-700 via-emerald-600 to-teal-500 text-white p-1.5 sm:p-2 rounded-xl shadow-md shadow-emerald-500/25 flex items-center justify-center transition-all group-hover:scale-105'
+        ? 'bg-gradient-to-tr from-zinc-950 via-zinc-900 to-neutral-800 border border-amber-500/40 text-amber-300 p-1.5 sm:p-2 rounded-xl shadow-md shadow-zinc-900/20 flex items-center justify-center transition-all group-hover:scale-105'
         : 'bg-gradient-to-tr from-brand-700 via-brand-600 to-brand-500 text-white p-1.5 sm:p-2 rounded-xl shadow-md shadow-brand-500/25 flex items-center justify-center transition-all group-hover:scale-105';
     }
     if (logoText) {
       logoText.className = isTutorTheme
-        ? 'text-base sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-emerald-700 via-teal-600 to-emerald-600 tracking-tight'
+        ? 'text-base sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-zinc-950 via-zinc-800 to-amber-700 tracking-tight'
         : 'text-base sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight';
     }
     if (logoSub) {
@@ -19771,10 +19772,10 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     if (btnPub && btnTut) {
       btnPub.className = !isTutorTheme
         ? 'px-2.5 py-1 rounded-lg bg-brand-600 text-white shadow-2xs transition-all cursor-pointer'
-        : 'px-2.5 py-1 rounded-lg text-slate-600 hover:text-brand-700 transition-all cursor-pointer';
+        : 'px-2.5 py-1 rounded-lg text-zinc-600 hover:text-brand-700 transition-all cursor-pointer';
       btnTut.className = isTutorTheme
-        ? 'px-2.5 py-1 rounded-lg bg-emerald-600 text-white shadow-2xs transition-all cursor-pointer'
-        : 'px-2.5 py-1 rounded-lg text-slate-600 hover:text-emerald-700 transition-all cursor-pointer';
+        ? 'px-2.5 py-1 rounded-lg bg-zinc-900 text-amber-300 shadow-2xs transition-all cursor-pointer'
+        : 'px-2.5 py-1 rounded-lg text-slate-600 hover:text-amber-700 transition-all cursor-pointer';
     }
   }
 
@@ -19861,15 +19862,15 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       stgBadge.classList.toggle('hidden', stagingCount <= 0);
     }
 
-    // Active button styling (Emerald-Teal for Tutor & Student-Tutor World!)
+    // Active button styling (Obsidian Gold for Tutor & Student-Tutor World!)
     const curPage = activePage || (
       !document.getElementById('page-classroom')?.classList.contains('hidden') ? 'classroom'
       : !document.getElementById('page-upload')?.classList.contains('hidden') ? 'upload'
       : !document.getElementById('page-dashboard')?.classList.contains('hidden') ? 'dashboard'
       : 'library'
     );
-    const actCls = 'flex-1 sm:flex-initial min-w-0 justify-center flex flex-col sm:flex-row items-center gap-0.5 sm:gap-2 px-1.5 sm:px-3.5 py-1 sm:py-2 rounded-lg sm:rounded-xl text-[10px] sm:text-sm font-bold whitespace-nowrap transition-all duration-200 bg-emerald-600 text-white shadow-sm cursor-pointer';
-    const inactCls = 'flex-1 sm:flex-initial min-w-0 justify-center flex flex-col sm:flex-row items-center gap-0.5 sm:gap-2 px-1.5 sm:px-3.5 py-1 sm:py-2 rounded-lg sm:rounded-xl text-[10px] sm:text-sm font-bold whitespace-nowrap transition-all duration-200 bg-white text-slate-700 border border-slate-200/80 shadow-xs hover:text-emerald-700 cursor-pointer';
+    const actCls = 'flex-1 sm:flex-initial min-w-0 justify-center flex flex-col sm:flex-row items-center gap-0.5 sm:gap-2 px-1.5 sm:px-3.5 py-1 sm:py-2 rounded-lg sm:rounded-xl text-[10px] sm:text-sm font-bold whitespace-nowrap transition-all duration-200 bg-zinc-900 text-amber-300 border border-amber-500/40 shadow-sm cursor-pointer';
+    const inactCls = 'flex-1 sm:flex-initial min-w-0 justify-center flex flex-col sm:flex-row items-center gap-0.5 sm:gap-2 px-1.5 sm:px-3.5 py-1 sm:py-2 rounded-lg sm:rounded-xl text-[10px] sm:text-sm font-bold whitespace-nowrap transition-all duration-200 bg-white text-zinc-700 border border-zinc-200 shadow-xs hover:text-amber-700 cursor-pointer';
 
     if (world === 'tutor') {
       const tHome = document.getElementById('tab-tutor-home');
@@ -20242,7 +20243,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       <!-- Mobile & Sidebar 2-World Mode Switcher -->
       <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200 text-[11px] font-extrabold">
         <button type="button" onclick="setAppWorldMode('public'); closeAppSidebar();" class="py-1.5 rounded-lg transition-all cursor-pointer ${appMode === 'public' ? 'bg-brand-600 text-white shadow-2xs' : 'text-slate-600'}">คลังกลาง</button>
-        <button type="button" onclick="setAppWorldMode('tutor'); closeAppSidebar();" class="py-1.5 rounded-lg transition-all cursor-pointer ${appMode === 'tutor' ? 'bg-emerald-600 text-white shadow-2xs' : 'text-slate-600'}">${isTutor ? 'Tutor' : 'ห้องเรียน'}</button>
+        <button type="button" onclick="setAppWorldMode('tutor'); closeAppSidebar();" class="py-1.5 rounded-lg transition-all cursor-pointer ${appMode === 'tutor' ? 'bg-zinc-900 text-amber-300 shadow-2xs' : 'text-slate-600'}">${isTutor ? 'Tutor' : 'ห้องเรียน'}</button>
       </div>
     `;
 
@@ -20295,7 +20296,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
 
         <div class="space-y-1 pt-2 border-t border-slate-100">
           <div class="px-2 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">แพ็กเกจ &amp; โหมดส่วนตัว</div>
-          <button type="button" onclick="switchPage('pricing'); openPricingMode('tutor'); closeAppSidebar();" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 cursor-pointer"><i data-lucide="user-plus" class="w-4 h-4 text-emerald-600"></i><span>ซื้อที่นั่งเพิ่ม / อัปเกรดห้อง</span></button>
+          <button type="button" onclick="switchPage('pricing'); openPricingMode('tutor'); closeAppSidebar();" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-amber-900 bg-amber-50 hover:bg-amber-100 border border-amber-200 cursor-pointer"><i data-lucide="user-plus" class="w-4 h-4 text-amber-600"></i><span>ซื้อที่นั่งเพิ่ม / อัปเกรดห้อง</span></button>
           <button type="button" onclick="setAppWorldMode('public'); closeAppSidebar();" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"><i data-lucide="book-open" class="w-4 h-4 text-slate-500"></i><span>สลับไปคลังข้อสอบกลาง</span></button>
         </div>
       `;
@@ -21088,9 +21089,9 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
 
     const tutorCreditName = joinedRooms?.[0]?.tutorName || unlocked?.[0]?.uploader?.name || '';
     const proCreditBanner = tutorCreditName
-      ? `<div class="px-4 py-2.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-900 flex items-center justify-between gap-2">
-          <span class="flex items-center gap-1.5"><i data-lucide="award" class="w-4 h-4 text-emerald-600 shrink-0"></i><span>คุณได้รับสิทธิ์ <b>PRO ฟรี</b> จากห้องเรียน <b>${escapeHtml(tutorCreditName)}</b></span></span>
-          <button type="button" onclick="switchPage('dashboard')" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold cursor-pointer shrink-0">ดูจุดอ่อนรายโฟลเดอร์</button>
+      ? `<div class="px-4 py-2.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-950 flex items-center justify-between gap-2">
+          <span class="flex items-center gap-1.5"><i data-lucide="award" class="w-4 h-4 text-amber-600 shrink-0"></i><span>คุณได้รับสิทธิ์ <b>PRO ฟรี</b> จากห้องเรียน <b>${escapeHtml(tutorCreditName)}</b></span></span>
+          <button type="button" onclick="switchPage('dashboard')" class="px-2.5 py-1 bg-zinc-900 hover:bg-zinc-800 text-amber-300 rounded-lg text-[11px] font-bold cursor-pointer shrink-0">ดูจุดอ่อนรายโฟลเดอร์</button>
         </div>`
       : '';
 
@@ -21152,10 +21153,10 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     const folders = _studentFolderStatsCache || [];
     if (folders.length === 0) {
       listEl.innerHTML = `
-        <div class="bg-white rounded-2xl border border-dashed border-emerald-300 p-8 text-center space-y-2">
-          <div class="text-sm font-extrabold text-slate-800">ยังไม่มีสถิติข้อสอบในห้องเรียนติวเตอร์</div>
-          <p class="text-xs text-slate-500">เข้าทำข้อสอบในห้องเรียนอย่างน้อย 1 ชุด แล้วระบบจะสรุปจุดอ่อนรายโฟลเดอร์และหัวข้อย่อยให้ทันที</p>
-          <button type="button" onclick="switchPage('classroom')" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold cursor-pointer">ไปหน้าห้องเรียน</button>
+        <div class="bg-white rounded-2xl border border-dashed border-zinc-300 p-8 text-center space-y-2">
+          <div class="text-sm font-extrabold text-zinc-900">ยังไม่มีสถิติข้อสอบในห้องเรียนติวเตอร์</div>
+          <p class="text-xs text-zinc-500">เข้าทำข้อสอบในห้องเรียนอย่างน้อย 1 ชุด แล้วระบบจะสรุปจุดอ่อนรายโฟลเดอร์และหัวข้อย่อยให้ทันที</p>
+          <button type="button" onclick="switchPage('classroom')" class="px-4 py-2 bg-zinc-900 hover:bg-zinc-800 text-amber-300 rounded-xl text-xs font-bold cursor-pointer">ไปหน้าห้องเรียน</button>
         </div>`;
       return;
     }
@@ -21164,13 +21165,13 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       const pctDone = f.totalBatches > 0 ? Math.round((f.completedBatches / f.totalBatches) * 100) : 0;
       const wrongCount = Array.isArray(f.wrongQuestionIds) ? f.wrongQuestionIds.length : 0;
       return `
-        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4 shadow-2xs">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+        <div class="bg-white rounded-2xl border border-zinc-200 p-4 sm:p-5 space-y-4 shadow-2xs">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-100">
             <div>
               <div class="flex items-center gap-2 flex-wrap">
-                <i data-lucide="folder" class="w-4 h-4 text-emerald-600"></i>
-                <h3 class="text-sm sm:text-base font-black text-slate-900">${escapeHtml(f.folderName)}</h3>
-                <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-extrabold">ทำแล้ว ${f.completedBatches}/${f.totalBatches} ชุด (${pctDone}%)</span>
+                <i data-lucide="folder" class="w-4 h-4 text-amber-600"></i>
+                <h3 class="text-sm sm:text-base font-black text-zinc-900">${escapeHtml(f.folderName)}</h3>
+                <span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-900 border border-amber-200 text-[11px] font-extrabold">ทำแล้ว ${f.completedBatches}/${f.totalBatches} ชุด (${pctDone}%)</span>
               </div>
               <div class="text-xs text-slate-500 mt-1">คะแนนเฉลี่ยในโฟลเดอร์นี้: <b class="text-slate-900">${f.avgPercent}%</b></div>
             </div>
