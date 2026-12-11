@@ -2287,28 +2287,28 @@
     '1m': {
       label: '1 เดือน (30 วัน)',
       plans: [
-        { code: 'tutor_starter_1m', name: 'Starter', seats: 10, regular: 890, promo: 445, avg: '44.5', files: 30, badge: 'ลด 50% โปรเปิดตัว', highlight: true },
-        { code: 'tutor_small_1m', name: 'Small', seats: 30, regular: 2070, promo: 1190, avg: '40', files: 50, badge: 'ยอดนิยม', highlight: false },
-        { code: 'tutor_medium_1m', name: 'Medium', seats: 80, regular: 4720, promo: 2790, avg: '35', files: 100, badge: '', highlight: false },
-        { code: 'tutor_large_1m', name: 'Large', seats: 200, regular: 9800, promo: 5900, avg: '29.5', files: 200, badge: 'คุ้มสุดต่อหัว', highlight: false }
+        { code: 'tutor_starter_1m', name: 'Starter', seats: 10, rooms: 2, regular: 890, promo: 445, avg: '44.5', files: 30, badge: 'ลด 50% โปรเปิดตัว', highlight: true },
+        { code: 'tutor_small_1m', name: 'Small', seats: 30, rooms: 3, regular: 2070, promo: 1190, avg: '40', files: 50, badge: 'ยอดนิยม', highlight: false },
+        { code: 'tutor_medium_1m', name: 'Medium', seats: 80, rooms: 4, regular: 4720, promo: 2790, avg: '35', files: 100, badge: '', highlight: false },
+        { code: 'tutor_large_1m', name: 'Large', seats: 200, rooms: 5, regular: 9800, promo: 5900, avg: '29.5', files: 200, badge: 'คุ้มสุดต่อหัว', highlight: false }
       ]
     },
     '3m': {
       label: '3 เดือน (90 วัน)',
       plans: [
-        { code: 'tutor_starter_3m', name: 'Starter', seats: 10, regular: 1790, promo: 1190, avg: '119', files: 60, badge: 'ลด 34%', highlight: false },
-        { code: 'tutor_small_3m', name: 'Small', seats: 30, regular: 4170, promo: 2690, avg: '90', files: 100, badge: 'แนะนำ', highlight: true },
-        { code: 'tutor_medium_3m', name: 'Medium', seats: 80, regular: 9520, promo: 6390, avg: '80', files: 200, badge: '', highlight: false },
-        { code: 'tutor_large_3m', name: 'Large', seats: 200, regular: 19800, promo: 13900, avg: '69.5', files: 300, badge: 'คุ้มสุดต่อหัว', highlight: false }
+        { code: 'tutor_starter_3m', name: 'Starter', seats: 10, rooms: 2, regular: 1790, promo: 1190, avg: '119', files: 60, badge: 'ลด 34%', highlight: false },
+        { code: 'tutor_small_3m', name: 'Small', seats: 30, rooms: 3, regular: 4170, promo: 2690, avg: '90', files: 100, badge: 'แนะนำ', highlight: true },
+        { code: 'tutor_medium_3m', name: 'Medium', seats: 80, rooms: 4, regular: 9520, promo: 6390, avg: '80', files: 200, badge: '', highlight: false },
+        { code: 'tutor_large_3m', name: 'Large', seats: 200, rooms: 5, regular: 19800, promo: 13900, avg: '69.5', files: 300, badge: 'คุ้มสุดต่อหัว', highlight: false }
       ]
     },
     '6m': {
       label: '6 เดือน (180 วัน)',
       plans: [
-        { code: 'tutor_starter_6m', name: 'Starter', seats: 10, regular: 2490, promo: 1690, avg: '169', files: 100, badge: 'ลด 32%', highlight: false },
-        { code: 'tutor_small_6m', name: 'Small', seats: 30, regular: 5670, promo: 3590, avg: '120', files: 150, badge: 'คุ้มสุดสำหรับคอร์สยาว', highlight: true },
-        { code: 'tutor_medium_6m', name: 'Medium', seats: 80, regular: 12720, promo: 7990, avg: '100', files: 300, badge: '', highlight: false },
-        { code: 'tutor_large_6m', name: 'Large', seats: 200, regular: 25800, promo: 16900, avg: '84.5', files: 500, badge: 'เฉลี่ย ฿14/คน/เดือน', highlight: false }
+        { code: 'tutor_starter_6m', name: 'Starter', seats: 10, rooms: 2, regular: 2490, promo: 1690, avg: '169', files: 100, badge: 'ลด 32%', highlight: false },
+        { code: 'tutor_small_6m', name: 'Small', seats: 30, rooms: 3, regular: 5670, promo: 3590, avg: '120', files: 150, badge: 'คุ้มสุดสำหรับคอร์สยาว', highlight: true },
+        { code: 'tutor_medium_6m', name: 'Medium', seats: 80, rooms: 4, regular: 12720, promo: 7990, avg: '100', files: 300, badge: '', highlight: false },
+        { code: 'tutor_large_6m', name: 'Large', seats: 200, rooms: 5, regular: 25800, promo: 16900, avg: '84.5', files: 500, badge: 'เฉลี่ย ฿14/คน/เดือน', highlight: false }
       ]
     }
   };
@@ -2360,8 +2360,8 @@
           <div class="text-xs font-extrabold text-brand-700">เฉลี่ยเพียง ฿${p.avg} / คน • เด็กทุกคนได้สิทธิ์ PRO</div>
           <ul class="text-xs text-slate-600 space-y-1 pt-1.5 border-t border-slate-200/80">
             <li>• นักเรียนไม่ซ้ำไอดีสูงสุด <strong class="text-slate-900">${p.seats} คน</strong></li>
-            <li>• อัปโหลดข้อสอบได้ <strong class="text-slate-900">${p.files} ไฟล์</strong> (1 ห้องหลัก + 3 ห้องย่อย)</li>
-            <li>• วิเคราะห์จุดอ่อนนักเรียนรายชุด &amp; รายข้อ</li>
+            <li>• เปิดห้องเรียนได้รวม <strong class="text-slate-900">${p.rooms} ห้อง</strong> (1 ห้องหลัก + ${p.rooms - 1} ห้องย่อย)</li>
+            <li>• อัปโหลดข้อสอบได้ <strong class="text-slate-900">${p.files} ไฟล์</strong> • วิเคราะห์จุดอ่อนรายห้อง/รายข้อ</li>
           </ul>
         </div>
         <button type="button" onclick="handleSelectPricingPlan('${p.code}')" class="w-full py-2.5 rounded-xl ${p.highlight ? 'bg-brand-600 hover:bg-brand-700 text-white' : 'bg-slate-50 hover:bg-brand-50 border border-slate-200 text-slate-800'} text-xs font-extrabold cursor-pointer transition-all">
@@ -19712,6 +19712,26 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     error: ''
   };
 
+  function getTutorMaxRooms(tier, prof) {
+    const p = prof || (typeof currentUserProfile !== 'undefined' ? currentUserProfile : null);
+    if (p && !p._isSimulated && (p.role === 'admin' || p.role === 'assistant_admin')) return 5;
+    const plan = String(p?.subscription?.planCode || tier?.planCode || '').toLowerCase();
+    const seats = Number(tier?.tutorMaxStudents || p?.subscription?.tutorMaxStudents || 0);
+    if (plan.includes('large') || seats >= 200) return 5;
+    if (plan.includes('medium') || seats >= 80) return 4;
+    if (plan.includes('small') || seats >= 30) return 3;
+    return 2; // Starter (10), Trial 14d (5), Pay-per-Seat
+  }
+
+  function formatTutorRoomBadge(activeRoom, rooms) {
+    if (!activeRoom) return 'ห้องเรียนหลัก';
+    if (activeRoom.isDefault) return `ห้องเรียนหลัก: ${activeRoom.roomName}`;
+    const subRooms = (Array.isArray(rooms) ? rooms : []).filter(r => !r.isDefault);
+    const idx = subRooms.findIndex(r => r.id === activeRoom.id);
+    const num = idx >= 0 ? idx + 1 : 1;
+    return `ห้องย่อย ${num}: ${activeRoom.roomName}`;
+  }
+
   function getActiveTutorRoom(rooms) {
     const list = Array.isArray(rooms) ? rooms : [];
     if (list.length === 0) return null;
@@ -19927,6 +19947,15 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       if (sCr) sCr.className = curPage === 'classroom' ? actCls : inactCls;
       if (sDa) sDa.className = curPage === 'dashboard' ? actCls : inactCls;
     }
+
+    // Sync Upload page visibility controls: in Tutor Mode, force Staging-only (hide visibility & room checkboxes, show Back to Tutor Panel)
+    const upBackBar = document.getElementById('upload-tutor-back-bar');
+    const upVisWrap = document.getElementById('upload-visibility-wrap');
+    const upRoomsWrap = document.getElementById('upload-tutor-rooms-wrap');
+    const isTutorUpload = world === 'tutor';
+    if (upBackBar) upBackBar.classList.toggle('hidden', !isTutorUpload);
+    if (upVisWrap) upVisWrap.classList.toggle('hidden', isTutorUpload);
+    if (upRoomsWrap && isTutorUpload) upRoomsWrap.classList.add('hidden');
 
     // Keep context-aware sidebar synced immediately
     const normalSide = document.getElementById('sidebar-normal-groups');
@@ -20255,26 +20284,18 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
   }
 
   // Render Tutor Rooms checkboxes inside View_Upload.html
+  // In Tutor Mode, exams ALWAYS extract to Staging first (review & assign rooms later inside Tutor Panel),
+  // so both visibility selector and room checkboxes stay hidden.
   function renderUploadTutorRoomsSelector() {
     const wrap = document.getElementById('upload-tutor-rooms-wrap');
     const list = document.getElementById('upload-tutor-rooms-list');
-    if (!wrap || !list) return;
-    const rooms = _privateTutorState?.tutorRooms || [];
-    const prof = typeof currentUserProfile !== 'undefined' ? currentUserProfile : null;
-    if (!isTutorAccountRole(prof) || rooms.length === 0) {
-      wrap.classList.add('hidden');
-      return;
-    }
-    wrap.classList.remove('hidden');
-    list.innerHTML = rooms.map(r => `
-      <label class="flex items-center justify-between gap-2 px-3 py-2 bg-white border border-indigo-200 rounded-xl cursor-pointer hover:bg-indigo-50/70">
-        <span class="flex items-center gap-2 text-xs font-bold text-slate-800 truncate">
-          <input type="checkbox" value="${escapeHtml(r.id)}" ${r.isDefault ? 'checked' : ''} class="w-4 h-4 accent-indigo-600 shrink-0">
-          <span class="truncate">${escapeHtml(r.roomName)}</span>
-        </span>
-        <span class="text-[10px] font-mono text-indigo-600 shrink-0">${escapeHtml(r.roomCode)}</span>
-      </label>
-    `).join('');
+    const visWrap = document.getElementById('upload-visibility-wrap');
+    const backBar = document.getElementById('upload-tutor-back-bar');
+    const isTutorMode = getActiveAppMode() === 'tutor';
+    if (backBar) backBar.classList.toggle('hidden', !isTutorMode);
+    if (visWrap) visWrap.classList.toggle('hidden', isTutorMode);
+    if (wrap) wrap.classList.add('hidden');
+    if (list) list.innerHTML = '';
   }
 
   // Context-Aware Sidebar for Classroom Page
@@ -20297,12 +20318,16 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     `;
 
     if (isTutor) {
+      const tier = typeof getUserTierInfo === 'function' ? getUserTierInfo(prof) : null;
+      const maxRooms = getTutorMaxRooms(tier, prof);
+      const maxSubRooms = Math.max(1, maxRooms - 1);
+      const subRoomCount = rooms.filter(r => !r.isDefault).length;
       const activeRoom = getActiveTutorRoom(rooms);
       const owned = _privateTutorState?.ownedBatches || [];
       const stagingCount = owned.filter(b => !b.isVerified || !(Array.isArray(b.roomIds) && b.roomIds.length > 0)).length;
       html += `
         <div class="space-y-1.5">
-          <div class="px-2 pt-1 text-[10px] font-extrabold uppercase tracking-wider text-brand-600">สลับห้องเรียน (${rooms.length}/4)</div>
+          <div class="px-2 pt-1 text-[10px] font-extrabold uppercase tracking-wider text-brand-600">สลับห้องเรียน (${rooms.length}/${maxRooms})</div>
           ${!isPaidTutor
             ? `<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 space-y-2">
                 <div class="font-bold">สมัครแพ็กเกจ Tutor เพื่อเปิดใช้งานคีย์ห้องเรียน</div>
@@ -20328,10 +20353,10 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
                   </div>`;
               }).join('')
           }
-          ${isPaidTutor && rooms.filter(r => !r.isDefault).length < 3
+          ${isPaidTutor && subRoomCount < maxSubRooms
             ? `<button type="button" onclick="closeAppSidebar(); promptCreateSubRoom();" class="w-full py-2 px-3 border border-dashed border-brand-300 hover:bg-brand-50 text-brand-700 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer">
                 <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-                <span>สร้างห้องเรียนย่อย (${rooms.filter(r => !r.isDefault).length}/3)</span>
+                <span>สร้างห้องเรียนย่อย (${subRoomCount}/${maxSubRooms})</span>
               </button>`
             : ''
           }
@@ -20567,7 +20592,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       } else {
         if (heroCard) heroCard.classList.remove('hidden');
         if (rolePill) {
-          rolePill.innerHTML = `<i data-lucide="door-open" class="w-3.5 h-3.5"></i><span>ห้องส่วนตัว: ${escapeHtml(activeRoom ? activeRoom.roomName : 'ห้องเรียนหลัก')}</span>`;
+          rolePill.innerHTML = `<i data-lucide="door-open" class="w-3.5 h-3.5"></i><span>${escapeHtml(formatTutorRoomBadge(activeRoom, rooms))}</span>`;
         }
         if (seatsPill) {
           if (activeRoom) {
@@ -21008,6 +21033,8 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
 
   function renderTutorPanelView(owned, state, myHome, tier, prof, activeRoom) {
     const rooms = state.tutorRooms || [];
+    const maxRooms = getTutorMaxRooms(tier, prof);
+    const maxSubRooms = Math.max(1, maxRooms - 1);
     const totalQ = owned.reduce((sum, b) => sum + Number(b.totalQuestions || 0), 0);
     const stagingCount = owned.filter(b => !b.isVerified || !(Array.isArray(b.roomIds) && b.roomIds.length > 0)).length;
     const maxSeats = Number(tier?.tutorMaxStudents || 0);
@@ -21016,7 +21043,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     const daysLeft = Number(sub.daysLeft || 0);
 
     const tabs = [
-      { id: 'rooms', icon: 'door-open', label: 'ห้องเรียน & คีย์ (สลับห้อง)', badge: `${rooms.length}/4` },
+      { id: 'rooms', icon: 'door-open', label: 'ห้องเรียน & คีย์ (สลับห้อง)', badge: `${rooms.length}/${maxRooms}` },
       { id: 'staging', icon: 'cloud-upload', label: 'นำเข้า & ตรวจข้อสอบ', badge: stagingCount > 0 ? String(stagingCount) : '' },
       { id: 'members', icon: 'users', label: 'สมาชิก & รายบุคคล', badge: String(usedSeats) },
       { id: 'home', icon: 'home', label: 'ตั้งค่าหน้าแรกห้อง', badge: '' },
@@ -21059,7 +21086,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         <div class="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs flex items-center justify-between">
           <div>
             <p class="text-[11px] font-bold text-slate-400">ห้องเรียนทั้งหมด</p>
-            <h3 class="text-xl sm:text-2xl font-black text-brand-600 mt-0.5">${rooms.length} / 4</h3>
+            <h3 class="text-xl sm:text-2xl font-black text-brand-600 mt-0.5">${rooms.length} / ${maxRooms}</h3>
           </div>
           <div class="w-10 h-10 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0"><i data-lucide="door-open" class="w-5 h-5"></i></div>
         </div>
@@ -21102,12 +21129,12 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         <div class="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 space-y-4 shadow-2xs">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <h3 class="text-sm font-black text-slate-900">จัดการห้องเรียน &amp; สลับห้องที่กำลังใช้งาน (1 ห้องหลัก + สูงสุด 3 ห้องย่อย)</h3>
+              <h3 class="text-sm font-black text-slate-900">จัดการห้องเรียน &amp; สลับห้องที่กำลังใช้งาน (1 ห้องหลัก + สูงสุด ${maxSubRooms} ห้องย่อย)</h3>
               <p class="text-xs text-slate-500">เลือกห้องที่ต้องการดูเพื่อแสดงคลังข้อสอบและสถิติเฉพาะห้องนั้นๆ แบบแยกส่วนตัว</p>
             </div>
-            ${subCount < 3
-              ? `<button type="button" onclick="promptCreateSubRoom()" class="px-3.5 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-extrabold cursor-pointer shrink-0">+ สร้างห้องย่อยใหม่ (${subCount}/3)</button>`
-              : '<span class="px-3 py-1 rounded-xl bg-slate-100 text-slate-500 text-xs font-bold">สร้างห้องย่อยครบ 3/3 แล้ว</span>'
+            ${subCount < maxSubRooms
+              ? `<button type="button" onclick="promptCreateSubRoom()" class="px-3.5 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-extrabold cursor-pointer shrink-0">+ สร้างห้องย่อยใหม่ (${subCount}/${maxSubRooms})</button>`
+              : `<span class="px-3 py-1 rounded-xl bg-slate-100 text-slate-500 text-xs font-bold">สร้างห้องย่อยครบ ${maxSubRooms}/${maxSubRooms} แล้ว</span>`
             }
           </div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -21309,32 +21336,10 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
   }
 
   function renderTutorHomeView(owned, state, myHome) {
-    const rooms = state.tutorRooms || [];
-    const subRooms = rooms.filter(r => !r.isDefault);
-    const totalQ = owned.reduce((sum, b) => sum + Number(b.totalQuestions || 0), 0);
     const pinnedSet = new Set(myHome.pinnedBatchIds || []);
     const pinnedBatches = owned.filter(b => pinnedSet.has(b.batchId));
 
     return `
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-700">
-          <div class="text-[11px] font-bold text-slate-400">ห้องเรียนทั้งหมด</div>
-          <div class="text-2xl font-black text-indigo-600 mt-0.5">${rooms.length} / 4</div>
-        </div>
-        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-700">
-          <div class="text-[11px] font-bold text-slate-400">ชุดข้อสอบในห้อง</div>
-          <div class="text-2xl font-black text-slate-800 dark:text-white mt-0.5">${owned.length}</div>
-        </div>
-        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-700">
-          <div class="text-[11px] font-bold text-slate-400">ข้อสอบทั้งหมด</div>
-          <div class="text-2xl font-black text-emerald-600 mt-0.5">${totalQ}</div>
-        </div>
-        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-700">
-          <div class="text-[11px] font-bold text-slate-400">นักเรียนในห้อง</div>
-          <div class="text-2xl font-black text-amber-600 mt-0.5">${state.totalDistinctStudents || 0}</div>
-        </div>
-      </div>
-
       <!-- Tutor Home Page Editor -->
       <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-3.5">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">

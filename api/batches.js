@@ -787,13 +787,16 @@ async function handlePrivateList(req, res) {
     const mySubRows = mySubRes.ok ? await mySubRes.json() : [];
     const mySub = Array.isArray(mySubRows) && mySubRows[0] ? mySubRows[0] : null;
 
-    // Auto-ensure 1 Default Room if user has active tutor subscription or owns tutor rooms
+    // Auto-ensure 1 Default Room if user has active tutor subscription or is admin
+    const callerRole = await resolveUserRoleServer(userId, headers);
+    const isPrivileged = callerRole === 'admin' || callerRole === 'assistant_admin';
     const isPaidTutor = Boolean(
       mySub && mySub.status === 'active' &&
       (!mySub.expires_at || new Date(mySub.expires_at) > new Date()) &&
       (String(mySub.plan_code || '').startsWith('tutor_') || Number(mySub.tutor_max_students || 0) > 0)
     );
-    if (isPaidTutor && (!Array.isArray(myRooms) || myRooms.length === 0)) {
+    const hasDefaultRoom = Array.isArray(myRooms) && myRooms.some(r => r.is_default);
+    if ((isPaidTutor || isPrivileged) && !hasDefaultRoom) {
       try {
         const crRes = await fetch(`${SUPABASE_URL}/rest/v1/tutor_rooms`, {
           method: 'POST',
@@ -807,7 +810,7 @@ async function handlePrivateList(req, res) {
           })
         });
         if (crRes.ok) {
-          const refetchRm = await fetch(`${SUPABASE_URL}/rest/v1/tutor_rooms?tutor_user_id=eq.${encodeURIComponent(userId)}&select=*&order=sort_order.asc`, { headers });
+          const refetchRm = await fetch(`${SUPABASE_URL}/rest/v1/tutor_rooms?tutor_user_id=eq.${encodeURIComponent(userId)}&select=*&order=sort_order.asc,created_at.asc`, { headers });
           if (refetchRm.ok) myRooms = await refetchRm.json();
         }
       } catch {}
@@ -1617,6 +1620,16 @@ async function handleBatchAnalytics(req, res) {
   }
 }
 
+function resolveTutorMaxRoomsServer(planCode, maxStudents, role) {
+  if (role === 'admin' || role === 'assistant_admin') return 5;
+  const p = String(planCode || '').toLowerCase();
+  const seats = Number(maxStudents || 0);
+  if (p.includes('large') || seats >= 200) return 5;
+  if (p.includes('medium') || seats >= 80) return 4;
+  if (p.includes('small') || seats >= 30) return 3;
+  return 2; // Starter (10), Free Trial (5), Pay-per-Seat
+}
+
 async function handleTutorRoomCreate(req, res, body) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
   const headers = getHeaders(true);
@@ -1628,11 +1641,23 @@ async function handleTutorRoomCreate(req, res, body) {
   if (!roomName) return res.status(400).json({ success: false, error: 'กรุณาระบุชื่อห้องเรียนย่อย' });
 
   try {
-    const curRes = await fetch(`${SUPABASE_URL}/rest/v1/tutor_rooms?tutor_user_id=eq.${encodeURIComponent(userId)}&select=id,is_default,sort_order`, { headers: readHeaders });
+    const [curRes, subRes, callerRole] = await Promise.all([
+      fetch(`${SUPABASE_URL}/rest/v1/tutor_rooms?tutor_user_id=eq.${encodeURIComponent(userId)}&select=id,is_default,sort_order`, { headers: readHeaders }),
+      fetch(`${SUPABASE_URL}/rest/v1/user_subscriptions?user_id=eq.${encodeURIComponent(userId)}&select=plan_code,tutor_max_students,status,expires_at&limit=1`, { headers: readHeaders }),
+      resolveUserRoleServer(userId, readHeaders)
+    ]);
     const curRooms = curRes.ok ? await curRes.json() : [];
+    const subRows = subRes.ok ? await subRes.json() : [];
+    const sub = Array.isArray(subRows) && subRows[0] ? subRows[0] : null;
+    const maxTotalRooms = resolveTutorMaxRoomsServer(sub?.plan_code, sub?.tutor_max_students, callerRole);
+    const maxSubRooms = Math.max(1, maxTotalRooms - 1);
+
     const subCount = (Array.isArray(curRooms) ? curRooms : []).filter(r => !r.is_default).length;
-    if (subCount >= 3) {
-      return res.status(400).json({ success: false, error: 'สร้างห้องเรียนย่อยได้สูงสุด 3 ห้อง (รวมห้องหลักเป็น 4 ห้อง)' });
+    if (subCount >= maxSubRooms) {
+      return res.status(400).json({
+        success: false,
+        error: `แพ็กเกจของคุณสร้างห้องเรียนย่อยได้สูงสุด ${maxSubRooms} ห้อง (รวมห้องหลักเป็น ${maxTotalRooms} ห้อง)`
+      });
     }
 
     const insRes = await fetch(`${SUPABASE_URL}/rest/v1/tutor_rooms`, {
