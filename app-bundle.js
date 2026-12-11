@@ -1267,7 +1267,18 @@
       tabUp.classList.add(...inactiveClasses);
       if (tabClassroom) tabClassroom.classList.add(...inactiveClasses);
       if (tabAdmin && isAdminOrAssistant) tabAdmin.classList.add(...inactiveClasses);
-      loadUserDashboard();
+      const isTutorDashMode = typeof getActiveAppMode === 'function' && getActiveAppMode() === 'tutor' && !(typeof isTutorAccountRole === 'function' && isTutorAccountRole(currentUserProfile));
+      const tutFolderDash = document.getElementById('tutor-folder-stats-view');
+      const pubDashBody = document.getElementById('public-dashboard-body');
+      if (tutFolderDash && pubDashBody) {
+        tutFolderDash.classList.toggle('hidden', !isTutorDashMode);
+        pubDashBody.classList.toggle('hidden', isTutorDashMode);
+      }
+      if (isTutorDashMode && typeof loadStudentFolderStats === 'function') {
+        loadStudentFolderStats();
+      } else {
+        loadUserDashboard();
+      }
     } else if (page === 'classroom') {
       stopExamTimer();
       mainNav.classList.remove('hidden');
@@ -1326,6 +1337,12 @@
       if (tabDash) tabDash.classList.add(...inactiveClasses);
       if (tabClassroom) tabClassroom.classList.add(...inactiveClasses);
       if (tabAdmin && isAdminOrAssistant) tabAdmin.classList.add(...inactiveClasses);
+      if (typeof openPricingMode === 'function') {
+        const defaultPriceMode = (typeof getActiveAppMode === 'function' && getActiveAppMode() === 'tutor') || (typeof isTutorAccountRole === 'function' && isTutorAccountRole(currentUserProfile))
+          ? 'tutor'
+          : 'user';
+        openPricingMode(defaultPriceMode);
+      }
       if (typeof loadMyBillingSummary === 'function') loadMyBillingSummary();
     }
     if (window.lucide) lucide.createIcons();
@@ -1427,15 +1444,28 @@
         '6m': { label: 'Pro 6 เดือน', files: 40, questions: 4000 },
         'duo_6m': { label: 'Pro คู่หู 6 เดือน', files: 40, questions: 4000 },
         'squad5_6m': { label: 'Pro ยกแก๊ง 6 เดือน', files: 40, questions: 4000 },
-        'tutor_basic_s': { label: 'Tutor Basic (≤30 คน)', files: 100, questions: 10000, isTutor: true, maxStudents: 30, grantsPro: false },
-        'tutor_basic_m': { label: 'Tutor Basic (≤80 คน)', files: 200, questions: 20000, isTutor: true, maxStudents: 80, grantsPro: false },
-        'tutor_basic_l': { label: 'Tutor Basic (≤200 คน)', files: 400, questions: 40000, isTutor: true, maxStudents: 200, grantsPro: false },
-        'tutor_pro_s': { label: 'Tutor Premium (≤30 คน)', files: 100, questions: 10000, isTutor: true, maxStudents: 30, grantsPro: true },
-        'tutor_pro_m': { label: 'Tutor Premium (≤80 คน)', files: 200, questions: 20000, isTutor: true, maxStudents: 80, grantsPro: true },
-        'tutor_pro_l': { label: 'Tutor Premium (≤200 คน)', files: 400, questions: 40000, isTutor: true, maxStudents: 200, grantsPro: true },
-        'tutor_student_pro': { label: 'นักเรียน Tutor Premium', files: 40, questions: 4000, isTutorStudentPro: true }
+        'tutor_trial_14d': { label: 'Tutor ทดลองฟรี 14 วัน', files: 5, questions: 500, isTutor: true, maxStudents: 5, grantsPro: true },
+        'tutor_starter_1m': { label: 'Tutor Starter (≤10 คน)', files: 30, questions: 3000, isTutor: true, maxStudents: 10, grantsPro: true },
+        'tutor_starter_3m': { label: 'Tutor Starter (≤10 คน)', files: 60, questions: 6000, isTutor: true, maxStudents: 10, grantsPro: true },
+        'tutor_starter_6m': { label: 'Tutor Starter (≤10 คน)', files: 100, questions: 10000, isTutor: true, maxStudents: 10, grantsPro: true },
+        'tutor_small_1m': { label: 'Tutor Small (≤30 คน)', files: 50, questions: 5000, isTutor: true, maxStudents: 30, grantsPro: true },
+        'tutor_small_3m': { label: 'Tutor Small (≤30 คน)', files: 100, questions: 10000, isTutor: true, maxStudents: 30, grantsPro: true },
+        'tutor_small_6m': { label: 'Tutor Small (≤30 คน)', files: 150, questions: 15000, isTutor: true, maxStudents: 30, grantsPro: true },
+        'tutor_medium_1m': { label: 'Tutor Medium (≤80 คน)', files: 100, questions: 10000, isTutor: true, maxStudents: 80, grantsPro: true },
+        'tutor_medium_3m': { label: 'Tutor Medium (≤80 คน)', files: 200, questions: 20000, isTutor: true, maxStudents: 80, grantsPro: true },
+        'tutor_medium_6m': { label: 'Tutor Medium (≤80 คน)', files: 300, questions: 30000, isTutor: true, maxStudents: 80, grantsPro: true },
+        'tutor_large_1m': { label: 'Tutor Large (≤200 คน)', files: 200, questions: 20000, isTutor: true, maxStudents: 200, grantsPro: true },
+        'tutor_large_3m': { label: 'Tutor Large (≤200 คน)', files: 300, questions: 30000, isTutor: true, maxStudents: 200, grantsPro: true },
+        'tutor_large_6m': { label: 'Tutor Large (≤200 คน)', files: 500, questions: 50000, isTutor: true, maxStudents: 200, grantsPro: true },
+        'tutor_pro_s': { label: 'Tutor Small (≤30 คน)', files: 150, questions: 15000, isTutor: true, maxStudents: 30, grantsPro: true },
+        'tutor_pro_m': { label: 'Tutor Medium (≤80 คน)', files: 300, questions: 30000, isTutor: true, maxStudents: 80, grantsPro: true },
+        'tutor_pro_l': { label: 'Tutor Large (≤200 คน)', files: 500, questions: 50000, isTutor: true, maxStudents: 200, grantsPro: true },
+        'tutor_student_pro': { label: 'นักเรียน Tutor (PRO)', files: 40, questions: 4000, isTutorStudentPro: true }
       };
-      const pDef = PLAN_QUOTA_DEFAULTS[planCode] || PLAN_QUOTA_DEFAULTS['6m'];
+      const isSeatPlan = String(planCode || '').startsWith('tutor_seat_');
+      const pDef = isSeatPlan
+        ? { label: 'Tutor Pay-per-Seat', files: 30, questions: 3000, isTutor: true, maxStudents: Number(sub.tutorMaxStudents || 1), grantsPro: true }
+        : (PLAN_QUOTA_DEFAULTS[planCode] || PLAN_QUOTA_DEFAULTS['6m']);
       const daysLeft = Number(sub.daysLeft || 0);
       const maxFiles = Math.max(pDef.files, Number(sub.maxPdfFiles || 0)) + bonusFiles;
       const maxQuestions = Math.max(pDef.questions, Number(sub.maxPdfQuestions || 0)) + bonusQuestions;
@@ -1490,7 +1520,7 @@
   }
 
   // ==========================================
-  // Admin "View-As" Package Impersonation Engine (Zero-Emoji)
+  // Admin "View-As" Package Impersonation Engine (Zero-Emoji, Tutor Premium Only)
   // ==========================================
   const ADMIN_VIEW_AS_STORAGE_KEY = 'quizsilo_admin_view_as';
   const ADMIN_VIEW_AS_PRESETS = [
@@ -1499,10 +1529,9 @@
     { id: 'free', icon: '', label: 'สมาชิกฟรี (Free)', shortLabel: 'Free', desc: '50 ข้อ/วัน • AI 30/วัน • 2 PDF' },
     { id: 'paid_1m', icon: '', label: 'PRO 1 เดือน', shortLabel: 'PRO 1M', desc: 'ไม่จำกัดข้อ/AI • 5 PDF' },
     { id: 'paid_6m', icon: '', label: 'PRO 6 เดือน', shortLabel: 'PRO 6M', desc: 'ไม่จำกัดข้อ/AI • 40 PDF' },
-    { id: 'tutor_basic', icon: '', label: 'Tutor Basic (≤30 คน)', shortLabel: 'Tutor Basic', desc: 'เจ้าของห้อง • เด็กเป็น Free' },
-    { id: 'tutor_pro', icon: '', label: 'Tutor Premium (≤30 คน)', shortLabel: 'Tutor Premium', desc: 'เจ้าของห้อง • เด็กได้ PRO' },
-    { id: 'student_tutor_basic', icon: '', label: 'นักเรียนของ Tutor Basic', shortLabel: 'เด็ก Tutor Basic', desc: 'โควตา Free + เห็นชุดติวเตอร์' },
-    { id: 'student_tutor_pro', icon: '', label: 'นักเรียนของ Tutor Premium', shortLabel: 'เด็ก Tutor PRO', desc: 'ได้สิทธิ์ PRO จากติวเตอร์' }
+    { id: 'tutor_trial', icon: '', label: 'Tutor ทดลองฟรี 14 วัน', shortLabel: 'Tutor Trial', desc: 'เจ้าของห้อง • ≤5 คน • เด็กได้ PRO' },
+    { id: 'tutor_pro', icon: '', label: 'Tutor Premium (≤30 คน)', shortLabel: 'Tutor Premium', desc: 'เจ้าของห้อง • เด็กได้ PRO ทุกคน' },
+    { id: 'student_tutor_pro', icon: '', label: 'นักเรียนของ Tutor (PRO)', shortLabel: 'เด็ก Tutor PRO', desc: 'ได้สิทธิ์ PRO จากติวเตอร์' }
   ];
 
   function isRealAdmin() {
@@ -1605,21 +1634,21 @@
         }
       };
     }
-    if (mode === 'tutor_basic') {
+    if (mode === 'tutor_trial') {
       return {
         ...commonSim,
         role: 'tutor',
         isGuest: false,
         subscription: {
-          planCode: 'tutor_basic_s',
+          planCode: 'tutor_trial_14d',
           status: 'active',
           isPaidActive: true,
-          daysLeft: 180,
-          maxPdfFiles: 100,
-          maxPdfQuestions: 10000,
-          tutorMaxStudents: 30,
-          tutorGrantsPro: false,
-          expiresAt: new Date(Date.now() + 180 * 86400000).toISOString()
+          daysLeft: 14,
+          maxPdfFiles: 5,
+          maxPdfQuestions: 500,
+          tutorMaxStudents: 5,
+          tutorGrantsPro: true,
+          expiresAt: new Date(Date.now() + 14 * 86400000).toISOString()
         }
       };
     }
@@ -1629,25 +1658,16 @@
         role: 'tutor',
         isGuest: false,
         subscription: {
-          planCode: 'tutor_pro_s',
+          planCode: 'tutor_small_6m',
           status: 'active',
           isPaidActive: true,
           daysLeft: 180,
-          maxPdfFiles: 100,
-          maxPdfQuestions: 10000,
+          maxPdfFiles: 150,
+          maxPdfQuestions: 15000,
           tutorMaxStudents: 30,
           tutorGrantsPro: true,
           expiresAt: new Date(Date.now() + 180 * 86400000).toISOString()
         }
-      };
-    }
-    if (mode === 'student_tutor_basic') {
-      return {
-        ...commonSim,
-        role: 'student',
-        isGuest: false,
-        subscription: null,
-        tutorAccessMode: 'basic'
       };
     }
     if (mode === 'student_tutor_pro') {
@@ -2239,67 +2259,176 @@
       isTeam: true,
       seats: 5
     },
-    'tutor_basic_s': {
-      id: 'tutor_basic_s',
-      name: 'Tutor Basic ห้องเล็ก (≤ 30 คน)',
-      duration: '180 วัน • 100 ไฟล์ / 10,000 ข้อ',
-      priceText: '฿790',
-      promoNote: 'สร้างข้อสอบส่วนตัว & แชร์รหัสให้นักเรียนได้สูงสุด 30 คน (นักเรียนใช้โควตา Free)',
-      isTutor: true,
-      maxStudents: 30,
-      grantsPro: false
+    'tutor_starter_1m': { id: 'tutor_starter_1m', name: 'Tutor Starter ≤10 คน (1 เดือน)', duration: '30 วัน • 30 ไฟล์', priceText: '฿445', promoNote: 'โปรเปิดตัวลด 50% (ปกติ ฿890) • เฉลี่ย ฿44.5/คน • เด็กทุกคนได้ PRO', isTutor: true },
+    'tutor_starter_3m': { id: 'tutor_starter_3m', name: 'Tutor Starter ≤10 คน (3 เดือน)', duration: '90 วัน • 60 ไฟล์', priceText: '฿1,190', promoNote: 'โปรเปิดตัว (ปกติ ฿1,790) • เฉลี่ย ฿119/คน • เด็กทุกคนได้ PRO', isTutor: true },
+    'tutor_starter_6m': { id: 'tutor_starter_6m', name: 'Tutor Starter ≤10 คน (6 เดือน)', duration: '180 วัน • 100 ไฟล์', priceText: '฿1,690', promoNote: 'โปรเปิดตัว (ปกติ ฿2,490) • เฉลี่ย ฿169/คน • เด็กทุกคนได้ PRO', isTutor: true },
+    'tutor_small_1m': { id: 'tutor_small_1m', name: 'Tutor Small ≤30 คน (1 เดือน)', duration: '30 วัน • 50 ไฟล์', priceText: '฿1,190', promoNote: 'โปรเปิดตัว (ปกติ ฿2,070) • เฉลี่ย ฿40/คน • เด็กทุกคนได้ PRO', isTutor: true },
+    'tutor_small_3m': { id: 'tutor_small_3m', name: 'Tutor Small ≤30 คน (3 เดือน)', duration: '90 วัน • 100 ไฟล์', priceText: '฿2,690', promoNote: 'โปรเปิดตัว (ปกติ ฿4,170) • เฉลี่ย ฿90/คน • เด็กทุกคนได้ PRO', isTutor: true },
+    'tutor_small_6m': { id: 'tutor_small_6m', name: 'Tutor Small ≤30 คน (6 เดือน)', duration: '180 วัน • 150 ไฟล์', priceText: '฿3,590', promoNote: 'โปรเปิดตัว (ปกติ ฿5,670) • เฉลี่ย ฿120/คน • เด็กทุกคนได้ PRO', isTutor: true },
+    'tutor_medium_1m': { id: 'tutor_medium_1m', name: 'Tutor Medium ≤80 คน (1 เดือน)', duration: '30 วัน • 100 ไฟล์', priceText: '฿2,790', promoNote: 'โปรเปิดตัว (ปกติ ฿4,720) • เฉลี่ย ฿35/คน • เด็กทุกคนได้ PRO', isTutor: true },
+    'tutor_medium_3m': { id: 'tutor_medium_3m', name: 'Tutor Medium ≤80 คน (3 เดือน)', duration: '90 วัน • 200 ไฟล์', priceText: '฿6,390', promoNote: 'โปรเปิดตัว (ปกติ ฿9,520) • เฉลี่ย ฿80/คน • เด็กทุกคนได้ PRO', isTutor: true },
+    'tutor_medium_6m': { id: 'tutor_medium_6m', name: 'Tutor Medium ≤80 คน (6 เดือน)', duration: '180 วัน • 300 ไฟล์', priceText: '฿7,990', promoNote: 'โปรเปิดตัว (ปกติ ฿12,720) • เฉลี่ย ฿100/คน • เด็กทุกคนได้ PRO', isTutor: true },
+    'tutor_large_1m': { id: 'tutor_large_1m', name: 'Tutor Large ≤200 คน (1 เดือน)', duration: '30 วัน • 200 ไฟล์', priceText: '฿5,900', promoNote: 'โปรเปิดตัว (ปกติ ฿9,800) • เฉลี่ย ฿29.5/คน • เด็กทุกคนได้ PRO', isTutor: true },
+    'tutor_large_3m': { id: 'tutor_large_3m', name: 'Tutor Large ≤200 คน (3 เดือน)', duration: '90 วัน • 300 ไฟล์', priceText: '฿13,900', promoNote: 'โปรเปิดตัว (ปกติ ฿19,800) • เฉลี่ย ฿69.5/คน • เด็กทุกคนได้ PRO', isTutor: true },
+    'tutor_large_6m': { id: 'tutor_large_6m', name: 'Tutor Large ≤200 คน (6 เดือน)', duration: '180 วัน • 500 ไฟล์', priceText: '฿16,900', promoNote: 'โปรเปิดตัว (ปกติ ฿25,800) • เฉลี่ย ฿84.5/คน • เด็กทุกคนได้ PRO', isTutor: true }
+  };
+  for (let _s = 1; _s <= 10; _s++) {
+    PRICING_PLANS[`tutor_seat_${_s}`] = {
+      id: `tutor_seat_${_s}`,
+      name: `Pay-per-Seat เพิ่ม ${_s} ที่นั่ง (30 วัน)`,
+      duration: `30 วัน • +${_s} ที่นั่ง`,
+      priceText: `฿${(_s * 89).toLocaleString('th-TH')}`,
+      promoNote: `เฉลี่ย ฿89/คน • บวกเพิ่มจากโควตาเดิมทันที • เด็กทุกคนได้สิทธิ์ PRO`,
+      isTutor: true
+    };
+  }
+
+  const TUTOR_PRICING_MATRIX = {
+    '1m': {
+      label: '1 เดือน (30 วัน)',
+      plans: [
+        { code: 'tutor_starter_1m', name: 'Starter', seats: 10, regular: 890, promo: 445, avg: '44.5', files: 30, badge: 'ลด 50% โปรเปิดตัว', highlight: true },
+        { code: 'tutor_small_1m', name: 'Small', seats: 30, regular: 2070, promo: 1190, avg: '40', files: 50, badge: 'ยอดนิยม', highlight: false },
+        { code: 'tutor_medium_1m', name: 'Medium', seats: 80, regular: 4720, promo: 2790, avg: '35', files: 100, badge: '', highlight: false },
+        { code: 'tutor_large_1m', name: 'Large', seats: 200, regular: 9800, promo: 5900, avg: '29.5', files: 200, badge: 'คุ้มสุดต่อหัว', highlight: false }
+      ]
     },
-    'tutor_basic_m': {
-      id: 'tutor_basic_m',
-      name: 'Tutor Basic ห้องกลาง (≤ 80 คน)',
-      duration: '180 วัน • 200 ไฟล์ / 20,000 ข้อ',
-      priceText: '฿1,490',
-      promoNote: 'สร้างข้อสอบส่วนตัว & แชร์รหัสให้นักเรียนได้สูงสุด 80 คน (นักเรียนใช้โควตา Free)',
-      isTutor: true,
-      maxStudents: 80,
-      grantsPro: false
+    '3m': {
+      label: '3 เดือน (90 วัน)',
+      plans: [
+        { code: 'tutor_starter_3m', name: 'Starter', seats: 10, regular: 1790, promo: 1190, avg: '119', files: 60, badge: 'ลด 34%', highlight: false },
+        { code: 'tutor_small_3m', name: 'Small', seats: 30, regular: 4170, promo: 2690, avg: '90', files: 100, badge: 'แนะนำ', highlight: true },
+        { code: 'tutor_medium_3m', name: 'Medium', seats: 80, regular: 9520, promo: 6390, avg: '80', files: 200, badge: '', highlight: false },
+        { code: 'tutor_large_3m', name: 'Large', seats: 200, regular: 19800, promo: 13900, avg: '69.5', files: 300, badge: 'คุ้มสุดต่อหัว', highlight: false }
+      ]
     },
-    'tutor_basic_l': {
-      id: 'tutor_basic_l',
-      name: 'Tutor Basic ห้องใหญ่ (≤ 200 คน)',
-      duration: '180 วัน • 400 ไฟล์ / 40,000 ข้อ',
-      priceText: '฿2,490',
-      promoNote: 'สร้างข้อสอบส่วนตัว & แชร์รหัสให้นักเรียนได้สูงสุด 200 คน (นักเรียนใช้โควตา Free)',
-      isTutor: true,
-      maxStudents: 200,
-      grantsPro: false
-    },
-    'tutor_pro_s': {
-      id: 'tutor_pro_s',
-      name: 'Tutor Premium ห้องเล็ก (≤ 30 คน)',
-      duration: '180 วัน • 100 ไฟล์ / 10,000 ข้อ',
-      priceText: '฿3,990',
-      promoNote: 'นักเรียนทุกคนที่กรอกรหัสได้รับสิทธิ์ PRO 6 เดือนเต็ม (เฉลี่ย ~฿133/คน)',
-      isTutor: true,
-      maxStudents: 30,
-      grantsPro: true
-    },
-    'tutor_pro_m': {
-      id: 'tutor_pro_m',
-      name: 'Tutor Premium ห้องกลาง (≤ 80 คน)',
-      duration: '180 วัน • 200 ไฟล์ / 20,000 ข้อ',
-      priceText: '฿8,990',
-      promoNote: 'นักเรียนทุกคนที่กรอกรหัสได้รับสิทธิ์ PRO 6 เดือนเต็ม (เฉลี่ย ~฿112/คน)',
-      isTutor: true,
-      maxStudents: 80,
-      grantsPro: true
-    },
-    'tutor_pro_l': {
-      id: 'tutor_pro_l',
-      name: 'Tutor Premium ห้องใหญ่ (≤ 200 คน)',
-      duration: '180 วัน • 400 ไฟล์ / 40,000 ข้อ',
-      priceText: '฿17,900',
-      promoNote: 'นักเรียนทุกคนที่กรอกรหัสได้รับสิทธิ์ PRO 6 เดือนเต็ม (เฉลี่ย ~฿89/คน)',
-      isTutor: true,
-      maxStudents: 200,
-      grantsPro: true
+    '6m': {
+      label: '6 เดือน (180 วัน)',
+      plans: [
+        { code: 'tutor_starter_6m', name: 'Starter', seats: 10, regular: 2490, promo: 1690, avg: '169', files: 100, badge: 'ลด 32%', highlight: false },
+        { code: 'tutor_small_6m', name: 'Small', seats: 30, regular: 5670, promo: 3590, avg: '120', files: 150, badge: 'คุ้มสุดสำหรับคอร์สยาว', highlight: true },
+        { code: 'tutor_medium_6m', name: 'Medium', seats: 80, regular: 12720, promo: 7990, avg: '100', files: 300, badge: '', highlight: false },
+        { code: 'tutor_large_6m', name: 'Large', seats: 200, regular: 25800, promo: 16900, avg: '84.5', files: 500, badge: 'เฉลี่ย ฿14/คน/เดือน', highlight: false }
+      ]
     }
   };
+  let _tutorPricingDur = '1m';
+  let _tutorSeatTopupCount = 3;
+
+  function openPricingMode(mode) {
+    const isTutor = mode === 'tutor';
+    const vUser = document.getElementById('pricing-view-user');
+    const vTutor = document.getElementById('pricing-view-tutor');
+    const bUser = document.getElementById('btn-pricing-mode-user');
+    const bTutor = document.getElementById('btn-pricing-mode-tutor');
+    if (vUser) vUser.classList.toggle('hidden', isTutor);
+    if (vTutor) vTutor.classList.toggle('hidden', !isTutor);
+    if (bUser) bUser.className = !isTutor ? 'px-3 py-1.5 rounded-lg bg-white text-brand-700 shadow-2xs cursor-pointer transition-all' : 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-brand-700 cursor-pointer transition-all';
+    if (bTutor) bTutor.className = isTutor ? 'px-3 py-1.5 rounded-lg bg-emerald-600 text-white shadow-2xs cursor-pointer transition-all' : 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-emerald-700 cursor-pointer transition-all';
+    if (isTutor) renderTutorPricingCards();
+    if (window.lucide) lucide.createIcons();
+  }
+
+  function setTutorPricingDuration(dur) {
+    _tutorPricingDur = TUTOR_PRICING_MATRIX[dur] ? dur : '1m';
+    ['1m', '3m', '6m'].forEach(d => {
+      const btn = document.getElementById('tutor-dur-' + d);
+      if (!btn) return;
+      btn.className = d === _tutorPricingDur
+        ? 'px-3 py-1.5 rounded-lg bg-emerald-600 text-white cursor-pointer transition-all'
+        : 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-emerald-700 cursor-pointer transition-all';
+    });
+    renderTutorPricingCards();
+  }
+
+  function renderTutorPricingCards() {
+    const grid = document.getElementById('tutor-pricing-cards-grid');
+    if (!grid) return;
+    const cfg = TUTOR_PRICING_MATRIX[_tutorPricingDur] || TUTOR_PRICING_MATRIX['1m'];
+    grid.innerHTML = cfg.plans.map(p => `
+      <div class="rounded-2xl p-4 flex flex-col justify-between gap-4 bg-slate-50/70 border ${p.highlight ? 'border-2 border-emerald-600 ring-1 ring-emerald-500/20' : 'border-slate-200'}">
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-base font-black text-slate-900">${p.name} <span class="text-xs font-bold text-slate-500">(≤ ${p.seats} คน)</span></span>
+            ${p.badge ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-extrabold">${p.badge}</span>` : ''}
+          </div>
+          <div class="flex items-baseline gap-2 flex-wrap">
+            <span class="text-2xl sm:text-3xl font-black text-emerald-700">฿${p.promo.toLocaleString('th-TH')}</span>
+            <span class="text-xs line-through text-slate-400">฿${p.regular.toLocaleString('th-TH')}</span>
+            <span class="text-xs font-bold text-slate-500">/ ${cfg.label}</span>
+          </div>
+          <div class="text-xs font-extrabold text-emerald-700">เฉลี่ยเพียง ฿${p.avg} / คน • เด็กทุกคนได้สิทธิ์ PRO</div>
+          <ul class="text-xs text-slate-600 space-y-1 pt-1.5 border-t border-slate-200/80">
+            <li>• นักเรียนไม่ซ้ำไอดีสูงสุด <strong class="text-slate-900">${p.seats} คน</strong></li>
+            <li>• อัปโหลดข้อสอบได้ <strong class="text-slate-900">${p.files} ไฟล์</strong> (1 ห้องหลัก + 3 ห้องย่อย)</li>
+            <li>• วิเคราะห์จุดอ่อนนักเรียนรายชุด &amp; รายข้อ</li>
+          </ul>
+        </div>
+        <button type="button" onclick="handleSelectPricingPlan('${p.code}')" class="w-full py-2.5 rounded-xl ${p.highlight ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-white hover:bg-emerald-50 border border-slate-200 text-slate-800'} text-xs font-extrabold cursor-pointer transition-all">
+          เลือก ${p.name} — ฿${p.promo.toLocaleString('th-TH')}
+        </button>
+      </div>
+    `).join('');
+  }
+
+  function stepTutorSeatTopup(delta) {
+    _tutorSeatTopupCount = Math.max(1, Math.min(10, _tutorSeatTopupCount + delta));
+    const total = _tutorSeatTopupCount * 89;
+    const cntEl = document.getElementById('tutor-seat-count');
+    const totEl = document.getElementById('tutor-seat-total-price');
+    const btnEl = document.getElementById('btn-tutor-buy-seats');
+    const hintEl = document.getElementById('tutor-seat-decoy-hint');
+    if (cntEl) cntEl.textContent = String(_tutorSeatTopupCount);
+    if (totEl) totEl.textContent = '฿' + total.toLocaleString('th-TH');
+    if (btnEl) btnEl.textContent = `ซื้อ ${_tutorSeatTopupCount} ที่นั่ง — ฿${total.toLocaleString('th-TH')}`;
+    if (hintEl) {
+      hintEl.innerHTML = _tutorSeatTopupCount >= 5
+        ? `<span class="font-extrabold text-amber-700">แนะนำ: ${_tutorSeatTopupCount} คนจ่าย ฿${total.toLocaleString('th-TH')} — เปลี่ยนเป็นแพ็ก Starter 10 คน (฿445) ถูกกว่าและได้ถึง 10 ที่นั่ง</span>`
+        : 'ประหยัดกว่าเหมาสำหรับคลาส 1–4 คน (เฉลี่ย ฿89/คน)';
+    }
+  }
+
+  function openTutorSeatCheckout() {
+    handleSelectPricingPlan('tutor_seat_' + _tutorSeatTopupCount);
+  }
+
+  async function activateTutorFreeTrial() {
+    const prof = typeof currentUserProfile !== 'undefined' ? currentUserProfile : null;
+    if (!prof || prof.isGuest) {
+      if (typeof openAuthModal === 'function') openAuthModal('signin');
+      return;
+    }
+    const btn = document.getElementById('btn-activate-tutor-trial');
+    if (btn) btn.disabled = true;
+    try {
+      const { data } = await _callBillingApi('activate_tutor_trial', 'POST', {});
+      if (!data?.ok) throw new Error(data?.error || 'ไม่สามารถเปิดสิทธิ์ทดลองใช้ฟรีได้');
+      await _refreshSubscriptionStateAfterBilling();
+      if (typeof loadPrivateAndTutorBatches === 'function') loadPrivateAndTutorBatches();
+      Swal.fire({
+        icon: 'success',
+        title: 'เปิดสิทธิ์ทดลองใช้ฟรี 14 วันสำเร็จ',
+        html: data.roomCode
+          ? `คีย์ห้องเรียนหลักของคุณคือ <b class="font-mono text-emerald-700">${data.roomCode}</b><br><span class="text-xs text-slate-500">ดูและคัดลอกคีย์ได้ตลอดเวลาจาก Sidebar ในหน้า Tutor</span>`
+          : (data.message || 'พร้อมเปิดห้องเรียนติวเตอร์ได้ทันที'),
+        confirmButtonColor: '#059669'
+      }).then(() => {
+        if (typeof setAppWorldMode === 'function') setAppWorldMode('tutor');
+        else if (typeof switchPage === 'function') switchPage('classroom');
+      });
+    } catch (err) {
+      Swal.fire('ไม่สามารถเปิดสิทธิ์ทดลองฟรีได้', err?.message || 'เกิดข้อผิดพลาด', 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  window.openPricingMode = openPricingMode;
+  window.setTutorPricingDuration = setTutorPricingDuration;
+  window.renderTutorPricingCards = renderTutorPricingCards;
+  window.stepTutorSeatTopup = stepTutorSeatTopup;
+  window.openTutorSeatCheckout = openTutorSeatCheckout;
+  window.activateTutorFreeTrial = activateTutorFreeTrial;
 
   function updateTutorPricingCard(kind) {
     const sel = document.getElementById(kind === 'pro' ? 'pricing-tutor-pro-select' : 'pricing-tutor-basic-select');
@@ -19008,15 +19137,16 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
                   <option value="3m">PRO 3 เดือน (PDF 15 ไฟล์)</option>
                   <option value="1m">PRO 1 เดือน (PDF 5 ไฟล์)</option>
                 </optgroup>
-                <optgroup label="── 📚 Tutor Basic (เด็กใช้ Free) ──">
-                  <option value="tutor_basic_s">Tutor Basic ห้องเล็ก ≤30 คน (฿790)</option>
-                  <option value="tutor_basic_m">Tutor Basic ห้องกลาง ≤80 คน (฿1,490)</option>
-                  <option value="tutor_basic_l">Tutor Basic ห้องใหญ่ ≤200 คน (฿2,490)</option>
-                </optgroup>
-                <optgroup label="── 🏫 Tutor Premium (เด็กได้ PRO) ──">
-                  <option value="tutor_pro_s">Tutor Premium ห้องเล็ก ≤30 คน (฿3,990)</option>
-                  <option value="tutor_pro_m">Tutor Premium ห้องกลาง ≤80 คน (฿8,990)</option>
-                  <option value="tutor_pro_l">Tutor Premium ห้องใหญ่ ≤200 คน (฿17,900)</option>
+                <optgroup label="── Tutor Premium (เด็กได้ PRO ทุกคน) ──">
+                  <option value="tutor_trial_14d">Tutor ทดลองฟรี 14 วัน (≤5 คน)</option>
+                  <option value="tutor_starter_1m">Tutor Starter ≤10 คน — 1 เดือน (฿445)</option>
+                  <option value="tutor_starter_6m">Tutor Starter ≤10 คน — 6 เดือน (฿1,690)</option>
+                  <option value="tutor_small_1m">Tutor Small ≤30 คน — 1 เดือน (฿1,190)</option>
+                  <option value="tutor_small_6m">Tutor Small ≤30 คน — 6 เดือน (฿3,590)</option>
+                  <option value="tutor_medium_1m">Tutor Medium ≤80 คน — 1 เดือน (฿2,790)</option>
+                  <option value="tutor_medium_6m">Tutor Medium ≤80 คน — 6 เดือน (฿7,990)</option>
+                  <option value="tutor_large_1m">Tutor Large ≤200 คน — 1 เดือน (฿5,900)</option>
+                  <option value="tutor_large_6m">Tutor Large ≤200 คน — 6 เดือน (฿16,900)</option>
                 </optgroup>
               </select>
             </div>
@@ -19566,6 +19696,8 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
   let _classroomActiveRoomId = 'ALL';
   let _studentActiveRoomId = 'ALL';
   let _studentActiveFolder = 'ALL';
+  let _appWorldModeOverride = null; // null = auto, 'public', or 'tutor'
+  let _studentFolderStatsCache = [];
   let _classroomAnalyticsState = {
     selectedBatchId: '',
     loading: false,
@@ -19598,15 +19730,75 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     return hasRooms || hasUnlocked || isSimTutorStudent;
   }
 
+  function getActiveAppMode() {
+    const prof = typeof currentUserProfile !== 'undefined' ? currentUserProfile : null;
+    if (!canShowClassroomOnNavbar()) return 'public';
+    if (_appWorldModeOverride === 'public' || _appWorldModeOverride === 'tutor') return _appWorldModeOverride;
+    try {
+      const saved = sessionStorage.getItem('quizsilo_app_mode');
+      if (saved === 'public' || saved === 'tutor') return saved;
+    } catch {}
+    if (prof && (prof.role === 'admin' || prof.role === 'assistant_admin') && !prof._isSimulated) return 'public';
+    return 'tutor';
+  }
+
+  function applyWorldTheme(mode) {
+    const isTutorTheme = mode === 'tutor';
+    const header = document.getElementById('app-header');
+    const logoIcon = document.getElementById('brand-logo-icon');
+    const logoText = document.getElementById('brand-logo-text');
+    const logoSub = document.getElementById('brand-logo-sub');
+    const btnPub = document.getElementById('btn-mode-public');
+    const btnTut = document.getElementById('btn-mode-tutor');
+
+    if (header) {
+      header.classList.toggle('border-emerald-300', isTutorTheme);
+      header.classList.toggle('border-slate-200/80', !isTutorTheme);
+    }
+    if (logoIcon) {
+      logoIcon.className = isTutorTheme
+        ? 'bg-gradient-to-tr from-emerald-700 via-emerald-600 to-teal-500 text-white p-1.5 sm:p-2 rounded-xl shadow-md shadow-emerald-500/25 flex items-center justify-center transition-all group-hover:scale-105'
+        : 'bg-gradient-to-tr from-brand-700 via-brand-600 to-brand-500 text-white p-1.5 sm:p-2 rounded-xl shadow-md shadow-brand-500/25 flex items-center justify-center transition-all group-hover:scale-105';
+    }
+    if (logoText) {
+      logoText.className = isTutorTheme
+        ? 'text-base sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-emerald-700 via-teal-600 to-emerald-600 tracking-tight'
+        : 'text-base sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight';
+    }
+    if (logoSub) {
+      logoSub.textContent = isTutorTheme ? 'Tutor Classroom Mode • แยกจากคลังกลาง' : 'เพื่อนคู่คิดคนเตรียมสอบ • AI Companion';
+    }
+    if (btnPub && btnTut) {
+      btnPub.className = !isTutorTheme
+        ? 'px-2.5 py-1 rounded-lg bg-brand-600 text-white shadow-2xs transition-all cursor-pointer'
+        : 'px-2.5 py-1 rounded-lg text-slate-600 hover:text-brand-700 transition-all cursor-pointer';
+      btnTut.className = isTutorTheme
+        ? 'px-2.5 py-1 rounded-lg bg-emerald-600 text-white shadow-2xs transition-all cursor-pointer'
+        : 'px-2.5 py-1 rounded-lg text-slate-600 hover:text-emerald-700 transition-all cursor-pointer';
+    }
+  }
+
+  function setAppWorldMode(mode) {
+    const clean = mode === 'tutor' ? 'tutor' : 'public';
+    _appWorldModeOverride = clean;
+    try { sessionStorage.setItem('quizsilo_app_mode', clean); } catch {}
+    applyWorldTheme(clean);
+    if (typeof switchPage === 'function') {
+      switchPage(clean === 'tutor' ? 'classroom' : 'library');
+    }
+    syncClassroomNavVisibility(clean === 'tutor' ? 'classroom' : 'library');
+  }
+
   function getUserWorldMode(prof) {
     if (!prof || prof.isGuest) return 'user';
-    if (prof.role === 'admin' || prof.role === 'assistant_admin') return 'user';
+    const appMode = getActiveAppMode();
+    if (appMode === 'public') return 'user';
     const tier = typeof getUserTierInfo === 'function' ? getUserTierInfo(prof) : null;
-    if (prof.role === 'tutor' || (tier && tier.isTutor)) return 'tutor';
+    if (prof.role === 'tutor' || (tier && tier.isTutor) || prof.role === 'admin' || prof.role === 'assistant_admin') return 'tutor';
     const state = typeof _privateTutorState !== 'undefined' ? _privateTutorState : {};
     const hasRooms = Array.isArray(state.joinedRooms) && state.joinedRooms.length > 0;
     const hasUnlocked = Array.isArray(state.unlockedBatches) && state.unlockedBatches.length > 0;
-    const isSimTutorStudent = Boolean(prof._isSimulated && (prof._simulatedMode === 'student_tutor_basic' || prof._simulatedMode === 'student_tutor_pro'));
+    const isSimTutorStudent = Boolean(prof._isSimulated && prof._simulatedMode === 'student_tutor_pro');
     if (hasRooms || hasUnlocked || isSimTutorStudent) return 'student_tutor';
     return 'user';
   }
@@ -19619,6 +19811,21 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
 
   function syncClassroomNavVisibility(activePage = '') {
     const prof = typeof currentUserProfile !== 'undefined' ? currentUserProfile : null;
+    const canSwitch = canShowClassroomOnNavbar();
+    const appMode = getActiveAppMode();
+    applyWorldTheme(appMode);
+
+    // Show/hide 2-World Mode Switcher next to Logo (Hidden for general users)
+    const switcherWrap = document.getElementById('mode-switcher-wrap');
+    const btnModeTutor = document.getElementById('btn-mode-tutor');
+    if (switcherWrap) {
+      switcherWrap.classList.toggle('hidden', !canSwitch);
+      switcherWrap.classList.toggle('lg:inline-flex', canSwitch);
+    }
+    if (btnModeTutor) {
+      btnModeTutor.textContent = isTutorAccountRole(prof) ? 'Tutor' : 'ห้องเรียน';
+    }
+
     const world = getUserWorldMode(prof);
     const navUser = document.getElementById('nav-world-user');
     const navTutor = document.getElementById('nav-world-tutor');
@@ -19628,6 +19835,12 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     if (navTutor) navTutor.classList.toggle('hidden', world !== 'tutor');
     if (navStTutor) navStTutor.classList.toggle('hidden', world !== 'student_tutor');
 
+    // Hide Pricing button on Navbar for Tutor's Students (they already get PRO from Tutor!)
+    const navPricingBtn = document.getElementById('btn-nav-pricing');
+    if (navPricingBtn && world === 'student_tutor') {
+      navPricingBtn.classList.add('hidden');
+    }
+
     const tabClassroom = document.getElementById('tab-classroom');
     const tabLabel = document.getElementById('tab-classroom-label');
     const sideLabel = document.getElementById('sidebar-nav-classroom-label');
@@ -19636,7 +19849,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     if (tabLabel) tabLabel.textContent = isTutor ? 'Tutor' : 'ห้องเรียน';
     if (sideLabel) sideLabel.textContent = isTutor ? 'Tutor Studio' : 'ห้องเรียนติวเตอร์';
     if (tabClassroom) {
-      tabClassroom.classList.toggle('hidden', !canShowClassroomOnNavbar());
+      tabClassroom.classList.toggle('hidden', !canSwitch);
     }
 
     // Update Tutor Staging badge count
@@ -19648,15 +19861,15 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       stgBadge.classList.toggle('hidden', stagingCount <= 0);
     }
 
-    // Active button styling for Tutor Navbar & Student-Tutor Navbar
+    // Active button styling (Emerald-Teal for Tutor & Student-Tutor World!)
     const curPage = activePage || (
       !document.getElementById('page-classroom')?.classList.contains('hidden') ? 'classroom'
       : !document.getElementById('page-upload')?.classList.contains('hidden') ? 'upload'
       : !document.getElementById('page-dashboard')?.classList.contains('hidden') ? 'dashboard'
       : 'library'
     );
-    const actCls = 'flex-1 sm:flex-initial min-w-0 justify-center flex flex-col sm:flex-row items-center gap-0.5 sm:gap-2 px-1.5 sm:px-3.5 py-1 sm:py-2 rounded-lg sm:rounded-xl text-[10px] sm:text-sm font-bold whitespace-nowrap transition-all duration-200 bg-indigo-600 text-white shadow-sm cursor-pointer';
-    const inactCls = 'flex-1 sm:flex-initial min-w-0 justify-center flex flex-col sm:flex-row items-center gap-0.5 sm:gap-2 px-1.5 sm:px-3.5 py-1 sm:py-2 rounded-lg sm:rounded-xl text-[10px] sm:text-sm font-bold whitespace-nowrap transition-all duration-200 bg-white text-slate-700 border border-slate-200/80 shadow-xs hover:text-indigo-600 cursor-pointer';
+    const actCls = 'flex-1 sm:flex-initial min-w-0 justify-center flex flex-col sm:flex-row items-center gap-0.5 sm:gap-2 px-1.5 sm:px-3.5 py-1 sm:py-2 rounded-lg sm:rounded-xl text-[10px] sm:text-sm font-bold whitespace-nowrap transition-all duration-200 bg-emerald-600 text-white shadow-sm cursor-pointer';
+    const inactCls = 'flex-1 sm:flex-initial min-w-0 justify-center flex flex-col sm:flex-row items-center gap-0.5 sm:gap-2 px-1.5 sm:px-3.5 py-1 sm:py-2 rounded-lg sm:rounded-xl text-[10px] sm:text-sm font-bold whitespace-nowrap transition-all duration-200 bg-white text-slate-700 border border-slate-200/80 shadow-xs hover:text-emerald-700 cursor-pointer';
 
     if (world === 'tutor') {
       const tHome = document.getElementById('tab-tutor-home');
@@ -20024,7 +20237,14 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     const rooms = _privateTutorState?.tutorRooms || [];
     const joined = _privateTutorState?.joinedRooms || [];
 
-    let html = '';
+    const appMode = getActiveAppMode();
+    let html = `
+      <!-- Mobile & Sidebar 2-World Mode Switcher -->
+      <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200 text-[11px] font-extrabold">
+        <button type="button" onclick="setAppWorldMode('public'); closeAppSidebar();" class="py-1.5 rounded-lg transition-all cursor-pointer ${appMode === 'public' ? 'bg-brand-600 text-white shadow-2xs' : 'text-slate-600'}">คลังกลาง</button>
+        <button type="button" onclick="setAppWorldMode('tutor'); closeAppSidebar();" class="py-1.5 rounded-lg transition-all cursor-pointer ${appMode === 'tutor' ? 'bg-emerald-600 text-white shadow-2xs' : 'text-slate-600'}">${isTutor ? 'Tutor' : 'ห้องเรียน'}</button>
+      </div>
+    `;
 
     if (isTutor) {
       html += `
@@ -20074,10 +20294,9 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         </div>
 
         <div class="space-y-1 pt-2 border-t border-slate-100">
-          <div class="px-2 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">โหมดส่วนตัว (คลังกลาง)</div>
-          <button type="button" onclick="switchPage('library'); closeAppSidebar();" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"><i data-lucide="book-open" class="w-4 h-4 text-slate-500"></i><span>คลังข้อสอบกลาง</span></button>
-          <button type="button" onclick="switchPage('dashboard'); closeAppSidebar();" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"><i data-lucide="bar-chart-3" class="w-4 h-4 text-slate-500"></i><span>สถิติส่วนตัวของฉัน</span></button>
-          <button type="button" onclick="switchPage('pricing'); closeAppSidebar();" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-amber-50 cursor-pointer"><i data-lucide="crown" class="w-4 h-4 text-amber-500"></i><span>แพ็กเกจทั้งหมด</span></button>
+          <div class="px-2 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">แพ็กเกจ &amp; โหมดส่วนตัว</div>
+          <button type="button" onclick="switchPage('pricing'); openPricingMode('tutor'); closeAppSidebar();" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 cursor-pointer"><i data-lucide="user-plus" class="w-4 h-4 text-emerald-600"></i><span>ซื้อที่นั่งเพิ่ม / อัปเกรดห้อง</span></button>
+          <button type="button" onclick="setAppWorldMode('public'); closeAppSidebar();" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"><i data-lucide="book-open" class="w-4 h-4 text-slate-500"></i><span>สลับไปคลังข้อสอบกลาง</span></button>
         </div>
       `;
     } else {
@@ -20100,10 +20319,9 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         </div>
 
         <div class="space-y-1 pt-2 border-t border-slate-100">
-          <div class="px-2 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">โหมดฝึกซ้อมทั่วไป</div>
-          <button type="button" onclick="switchPage('library'); closeAppSidebar();" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"><i data-lucide="book-open" class="w-4 h-4 text-slate-500"></i><span>คลังข้อสอบกลาง</span></button>
+          <div class="px-2 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">โหมดฝึกซ้อมคลังกลาง</div>
+          <button type="button" onclick="setAppWorldMode('public'); closeAppSidebar();" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"><i data-lucide="book-open" class="w-4 h-4 text-slate-500"></i><span>สลับไปคลังข้อสอบกลาง</span></button>
           <button type="button" onclick="switchPage('upload'); closeAppSidebar();" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"><i data-lucide="cloud-upload" class="w-4 h-4 text-slate-500"></i><span>นำเข้าไฟล์ส่วนตัว</span></button>
-          <button type="button" onclick="switchPage('pricing'); closeAppSidebar();" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-amber-50 cursor-pointer"><i data-lucide="crown" class="w-4 h-4 text-amber-500"></i><span>แพ็กเกจทั้งหมด</span></button>
         </div>
       `;
     }
@@ -20868,7 +21086,15 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         </div>`
       : '';
 
-    return homeBannersHtml + roomBar + folderBar + (filtered.length === 0
+    const tutorCreditName = joinedRooms?.[0]?.tutorName || unlocked?.[0]?.uploader?.name || '';
+    const proCreditBanner = tutorCreditName
+      ? `<div class="px-4 py-2.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-900 flex items-center justify-between gap-2">
+          <span class="flex items-center gap-1.5"><i data-lucide="award" class="w-4 h-4 text-emerald-600 shrink-0"></i><span>คุณได้รับสิทธิ์ <b>PRO ฟรี</b> จากห้องเรียน <b>${escapeHtml(tutorCreditName)}</b></span></span>
+          <button type="button" onclick="switchPage('dashboard')" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold cursor-pointer shrink-0">ดูจุดอ่อนรายโฟลเดอร์</button>
+        </div>`
+      : '';
+
+    return proCreditBanner + homeBannersHtml + roomBar + folderBar + (filtered.length === 0
       ? `<div class="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-dashed border-slate-300 text-center text-xs text-slate-500">ยังไม่มีชุดข้อสอบในห้องที่เลือก</div>`
       : `<div class="grid grid-cols-1 md:grid-cols-2 gap-3">
           ${filtered.map(b => {
@@ -20899,6 +21125,127 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         </div>`);
   }
 
+  // ============================================================================
+  // Student Folder-Based Weakness Stats & Wrong-Question Drill
+  // ============================================================================
+  function loadStudentFolderStats() {
+    const listEl = document.getElementById('tutor-folder-stats-list');
+    if (listEl) {
+      listEl.innerHTML = '<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-400">กำลังวิเคราะห์จุดอ่อนรายโฟลเดอร์...</div>';
+    }
+    google.script.run
+      .withSuccessHandler((res) => {
+        _studentFolderStatsCache = Array.isArray(res?.folders) ? res.folders : [];
+        renderStudentFolderStats();
+      })
+      .withFailureHandler((err) => {
+        if (listEl) {
+          listEl.innerHTML = `<div class="bg-rose-50 border border-rose-200 rounded-2xl p-4 text-xs text-rose-700 font-bold">${escapeHtml(err?.message || 'ไม่สามารถโหลดสถิติได้')}</div>`;
+        }
+      })
+      .getStudentFolderStats(currentUserProfile);
+  }
+
+  function renderStudentFolderStats() {
+    const listEl = document.getElementById('tutor-folder-stats-list');
+    if (!listEl) return;
+    const folders = _studentFolderStatsCache || [];
+    if (folders.length === 0) {
+      listEl.innerHTML = `
+        <div class="bg-white rounded-2xl border border-dashed border-emerald-300 p-8 text-center space-y-2">
+          <div class="text-sm font-extrabold text-slate-800">ยังไม่มีสถิติข้อสอบในห้องเรียนติวเตอร์</div>
+          <p class="text-xs text-slate-500">เข้าทำข้อสอบในห้องเรียนอย่างน้อย 1 ชุด แล้วระบบจะสรุปจุดอ่อนรายโฟลเดอร์และหัวข้อย่อยให้ทันที</p>
+          <button type="button" onclick="switchPage('classroom')" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold cursor-pointer">ไปหน้าห้องเรียน</button>
+        </div>`;
+      return;
+    }
+
+    listEl.innerHTML = folders.map((f, idx) => {
+      const pctDone = f.totalBatches > 0 ? Math.round((f.completedBatches / f.totalBatches) * 100) : 0;
+      const wrongCount = Array.isArray(f.wrongQuestionIds) ? f.wrongQuestionIds.length : 0;
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4 shadow-2xs">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <i data-lucide="folder" class="w-4 h-4 text-emerald-600"></i>
+                <h3 class="text-sm sm:text-base font-black text-slate-900">${escapeHtml(f.folderName)}</h3>
+                <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-extrabold">ทำแล้ว ${f.completedBatches}/${f.totalBatches} ชุด (${pctDone}%)</span>
+              </div>
+              <div class="text-xs text-slate-500 mt-1">คะแนนเฉลี่ยในโฟลเดอร์นี้: <b class="text-slate-900">${f.avgPercent}%</b></div>
+            </div>
+            ${wrongCount > 0
+              ? `<button type="button" onclick="startFolderWrongDrill(${idx})" class="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-extrabold cursor-pointer shrink-0 inline-flex items-center gap-1.5 shadow-xs">
+                  <i data-lucide="wrench" class="w-3.5 h-3.5"></i>
+                  <span>ซ่อมข้อที่ผิดในโฟลเดอร์นี้ (${wrongCount} ข้อ)</span>
+                </button>`
+              : '<span class="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold shrink-0">ไม่มีข้อผิดค้างในโฟลเดอร์นี้</span>'
+            }
+          </div>
+
+          <div class="space-y-2">
+            <div class="text-xs font-extrabold text-slate-700">จุดอ่อนแยกตามหัวข้อย่อย (รวมข้ามทุกชุดในโฟลเดอร์ • อ่อนสุด → แม่นสุด)</div>
+            ${(f.subCategoryStats || []).length === 0
+              ? '<div class="text-xs text-slate-400">ยังไม่มีข้อมูลการทำข้อสอบในโฟลเดอร์นี้</div>'
+              : f.subCategoryStats.map(s => {
+                  const barCls = s.accuracyPct < 50 ? 'bg-rose-500' : (s.accuracyPct < 75 ? 'bg-amber-500' : 'bg-emerald-500');
+                  return `
+                    <div class="space-y-1">
+                      <div class="flex items-center justify-between text-xs">
+                        <span class="font-bold text-slate-700 truncate pr-2">${escapeHtml(s.subCategory)}</span>
+                        <span class="font-extrabold shrink-0 ${s.accuracyPct < 50 ? 'text-rose-600' : 'text-slate-600'}">${s.accuracyPct}% (ผิด ${s.wrong}/${s.total})</span>
+                      </div>
+                      <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                        <div class="h-full ${barCls} rounded-full" style="width:${s.accuracyPct}%"></div>
+                      </div>
+                    </div>`;
+                }).join('')
+            }
+          </div>
+        </div>`;
+    }).join('');
+    if (window.lucide) lucide.createIcons();
+  }
+
+  function startFolderWrongDrill(folderIdx) {
+    const f = (_studentFolderStatsCache || [])[folderIdx];
+    const qIds = Array.isArray(f?.wrongQuestionIds) ? f.wrongQuestionIds.slice(0, 60) : [];
+    if (qIds.length === 0) return;
+
+    Swal.fire({ title: 'กำลังเตรียมชุดซ่อมข้อที่ผิด...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+    google.script.run
+      .withSuccessHandler((questions) => {
+        Swal.close();
+        if (!Array.isArray(questions) || questions.length === 0) {
+          Swal.fire('ไม่พบข้อสอบ', 'ข้อสอบบางข้ออาจถูกลบออกไปแล้ว', 'warning');
+          return;
+        }
+        const vBatchId = `VIRTUAL-FOLDER-${Date.now()}`;
+        if (typeof launchVirtualExam === 'function') {
+          launchVirtualExam(vBatchId, `ซ่อมข้อที่ผิด: ${f.folderName}`, 'ซ่อมข้อผิด', questions);
+        } else if (typeof restoreVirtualExamFromDraft === 'function') {
+          restoreVirtualExamFromDraft(vBatchId, {
+            batchName: `ซ่อมข้อที่ผิด: ${f.folderName}`,
+            batchCategory: f.folderName,
+            isVirtual: true,
+            answers: {},
+            currentIndex: 0,
+            elapsedSeconds: 0
+          }, questions);
+        }
+      })
+      .withFailureHandler((err) => {
+        Swal.fire('ไม่สามารถเริ่มชุดซ่อมได้', err?.message || 'เกิดข้อผิดพลาด', 'error');
+      })
+      .getQuestionsByIds(qIds);
+  }
+
+  window.getActiveAppMode = getActiveAppMode;
+  window.setAppWorldMode = setAppWorldMode;
+  window.applyWorldTheme = applyWorldTheme;
+  window.loadStudentFolderStats = loadStudentFolderStats;
+  window.renderStudentFolderStats = renderStudentFolderStats;
+  window.startFolderWrongDrill = startFolderWrongDrill;
   window.isTutorAccountRole = isTutorAccountRole;
   window.hasActiveTutorSubscription = hasActiveTutorSubscription;
   window.getUserWorldMode = getUserWorldMode;

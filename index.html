@@ -136,16 +136,22 @@
             <i data-lucide="menu" class="w-4 h-4 sm:w-5 sm:h-5"></i>
           </button>
           <div id="brand-logo" class="flex items-center space-x-1.5 sm:space-x-3 cursor-pointer shrink-0 group" onclick="handleLogoClick()">
-            <div class="bg-gradient-to-tr from-brand-700 via-brand-600 to-brand-500 text-white p-1.5 sm:p-2 rounded-xl shadow-md shadow-brand-500/25 flex items-center justify-center transition-transform group-hover:scale-105">
+            <div id="brand-logo-icon" class="bg-gradient-to-tr from-brand-700 via-brand-600 to-brand-500 text-white p-1.5 sm:p-2 rounded-xl shadow-md shadow-brand-500/25 flex items-center justify-center transition-all group-hover:scale-105">
               <i data-lucide="layers" class="w-4 h-4 sm:w-5 sm:h-5"></i>
             </div>
             <div>
               <div class="flex items-center gap-1.5">
-                <span class="text-base sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight">QuizSilo</span>
-                <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 11.12.19.45</span>
+                <span id="brand-logo-text" class="text-base sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight">QuizSilo</span>
+                <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 11.12.22.39</span>
               </div>
-              <span class="hidden sm:block text-[10px] text-slate-400 dark:text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
+              <span id="brand-logo-sub" class="hidden sm:block text-[10px] text-slate-400 dark:text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
             </div>
+          </div>
+
+          <!-- 2-World Mode Switcher (Desktop: next to Logo; Hidden for general users) -->
+          <div id="mode-switcher-wrap" class="hidden lg:inline-flex items-center p-0.5 rounded-xl bg-slate-100 border border-slate-200 text-[11px] font-extrabold ml-1 shrink-0">
+            <button type="button" id="btn-mode-public" onclick="setAppWorldMode('public')" class="px-2.5 py-1 rounded-lg bg-brand-600 text-white shadow-2xs transition-all cursor-pointer">คลังกลาง</button>
+            <button type="button" id="btn-mode-tutor" onclick="setAppWorldMode('tutor')" class="px-2.5 py-1 rounded-lg text-slate-600 hover:text-emerald-700 transition-all cursor-pointer">ห้องเรียน</button>
           </div>
         </div>
 
@@ -709,12 +715,12 @@
 
     <section id="page-classroom" class="hidden space-y-4 sm:space-y-5">
 
-  <!-- Smart Classroom Header (Zero-Emoji, Clean Mobile Layout) -->
-  <div id="classroom-hero-card" class="bg-gradient-to-br from-indigo-950 via-slate-900 to-indigo-900 text-white rounded-3xl border border-indigo-500/40 p-4 sm:p-6 shadow-lg">
+  <!-- Smart Classroom Header (Zero-Emoji, Emerald-Teal Tutor Theme) -->
+  <div id="classroom-hero-card" class="bg-gradient-to-br from-emerald-950 via-teal-900 to-slate-900 text-white rounded-3xl border border-emerald-500/40 p-4 sm:p-6 shadow-lg">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div class="space-y-1.5 min-w-0">
         <div class="flex items-center gap-2 flex-wrap">
-          <span id="classroom-role-pill" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-indigo-500/30 border border-indigo-400/50 text-indigo-100">
+          <span id="classroom-role-pill" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-400/20 border border-emerald-400/50 text-emerald-100">
             <i data-lucide="graduation-cap" class="w-3.5 h-3.5"></i>
             <span>ห้องเรียนติวเตอร์</span>
           </span>
@@ -724,7 +730,7 @@
           </span>
         </div>
         <h1 id="classroom-hero-title" class="text-lg sm:text-2xl font-black tracking-tight truncate">ห้องเรียน &amp; คลังข้อสอบส่วนตัว</h1>
-        <p id="classroom-hero-subtitle" class="text-xs sm:text-sm text-indigo-100/80 leading-snug">
+        <p id="classroom-hero-subtitle" class="text-xs sm:text-sm text-emerald-100/80 leading-snug">
           พื้นที่แยกขาดจากคลังกลาง 100% สำหรับติวเตอร์จัดคอร์สและนักเรียนทำข้อสอบพิเศษ
         </p>
       </div>
@@ -1654,6 +1660,29 @@
     <!-- ================= หน้าที่ 5: My Dashboard (แดชบอร์ดสถิติส่วนบุคคล) ================= -->
 <section id="page-dashboard" class="hidden space-y-3 sm:space-y-5">
 
+  <!-- Tutor / Classroom Mode: Folder-Based Student Weakness Stats (Emerald-Teal Theme) -->
+  <div id="tutor-folder-stats-view" class="hidden space-y-4">
+    <div class="bg-gradient-to-br from-emerald-950 via-teal-900 to-slate-900 text-white rounded-3xl border border-emerald-500/40 p-4 sm:p-6 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="space-y-1">
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-400/40 text-emerald-200 text-[11px] font-extrabold">
+          <i data-lucide="folder-kanban" class="w-3.5 h-3.5"></i>
+          <span>สถิติห้องเรียนติวเตอร์ (แยกจากคลังกลาง 100%)</span>
+        </span>
+        <h2 class="text-lg sm:text-xl font-black">วิเคราะห์จุดอ่อนรายโฟลเดอร์คอร์สเรียน</h2>
+        <p class="text-xs text-emerald-100/80">สรุปความคืบหน้าและจัดอันดับหัวข้อย่อยที่อ่อนที่สุดข้ามทุกชุดในโฟลเดอร์ พร้อมซ่อมข้อที่ผิดทันที</p>
+      </div>
+      <button type="button" onclick="loadStudentFolderStats()" class="px-3.5 py-2 bg-white/10 hover:bg-white/20 border border-white/20 text-white rounded-xl text-xs font-bold cursor-pointer shrink-0">
+        รีเฟรชสถิติ
+      </button>
+    </div>
+    <div id="tutor-folder-stats-list" class="space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-400">กำลังวิเคราะห์จุดอ่อนในห้องเรียน...</div>
+    </div>
+  </div>
+
+  <!-- Public Mode: Pool-Based 6-Axis Radar & Readiness Goal Dashboard -->
+  <div id="public-dashboard-body" class="space-y-3 sm:space-y-5">
+
   <!-- Guest Quota & Login Encouragement Banner -->
   <div id="dash-guest-quota-banner" class="hidden p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-amber-50 via-orange-50/80 to-amber-50 border border-amber-200/90 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5 shadow-xs">
     <div class="flex items-start sm:items-center gap-3.5">
@@ -2167,6 +2196,8 @@
       </div>
     </div>
   </div>
+
+  </div><!-- /#public-dashboard-body -->
 
 </section>
 
@@ -3530,16 +3561,19 @@
 <section id="page-pricing" class="hidden space-y-6 sm:space-y-8 pb-12 max-w-5xl mx-auto">
 
   <!-- Top Action Bar -->
-  <div class="flex items-center justify-between gap-2 pb-1">
-    <button type="button" onclick="switchPage('library')" class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200/90 text-slate-700 rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer group">
+  <div class="flex flex-wrap items-center justify-between gap-2 pb-1">
+    <button type="button" onclick="switchPage(typeof getActiveAppMode === 'function' && getActiveAppMode() === 'tutor' ? 'classroom' : 'library')" class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200/90 text-slate-700 rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer group">
       <i data-lucide="arrow-left" class="w-4 h-4 transition-transform group-hover:-translate-x-0.5"></i>
-      <span>ย้อนกลับไปคลังข้อสอบ</span>
+      <span>ย้อนกลับ</span>
     </button>
-    <span class="inline-flex items-center gap-1.5 text-[11px] font-extrabold px-3 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
-      <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-600"></i>
-      <span>โปรโมชั่นเตรียมสอบรอบนี้</span>
-    </span>
+    <div class="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold">
+      <button type="button" id="btn-pricing-mode-user" onclick="openPricingMode('user')" class="px-3 py-1.5 rounded-lg bg-white text-brand-700 shadow-2xs cursor-pointer transition-all">สำหรับผู้เตรียมสอบ</button>
+      <button type="button" id="btn-pricing-mode-tutor" onclick="openPricingMode('tutor')" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-emerald-700 cursor-pointer transition-all">สำหรับติวเตอร์</button>
+    </div>
   </div>
+
+  <!-- ================= VIEW A: GENERAL USER B2C PRICING ================= -->
+  <div id="pricing-view-user" class="space-y-6 sm:space-y-8">
 
   <!-- Hero Header -->
   <div class="text-center space-y-2.5 px-2">
@@ -3812,88 +3846,6 @@
     </div>
   </div>
 
-  <!-- Tutor B2B Packages (6 เดือน) -->
-  <div id="pricing-tutor-section" class="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white rounded-3xl border border-indigo-500/40 shadow-xl p-5 sm:p-7 space-y-5">
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-      <div class="space-y-1">
-        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/40 text-indigo-200 text-[11px] font-extrabold">
-          <i data-lucide="graduation-cap" class="w-3.5 h-3.5"></i>
-          <span>สำหรับติวเตอร์ / สถาบันกวดวิชา (สัญญา 6 เดือน)</span>
-        </div>
-        <h3 class="text-lg sm:text-xl font-black text-white">แพ็กเกจห้องเรียนติวเตอร์ (Tutor Classroom)</h3>
-        <p class="text-xs text-slate-300">
-          อัปโหลดข้อสอบส่วนตัวทุกวิชา (ก.พ., ท้องถิ่น, A-Level, ครูผู้ช่วย) • แจกรหัสเข้าห้อง • เช็กจุดอ่อนนักเรียนรายข้อ
-        </p>
-      </div>
-      <span class="self-start sm:self-center shrink-0 px-3 py-1 rounded-full bg-amber-400/20 border border-amber-400/40 text-amber-200 text-[11px] font-extrabold">
-        แอดมินตรวจสลิป &amp; เปิดสิทธิ์ไว
-      </span>
-    </div>
-
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-      <!-- Tutor Basic -->
-      <div class="bg-white/10 backdrop-blur-md rounded-2xl border border-white/15 p-5 flex flex-col justify-between gap-4">
-        <div class="space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-base font-black text-white flex items-center gap-1.5"><i data-lucide="book-open" class="w-4 h-4 text-sky-300"></i> Tutor Basic</span>
-            <span class="px-2.5 py-0.5 rounded-full bg-sky-400/20 text-sky-200 border border-sky-400/30 text-[11px] font-bold">นักเรียนใช้ Free</span>
-          </div>
-          <div>
-            <label class="block text-[11px] font-bold text-slate-300 mb-1">เลือกขนาดห้องเรียน (6 เดือน)</label>
-            <select id="pricing-tutor-basic-select" onchange="updateTutorPricingCard('basic')" class="w-full px-3 py-2 bg-slate-900/90 border border-white/20 rounded-xl text-xs font-bold text-white focus:outline-none focus:border-sky-400 cursor-pointer">
-              <option value="tutor_basic_s" data-price="฿790" data-files="100 ไฟล์ / 10,000 ข้อ" data-seats="สูงสุด 30 คน">ห้องเล็ก (≤ 30 คน) — ฿790</option>
-              <option value="tutor_basic_m" data-price="฿1,490" data-files="200 ไฟล์ / 20,000 ข้อ" data-seats="สูงสุด 80 คน">ห้องกลาง (≤ 80 คน) — ฿1,490</option>
-              <option value="tutor_basic_l" data-price="฿2,490" data-files="400 ไฟล์ / 40,000 ข้อ" data-seats="สูงสุด 200 คน">ห้องใหญ่ (≤ 200 คน) — ฿2,490</option>
-            </select>
-          </div>
-          <div class="flex items-baseline gap-2">
-            <span id="pricing-tutor-basic-price" class="text-3xl font-black text-white">฿790</span>
-            <span class="text-xs text-slate-300">/ 180 วัน</span>
-          </div>
-          <ul class="space-y-1.5 text-xs text-slate-200">
-            <li>✓ อัปโหลดคลังส่วนตัว <b id="pricing-tutor-basic-files">100 ไฟล์ / 10,000 ข้อ</b></li>
-            <li>✓ รองรับนักเรียนเข้าห้อง <b id="pricing-tutor-basic-seats">สูงสุด 30 คน</b></li>
-            <li>✓ นักเรียนทำชุดข้อสอบติวเตอร์ได้ (โควตา Free 50 ข้อ/วัน)</li>
-          </ul>
-        </div>
-        <button type="button" onclick="handleSelectPricingPlan(document.getElementById('pricing-tutor-basic-select')?.value || 'tutor_basic_s')" class="w-full py-2.5 px-4 bg-white hover:bg-slate-100 text-slate-900 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer">
-          สมัคร Tutor Basic
-        </button>
-      </div>
-
-      <!-- Tutor Premium -->
-      <div class="bg-gradient-to-b from-amber-500/20 to-indigo-500/15 backdrop-blur-md rounded-2xl border-2 border-amber-400/80 p-5 flex flex-col justify-between gap-4">
-        <div class="space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-base font-black text-amber-200 flex items-center gap-1.5"><i data-lucide="school" class="w-4 h-4 text-amber-300"></i> Tutor Premium</span>
-            <span class="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[11px] font-black">เด็กได้ PRO ทุกคน!</span>
-          </div>
-          <div>
-            <label class="block text-[11px] font-bold text-amber-100 mb-1">เลือกขนาดห้องเรียน (6 เดือน)</label>
-            <select id="pricing-tutor-pro-select" onchange="updateTutorPricingCard('pro')" class="w-full px-3 py-2 bg-slate-900/90 border border-amber-400/50 rounded-xl text-xs font-bold text-white focus:outline-none focus:border-amber-300 cursor-pointer">
-              <option value="tutor_pro_s" data-price="฿3,990" data-avg="~฿133/คน" data-files="100 ไฟล์ / 10,000 ข้อ" data-seats="สูงสุด 30 คน">ห้องเล็ก (≤ 30 คน) — ฿3,990</option>
-              <option value="tutor_pro_m" data-price="฿8,990" data-avg="~฿112/คน" data-files="200 ไฟล์ / 20,000 ข้อ" data-seats="สูงสุด 80 คน">ห้องกลาง (≤ 80 คน) — ฿8,990</option>
-              <option value="tutor_pro_l" data-price="฿17,900" data-avg="~฿89/คน" data-files="400 ไฟล์ / 40,000 ข้อ" data-seats="สูงสุด 200 คน">ห้องใหญ่ (≤ 200 คน) — ฿17,900</option>
-            </select>
-          </div>
-          <div class="flex items-baseline gap-2 flex-wrap">
-            <span id="pricing-tutor-pro-price" class="text-3xl font-black text-amber-300">฿3,990</span>
-            <span class="text-xs text-slate-200">/ 180 วัน</span>
-            <span id="pricing-tutor-pro-avg" class="px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-200 text-[11px] font-bold">เฉลี่ย ~฿133/คน</span>
-          </div>
-          <ul class="space-y-1.5 text-xs text-slate-100">
-            <li>✓ นักเรียนทุกคนที่กรอกรหัส <b class="text-amber-300">ได้สิทธิ์ PRO 6 เดือนเต็ม</b></li>
-            <li>✓ ทำข้อสอบ + เฉลย AI Perplexity มีอ้างอิงไม่จำกัด</li>
-            <li>✓ อัปโหลด <b id="pricing-tutor-pro-files">100 ไฟล์ / 10,000 ข้อ</b> • <b id="pricing-tutor-pro-seats">สูงสุด 30 คน</b></li>
-          </ul>
-        </div>
-        <button type="button" onclick="handleSelectPricingPlan(document.getElementById('pricing-tutor-pro-select')?.value || 'tutor_pro_s')" class="w-full py-2.5 px-4 bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-slate-950 rounded-xl text-xs sm:text-sm font-black shadow-lg transition-all cursor-pointer">
-          สมัคร Tutor Premium
-        </button>
-      </div>
-    </div>
-  </div>
-
   <!-- Free Plan Compact Strip -->
   <div class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
     <div class="space-y-1">
@@ -3973,6 +3925,96 @@
         </tbody>
       </table>
     </div>
+  </div>
+
+  <!-- Close VIEW A: User Pricing -->
+  </div>
+
+  <!-- ================= VIEW B: TUTOR PREMIUM ONLY PRICING ================= -->
+  <div id="pricing-view-tutor" class="hidden space-y-5">
+
+    <!-- Tutor Hero (Emerald-Teal Theme) -->
+    <div class="bg-gradient-to-br from-emerald-950 via-teal-900 to-slate-900 text-white rounded-3xl border border-emerald-500/40 p-5 sm:p-7 space-y-2 shadow-lg">
+      <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-400/20 border border-emerald-400/40 text-emerald-200 text-xs font-extrabold">
+        <i data-lucide="graduation-cap" class="w-3.5 h-3.5"></i>
+        <span>QuizSilo for Tutors • แถมสิทธิ์ PRO ให้นักเรียนทุกคน 100%</span>
+      </div>
+      <h1 class="text-xl sm:text-2xl font-black tracking-tight">แพ็กเกจห้องเรียนติวเตอร์ (Tutor Premium)</h1>
+      <p class="text-xs sm:text-sm text-emerald-100/80 leading-relaxed max-w-2xl">
+        นักเรียนทุกคนที่กรอกคีย์เข้าห้องของคุณได้รับสิทธิ์ PRO ทันที (ทำข้อสอบไม่จำกัด + เฉลย AI อ้างอิงกฎหมาย/เนื้อหาจริง) ไม่มีปุ่มขายของกวนใจในห้องเรียน
+      </p>
+    </div>
+
+    <!-- Tier 1: Free Trial 14 Days (Instant Auto-Activate) -->
+    <div class="bg-white rounded-2xl border-2 border-emerald-500/60 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+      <div class="space-y-1">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-extrabold">ฟรี ฿0 • ไม่ต้องผูกบัตร</span>
+          <span class="text-sm sm:text-base font-black text-slate-900">ทดลองเปิดห้องเรียนฟรี 14 วัน</span>
+        </div>
+        <p class="text-xs text-slate-600">
+          รองรับนักเรียนสูงสุด 5 คน • อัปโหลดไฟล์ PDF/TXT ได้ 5 ไฟล์ • ทดลองวิเคราะห์จุดอ่อนรายข้อครบทุกฟีเจอร์ (เปิดสิทธิ์อัตโนมัติ 1 ครั้ง/บัญชี)
+        </p>
+      </div>
+      <button type="button" id="btn-activate-tutor-trial" onclick="activateTutorFreeTrial()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold cursor-pointer shrink-0 shadow-sm transition-all">
+        เริ่มทดลองฟรี 14 วัน
+      </button>
+    </div>
+
+    <!-- Tier 2: Room Packages (1M / 3M / 6M Toggle + 4 Room Sizes) -->
+    <div class="bg-white rounded-3xl border border-slate-200/90 p-4 sm:p-6 space-y-5 shadow-xs">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-black text-slate-900">แพ็กเกจเหมาตามขนาดห้อง (โปรโมชั่นเปิดตัว)</h2>
+          <p class="text-xs text-slate-500">1 ห้องหลัก + สร้างห้องย่อยได้ 3 ห้อง • นับนักเรียนไม่ซ้ำไอดี • เด็กทุกคนได้สิทธิ์ PRO</p>
+        </div>
+        <div class="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold self-start sm:self-auto">
+          <button type="button" id="tutor-dur-1m" onclick="setTutorPricingDuration('1m')" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white cursor-pointer transition-all">1 เดือน</button>
+          <button type="button" id="tutor-dur-3m" onclick="setTutorPricingDuration('3m')" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-emerald-700 cursor-pointer transition-all">3 เดือน</button>
+          <button type="button" id="tutor-dur-6m" onclick="setTutorPricingDuration('6m')" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-emerald-700 cursor-pointer transition-all">6 เดือน (คุ้มสุด)</button>
+        </div>
+      </div>
+
+      <div id="tutor-pricing-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
+    </div>
+
+    <!-- Tier 3: Pay-per-Seat (Decoy + Flexible Top-up) -->
+    <div class="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 space-y-4 shadow-xs">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-xs font-extrabold">จ่ายรายหัว / ซื้อที่นั่งเพิ่ม</span>
+            <h3 class="text-sm sm:text-base font-black text-slate-900">Pay-per-Seat (฿89 / คน / 30 วัน)</h3>
+          </div>
+          <p class="text-xs text-slate-500">
+            เหมาะสำหรับคลาส 1–4 คน หรือซื้อที่นั่งเพิ่มจากแพ็กเกจเดิมทีละคนโดยไม่ต้องอัปเกรดทั้งห้อง
+          </p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" onclick="stepTutorSeatTopup(-1)" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 font-black text-base cursor-pointer">-</button>
+          <div class="px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-extrabold min-w-[82px] text-center text-slate-800">
+            <span id="tutor-seat-count">3</span> ที่นั่ง
+          </div>
+          <button type="button" onclick="stepTutorSeatTopup(1)" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 font-black text-base cursor-pointer">+</button>
+        </div>
+      </div>
+
+      <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="space-y-1">
+          <div class="text-sm font-black text-slate-900">
+            ยอดรวม: <span id="tutor-seat-total-price" class="text-emerald-700">฿267</span>
+            <span class="text-xs font-normal text-slate-500">(เฉลี่ย ฿89/คน • 30 วัน)</span>
+          </div>
+          <div id="tutor-seat-decoy-hint" class="text-xs text-slate-500">
+            ประหยัดกว่าเหมาสำหรับคลาส 1–4 คน (เฉลี่ย ฿89/คน)
+          </div>
+        </div>
+        <button type="button" id="btn-tutor-buy-seats" onclick="openTutorSeatCheckout()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer shrink-0">
+          ซื้อ 3 ที่นั่ง — ฿267
+        </button>
+      </div>
+    </div>
+
   </div>
 
   <!-- 5-Majors Transparency Disclosure -->
@@ -4920,8 +4962,8 @@
 
   <!-- รวมไฟล์ JavaScript -->
   
-  <script src="/supabase-adapter.js?v=11.12.19.45"></script>
-  <script src="/app-bundle.js?v=11.12.19.45"></script>
+  <script src="/supabase-adapter.js?v=11.12.22.39"></script>
+  <script src="/app-bundle.js?v=11.12.22.39"></script>
 
 
 </body>

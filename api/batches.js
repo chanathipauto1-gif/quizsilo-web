@@ -1094,7 +1094,8 @@ async function handleRedeemBatchCode(req, res, body) {
         }
       }
 
-      if (tutorActive && tutorSub.tutor_grants_pro && tutorSub.expires_at) {
+      // Tutor Premium Only: ALL active Tutor plans grant PRO automatically to joined students
+    if (tutorActive && tutorSub.expires_at) {
         // Grant student PRO up to tutor's expiration date (only if student doesn't already have a longer paid sub)
         const stSubRes = await fetch(
           `${SUPABASE_URL}/rest/v1/user_subscriptions?user_id=eq.${encodeURIComponent(userId)}&select=status,expires_at,plan_code&limit=1`,
@@ -1750,7 +1751,8 @@ async function handleJoinRoomCode(req, res, body) {
       }
     }
 
-    if (tutorActive && tutorSub.tutor_grants_pro && tutorSub.expires_at) {
+    // Tutor Premium Only: ALL active Tutor plans grant PRO automatically to joined students
+    if (tutorActive && tutorSub.expires_at) {
       const stSubRes = await fetch(`${SUPABASE_URL}/rest/v1/user_subscriptions?user_id=eq.${encodeURIComponent(userId)}&select=status,expires_at&limit=1`, { headers: readHeaders });
       const stSubList = stSubRes.ok ? await stSubRes.json() : [];
       const stSub = Array.isArray(stSubList) && stSubList[0] ? stSubList[0] : null;
@@ -1871,6 +1873,139 @@ async function handleUpdateBatchRooms(req, res, body) {
   }
 }
 
+async function handleStudentFolderStats(req, res) {
+  const headers = getHeaders(false);
+  res.setHeader('Cache-Control', 'private, no-store');
+
+  let userId = '';
+  if (req.query && req.query.userId) userId = String(req.query.userId).trim();
+  else if (req.url && req.url.includes('?')) {
+    try {
+      const u = new URL(req.url, 'http://localhost');
+      userId = String(u.searchParams.get('userId') || '').trim();
+    } catch {}
+  }
+
+  if (!userId || userId.startsWith('guest_')) {
+    return res.status(200).json({ success: true, folders: [] });
+  }
+
+  try {
+    const [memRes, attRes] = await Promise.all([
+      fetch(`${SUPABASE_URL}/rest/v1/tutor_room_members?student_user_id=eq.${encodeURIComponent(userId)}&select=room_id,tutor_user_id`, { headers }),
+      fetch(`${SUPABASE_URL}/rest/v1/exam_attempts?user_id=eq.${encodeURIComponent(userId)}&select=batch_id,score,total_questions,percent,answers_json,created_at&order=created_at.desc`, { headers })
+    ]);
+
+    const memRows = memRes.ok ? await memRes.json() : [];
+    const attempts = attRes.ok ? await attRes.json() : [];
+    const roomIds = [...new Set((Array.isArray(memRows) ? memRows : []).map(m => m.room_id).filter(Boolean))];
+
+    if (roomIds.length === 0) {
+      return res.status(200).json({ success: true, folders: [] });
+    }
+
+    const ovFilter = `{${roomIds.join(',')}}`;
+    const bRes = await fetch(
+      `${SUPABASE_URL}/rest/v1/batches?room_ids=ov.${encodeURIComponent(ovFilter)}&visibility=neq.public&is_verified=eq.true&select=id,batch_name,personal_folder,total_questions,user_id`,
+      { headers }
+    );
+    const batches = bRes.ok ? await bRes.json() : [];
+    if (!Array.isArray(batches) || batches.length === 0) {
+      return res.status(200).json({ success: true, folders: [] });
+    }
+
+    const batchIds = batches.map(b => b.id).filter(Boolean);
+    const bIdFilter = batchIds.map(id => encodeURIComponent(id)).join(',');
+    const qRes = await fetch(
+      `${SUPABASE_URL}/rest/v1/questions?batch_id=in.(${bIdFilter})&select=id,batch_id,question_no,sub_category`,
+      { headers }
+    );
+    const qRows = qRes.ok ? await qRes.json() : [];
+    const qById = new Map();
+    const qByBatchNo = new Map();
+    (Array.isArray(qRows) ? qRows : []).forEach(q => {
+      if (q.id) qById.set(q.id, q);
+      if (q.batch_id && q.question_no != null) qByBatchNo.set(`${q.batch_id}#${q.question_no}`, q);
+    });
+
+    // Latest attempt per batch for this student
+    const latestAttByBatch = new Map();
+    (Array.isArray(attempts) ? attempts : []).forEach(a => {
+      if (a.batch_id && !latestAttByBatch.has(a.batch_id)) {
+        latestAttByBatch.set(a.batch_id, a);
+      }
+    });
+
+    const folderMap = new Map();
+    batches.forEach(b => {
+      const fName = String(b.personal_folder || '').trim() || 'ชุดข้อสอบทั่วไป (ไม่มีโฟลเดอร์)';
+      const f = folderMap.get(fName) || {
+        folderName: fName,
+        totalBatches: 0,
+        completedBatches: 0,
+        pctSum: 0,
+        subMap: new Map(),
+        wrongQuestionIds: new Set(),
+        batches: []
+      };
+      f.totalBatches += 1;
+      const att = latestAttByBatch.get(b.id) || null;
+      f.batches.push({
+        batchId: b.id,
+        batchName: b.batch_name,
+        totalQuestions: Number(b.total_questions || 0),
+        done: Boolean(att),
+        percent: att ? Math.round(Number(att.percent || 0) * 10) / 10 : null
+      });
+
+      if (att) {
+        f.completedBatches += 1;
+        f.pctSum += Number(att.percent || 0);
+        let arr = att.answers_json;
+        if (typeof arr === 'string') {
+          try { arr = JSON.parse(arr); } catch { arr = []; }
+        }
+        if (Array.isArray(arr)) {
+          arr.forEach(it => {
+            if (!it) return;
+            const qObj = (it.questionId && qById.get(it.questionId)) || (it.row != null && qByBatchNo.get(`${b.id}#${it.row}`)) || null;
+            const subCat = String(it.subCategory || qObj?.sub_category || 'ทั่วไป').trim() || 'ทั่วไป';
+            const sAgg = f.subMap.get(subCat) || { subCategory: subCat, total: 0, wrong: 0 };
+            sAgg.total += 1;
+            if (!it.isCorrect) {
+              sAgg.wrong += 1;
+              const qid = qObj?.id || it.questionId;
+              if (qid) f.wrongQuestionIds.add(qid);
+            }
+            f.subMap.set(subCat, sAgg);
+          });
+        }
+      }
+      folderMap.set(fName, f);
+    });
+
+    const folders = [...folderMap.values()].map(f => ({
+      folderName: f.folderName,
+      totalBatches: f.totalBatches,
+      completedBatches: f.completedBatches,
+      avgPercent: f.completedBatches > 0 ? Math.round((f.pctSum / f.completedBatches) * 10) / 10 : 0,
+      subCategoryStats: [...f.subMap.values()]
+        .map(s => ({
+          ...s,
+          accuracyPct: s.total > 0 ? Math.round(((s.total - s.wrong) / s.total) * 100) : 0
+        }))
+        .sort((a, b) => a.accuracyPct - b.accuracyPct),
+      wrongQuestionIds: [...f.wrongQuestionIds],
+      batches: f.batches
+    }));
+
+    return res.status(200).json({ success: true, folders });
+  } catch (err) {
+    console.error('student_folder_stats error:', err);
+    return res.status(500).json({ success: false, error: err.message });
+  }
+}
+
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -1898,6 +2033,7 @@ module.exports = async function handler(req, res) {
   if (op === 'join_room_code') return handleJoinRoomCode(req, res, body);
   if (op === 'approve_room_members') return handleApproveRoomMembers(req, res, body);
   if (op === 'update_batch_rooms') return handleUpdateBatchRooms(req, res, body);
+  if (op === 'student_folder_stats') return handleStudentFolderStats(req, res);
 
   return res.status(400).json({ success: false, error: `Invalid or missing op parameter: "${op}"` });
 };

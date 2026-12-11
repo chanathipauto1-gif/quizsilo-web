@@ -18,18 +18,49 @@ const RECEIVER_NAME = process.env.PROMPTPAY_RECEIVER_NAME || 'นายชนา
 const RECEIVER_BANK = process.env.PROMPTPAY_RECEIVER_BANK || 'ธนาคารไทยพาณิชย์ (SCB)';
 const RECEIVER_KEYWORDS = ['ชนาธิป', 'สารีผล', 'CHANATHIP', 'SAREEPHOL', '0963926516', '6516'];
 
+const TUTOR_SEAT_PLANS = {};
+for (let s = 1; s <= 10; s++) {
+  TUTOR_SEAT_PLANS[`tutor_seat_${s}`] = {
+    code: `tutor_seat_${s}`,
+    name: `Pay-per-Seat เพิ่ม ${s} ที่นั่ง (30 วัน)`,
+    baseAmount: s * 89,
+    days: 30,
+    maxFiles: 30,
+    maxQuestions: 3000,
+    isTeam: false,
+    seats: 1,
+    isTutor: true,
+    isSeatTopup: true,
+    addSeats: s,
+    maxStudents: s,
+    grantsPro: true
+  };
+}
+
 const PLANS = Object.freeze({
   '1m': { code: '1m', name: 'แพ็กเกจโค้งสั้น 1 เดือน', baseAmount: 99, days: 30, maxFiles: 5, maxQuestions: 500, isTeam: false, seats: 1 },
   '3m': { code: '3m', name: 'แพ็กเกจติวเข้ม 3 เดือน', baseAmount: 219, days: 90, maxFiles: 15, maxQuestions: 1500, isTeam: false, seats: 1 },
   '6m': { code: '6m', name: 'แพ็กเกจสอบรอบนี้ 6 เดือน (โปรฯ)', baseAmount: 299, days: 180, maxFiles: 40, maxQuestions: 4000, isTeam: false, seats: 1 },
   'duo_6m': { code: 'duo_6m', name: 'แพ็กเกจคู่หู 2 คน (6 เดือน)', baseAmount: 498, days: 180, maxFiles: 40, maxQuestions: 4000, isTeam: true, seats: 2 },
   'squad5_6m': { code: 'squad5_6m', name: 'แพ็กเกจยกแก๊ง 5 คน (6 เดือน)', baseAmount: 995, days: 180, maxFiles: 40, maxQuestions: 4000, isTeam: true, seats: 5 },
-  'tutor_basic_s': { code: 'tutor_basic_s', name: 'Tutor Basic ห้องเล็ก (≤30 คน / 6 เดือน)', baseAmount: 790, days: 180, maxFiles: 100, maxQuestions: 10000, isTeam: false, seats: 1, isTutor: true, maxStudents: 30, grantsPro: false },
-  'tutor_basic_m': { code: 'tutor_basic_m', name: 'Tutor Basic ห้องกลาง (≤80 คน / 6 เดือน)', baseAmount: 1490, days: 180, maxFiles: 200, maxQuestions: 20000, isTeam: false, seats: 1, isTutor: true, maxStudents: 80, grantsPro: false },
-  'tutor_basic_l': { code: 'tutor_basic_l', name: 'Tutor Basic ห้องใหญ่ (≤200 คน / 6 เดือน)', baseAmount: 2490, days: 180, maxFiles: 400, maxQuestions: 40000, isTeam: false, seats: 1, isTutor: true, maxStudents: 200, grantsPro: false },
-  'tutor_pro_s': { code: 'tutor_pro_s', name: 'Tutor Premium ห้องเล็ก (≤30 คน / 6 เดือน)', baseAmount: 3990, days: 180, maxFiles: 100, maxQuestions: 10000, isTeam: false, seats: 1, isTutor: true, maxStudents: 30, grantsPro: true },
-  'tutor_pro_m': { code: 'tutor_pro_m', name: 'Tutor Premium ห้องกลาง (≤80 คน / 6 เดือน)', baseAmount: 8990, days: 180, maxFiles: 200, maxQuestions: 20000, isTeam: false, seats: 1, isTutor: true, maxStudents: 80, grantsPro: true },
-  'tutor_pro_l': { code: 'tutor_pro_l', name: 'Tutor Premium ห้องใหญ่ (≤200 คน / 6 เดือน)', baseAmount: 17900, days: 180, maxFiles: 400, maxQuestions: 40000, isTeam: false, seats: 1, isTutor: true, maxStudents: 200, grantsPro: true }
+  // Tutor Premium Only (1M / 3M / 6M)
+  'tutor_starter_1m': { code: 'tutor_starter_1m', name: 'Tutor Starter ≤10 คน (1 เดือน)', baseAmount: 445, days: 30, maxFiles: 30, maxQuestions: 3000, isTeam: false, seats: 1, isTutor: true, maxStudents: 10, grantsPro: true },
+  'tutor_starter_3m': { code: 'tutor_starter_3m', name: 'Tutor Starter ≤10 คน (3 เดือน)', baseAmount: 1190, days: 90, maxFiles: 60, maxQuestions: 6000, isTeam: false, seats: 1, isTutor: true, maxStudents: 10, grantsPro: true },
+  'tutor_starter_6m': { code: 'tutor_starter_6m', name: 'Tutor Starter ≤10 คน (6 เดือน)', baseAmount: 1690, days: 180, maxFiles: 100, maxQuestions: 10000, isTeam: false, seats: 1, isTutor: true, maxStudents: 10, grantsPro: true },
+  'tutor_small_1m': { code: 'tutor_small_1m', name: 'Tutor Small ≤30 คน (1 เดือน)', baseAmount: 1190, days: 30, maxFiles: 50, maxQuestions: 5000, isTeam: false, seats: 1, isTutor: true, maxStudents: 30, grantsPro: true },
+  'tutor_small_3m': { code: 'tutor_small_3m', name: 'Tutor Small ≤30 คน (3 เดือน)', baseAmount: 2690, days: 90, maxFiles: 100, maxQuestions: 10000, isTeam: false, seats: 1, isTutor: true, maxStudents: 30, grantsPro: true },
+  'tutor_small_6m': { code: 'tutor_small_6m', name: 'Tutor Small ≤30 คน (6 เดือน)', baseAmount: 3590, days: 180, maxFiles: 150, maxQuestions: 15000, isTeam: false, seats: 1, isTutor: true, maxStudents: 30, grantsPro: true },
+  'tutor_medium_1m': { code: 'tutor_medium_1m', name: 'Tutor Medium ≤80 คน (1 เดือน)', baseAmount: 2790, days: 30, maxFiles: 100, maxQuestions: 10000, isTeam: false, seats: 1, isTutor: true, maxStudents: 80, grantsPro: true },
+  'tutor_medium_3m': { code: 'tutor_medium_3m', name: 'Tutor Medium ≤80 คน (3 เดือน)', baseAmount: 6390, days: 90, maxFiles: 200, maxQuestions: 20000, isTeam: false, seats: 1, isTutor: true, maxStudents: 80, grantsPro: true },
+  'tutor_medium_6m': { code: 'tutor_medium_6m', name: 'Tutor Medium ≤80 คน (6 เดือน)', baseAmount: 7990, days: 180, maxFiles: 300, maxQuestions: 30000, isTeam: false, seats: 1, isTutor: true, maxStudents: 80, grantsPro: true },
+  'tutor_large_1m': { code: 'tutor_large_1m', name: 'Tutor Large ≤200 คน (1 เดือน)', baseAmount: 5900, days: 30, maxFiles: 200, maxQuestions: 20000, isTeam: false, seats: 1, isTutor: true, maxStudents: 200, grantsPro: true },
+  'tutor_large_3m': { code: 'tutor_large_3m', name: 'Tutor Large ≤200 คน (3 เดือน)', baseAmount: 13900, days: 90, maxFiles: 300, maxQuestions: 30000, isTeam: false, seats: 1, isTutor: true, maxStudents: 200, grantsPro: true },
+  'tutor_large_6m': { code: 'tutor_large_6m', name: 'Tutor Large ≤200 คน (6 เดือน)', baseAmount: 16900, days: 180, maxFiles: 500, maxQuestions: 50000, isTeam: false, seats: 1, isTutor: true, maxStudents: 200, grantsPro: true },
+  // Legacy aliases for backward compatibility
+  'tutor_pro_s': { code: 'tutor_pro_s', name: 'Tutor Small ≤30 คน (6 เดือน)', baseAmount: 3590, days: 180, maxFiles: 150, maxQuestions: 15000, isTeam: false, seats: 1, isTutor: true, maxStudents: 30, grantsPro: true },
+  'tutor_pro_m': { code: 'tutor_pro_m', name: 'Tutor Medium ≤80 คน (6 เดือน)', baseAmount: 7990, days: 180, maxFiles: 300, maxQuestions: 30000, isTeam: false, seats: 1, isTutor: true, maxStudents: 80, grantsPro: true },
+  'tutor_pro_l': { code: 'tutor_pro_l', name: 'Tutor Large ≤200 คน (6 เดือน)', baseAmount: 16900, days: 180, maxFiles: 500, maxQuestions: 50000, isTeam: false, seats: 1, isTutor: true, maxStudents: 200, grantsPro: true },
+  ...TUTOR_SEAT_PLANS
 });
 
 function sbHeaders(extra = {}) {
@@ -538,7 +569,21 @@ async function handleVerifySlip(req, res, body, authUser) {
       }
     }
 
-    // Upsert user_subscriptions
+    // Upsert user_subscriptions (handle Pay-per-Seat additive seats vs full room plan)
+    let effectiveMaxStudents = Number(plan.maxStudents || 0);
+    if (plan.isSeatTopup) {
+      try {
+        const curSRes = await fetch(
+          `${SUPABASE_URL}/rest/v1/user_subscriptions?user_id=eq.${encodeURIComponent(authUser.id)}&select=tutor_max_students,status,expires_at&limit=1`,
+          { headers }
+        );
+        const curSRows = curSRes.ok ? await curSRes.json().catch(() => []) : [];
+        const curS = curSRows?.[0];
+        const prevActive = curS && curS.status === 'active' && curS.expires_at && new Date(curS.expires_at) > now;
+        effectiveMaxStudents = (prevActive ? Number(curS.tutor_max_students || 0) : 0) + Number(plan.addSeats || 1);
+      } catch {}
+    }
+
     const subUpsertPayload = {
       user_id: authUser.id,
       plan_code: plan.code,
@@ -549,8 +594,8 @@ async function handleVerifySlip(req, res, body, authUser) {
       max_pdf_questions: plan.maxQuestions,
       source_order_id: order.id,
       team_code_id: teamCodeRow?.id || null,
-      tutor_max_students: Number(plan.maxStudents || 0),
-      tutor_grants_pro: Boolean(plan.grantsPro),
+      tutor_max_students: effectiveMaxStudents,
+      tutor_grants_pro: Boolean(plan.isTutor || plan.grantsPro),
       updated_at: nowIso
     };
     const subRes = await fetch(`${SUPABASE_URL}/rest/v1/user_subscriptions?on_conflict=user_id`, {
@@ -658,6 +703,111 @@ async function handleRedeemTeamCode(req, res, body, authUser) {
   return res.status(200).json(payload);
 }
 
+async function handleActivateTutorTrial(req, res, authUser) {
+  const headers = sbHeaders();
+  const uid = encodeURIComponent(authUser.id);
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const expiresAt = new Date(now.getTime() + 14 * 86400000).toISOString();
+
+  try {
+    const curRes = await fetch(
+      `${SUPABASE_URL}/rest/v1/user_subscriptions?user_id=eq.${uid}&select=plan_code,status,expires_at,tutor_trial_used&limit=1`,
+      { headers }
+    );
+    const curRows = curRes.ok ? await curRes.json().catch(() => []) : [];
+    const cur = curRows?.[0];
+    if (cur?.tutor_trial_used === true || cur?.plan_code === 'tutor_trial_14d') {
+      return res.status(400).json({ ok: false, error: 'บัญชีนี้เคยใช้สิทธิ์ทดลองฟรี 14 วันไปแล้วครับ' });
+    }
+    if (cur && cur.status === 'active' && String(cur.plan_code || '').startsWith('tutor_') && cur.expires_at && new Date(cur.expires_at) > now) {
+      return res.status(400).json({ ok: false, error: 'บัญชีนี้มีแพ็กเกจ Tutor ที่ใช้งานอยู่แล้วครับ' });
+    }
+
+    const trialPayload = {
+      user_id: authUser.id,
+      plan_code: 'tutor_trial_14d',
+      status: 'active',
+      starts_at: nowIso,
+      expires_at: expiresAt,
+      max_pdf_files: 5,
+      max_pdf_questions: 500,
+      tutor_max_students: 5,
+      tutor_grants_pro: true,
+      tutor_trial_used: true,
+      updated_at: nowIso
+    };
+
+    let upRes = await fetch(`${SUPABASE_URL}/rest/v1/user_subscriptions?on_conflict=user_id`, {
+      method: 'POST',
+      headers: sbHeaders({ Prefer: 'resolution=merge-duplicates,return=representation' }),
+      body: JSON.stringify(trialPayload)
+    });
+    if (!upRes.ok) {
+      const { tutor_trial_used, ...fallbackPayload } = trialPayload;
+      upRes = await fetch(`${SUPABASE_URL}/rest/v1/user_subscriptions?on_conflict=user_id`, {
+        method: 'POST',
+        headers: sbHeaders({ Prefer: 'resolution=merge-duplicates,return=representation' }),
+        body: JSON.stringify(fallbackPayload)
+      });
+    }
+    if (!upRes.ok) {
+      return res.status(500).json({ ok: false, error: 'ไม่สามารถเปิดสิทธิ์ทดลองใช้ฟรีได้' });
+    }
+
+    // Ensure profile role is 'tutor' unless admin
+    try {
+      const pRes = await fetch(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${uid}&select=role&limit=1`, { headers });
+      const pRows = pRes.ok ? await pRes.json().catch(() => []) : [];
+      if (pRows?.[0] && pRows[0].role !== 'admin' && pRows[0].role !== 'assistant_admin') {
+        await fetch(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${uid}`, {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify({ role: 'tutor', updated_at: nowIso })
+        });
+      }
+    } catch {}
+
+    // Auto-create Default Room
+    let roomCode = '';
+    try {
+      const rmCheck = await fetch(
+        `${SUPABASE_URL}/rest/v1/tutor_rooms?tutor_user_id=eq.${uid}&is_default=eq.true&select=room_code&limit=1`,
+        { headers }
+      );
+      const rmExist = rmCheck.ok ? await rmCheck.json().catch(() => []) : [];
+      if (Array.isArray(rmExist) && rmExist[0]?.room_code) {
+        roomCode = rmExist[0].room_code;
+      } else {
+        roomCode = generateRandomCode('RM', 5);
+        await fetch(`${SUPABASE_URL}/rest/v1/tutor_rooms`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            tutor_user_id: authUser.id,
+            room_name: 'ห้องเรียนหลัก (Default)',
+            room_code: roomCode,
+            is_default: true,
+            sort_order: 0
+          })
+        });
+      }
+    } catch {}
+
+    return res.status(200).json({
+      ok: true,
+      planCode: 'tutor_trial_14d',
+      expiresAt,
+      roomCode,
+      message: roomCode
+        ? `เปิดสิทธิ์ทดลองฟรี 14 วันสำเร็จ! คีย์ห้องหลักของคุณคือ ${roomCode}`
+        : 'เปิดสิทธิ์ทดลองฟรี 14 วัน (5 คน / 5 ไฟล์) เรียบร้อยแล้ว!'
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+}
+
 async function handleMyBilling(req, res, authUser) {
   const headers = sbHeaders();
   const uid = encodeURIComponent(authUser.id);
@@ -715,6 +865,10 @@ async function handler(req, res) {
     if (op === 'my_billing') {
       if (req.method !== 'GET') return res.status(405).json({ ok: false, error: 'Method Not Allowed' });
       return await handleMyBilling(req, res, authUser);
+    }
+    if (op === 'activate_tutor_trial') {
+      if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'Method Not Allowed' });
+      return await handleActivateTutorTrial(req, res, authUser);
     }
 
     return res.status(400).json({ ok: false, error: 'Unknown billing operation: ' + (op || 'empty') });

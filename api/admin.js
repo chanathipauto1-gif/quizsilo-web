@@ -20,12 +20,22 @@ const ADMIN_PLANS = Object.freeze({
   '6m': { code: '6m', name: '6 เดือน (฿299)', days: 180, maxFiles: 40, maxQuestions: 4000, isTeam: false, seats: 1 },
   'duo_6m': { code: 'duo_6m', name: 'คู่หู 2 คน (฿498)', days: 180, maxFiles: 40, maxQuestions: 4000, isTeam: true, seats: 2 },
   'squad5_6m': { code: 'squad5_6m', name: 'ยกแก๊ง 5 คน (฿995)', days: 180, maxFiles: 40, maxQuestions: 4000, isTeam: true, seats: 5 },
-  'tutor_basic_s': { code: 'tutor_basic_s', name: 'Tutor Basic ≤30 คน (฿790)', days: 180, maxFiles: 100, maxQuestions: 10000, isTeam: false, seats: 1, isTutor: true, maxStudents: 30, grantsPro: false },
-  'tutor_basic_m': { code: 'tutor_basic_m', name: 'Tutor Basic ≤80 คน (฿1,490)', days: 180, maxFiles: 200, maxQuestions: 20000, isTeam: false, seats: 1, isTutor: true, maxStudents: 80, grantsPro: false },
-  'tutor_basic_l': { code: 'tutor_basic_l', name: 'Tutor Basic ≤200 คน (฿2,490)', days: 180, maxFiles: 400, maxQuestions: 40000, isTeam: false, seats: 1, isTutor: true, maxStudents: 200, grantsPro: false },
-  'tutor_pro_s': { code: 'tutor_pro_s', name: 'Tutor Premium ≤30 คน (฿3,990)', days: 180, maxFiles: 100, maxQuestions: 10000, isTeam: false, seats: 1, isTutor: true, maxStudents: 30, grantsPro: true },
-  'tutor_pro_m': { code: 'tutor_pro_m', name: 'Tutor Premium ≤80 คน (฿8,990)', days: 180, maxFiles: 200, maxQuestions: 20000, isTeam: false, seats: 1, isTutor: true, maxStudents: 80, grantsPro: true },
-  'tutor_pro_l': { code: 'tutor_pro_l', name: 'Tutor Premium ≤200 คน (฿17,900)', days: 180, maxFiles: 400, maxQuestions: 40000, isTeam: false, seats: 1, isTutor: true, maxStudents: 200, grantsPro: true }
+  'tutor_trial_14d': { code: 'tutor_trial_14d', name: 'Tutor ทดลองฟรี 14 วัน (≤5 คน)', days: 14, maxFiles: 5, maxQuestions: 500, isTeam: false, seats: 1, isTutor: true, maxStudents: 5, grantsPro: true },
+  'tutor_starter_1m': { code: 'tutor_starter_1m', name: 'Tutor Starter ≤10 คน (1M ฿445)', days: 30, maxFiles: 30, maxQuestions: 3000, isTeam: false, seats: 1, isTutor: true, maxStudents: 10, grantsPro: true },
+  'tutor_starter_3m': { code: 'tutor_starter_3m', name: 'Tutor Starter ≤10 คน (3M ฿1,190)', days: 90, maxFiles: 60, maxQuestions: 6000, isTeam: false, seats: 1, isTutor: true, maxStudents: 10, grantsPro: true },
+  'tutor_starter_6m': { code: 'tutor_starter_6m', name: 'Tutor Starter ≤10 คน (6M ฿1,690)', days: 180, maxFiles: 100, maxQuestions: 10000, isTeam: false, seats: 1, isTutor: true, maxStudents: 10, grantsPro: true },
+  'tutor_small_1m': { code: 'tutor_small_1m', name: 'Tutor Small ≤30 คน (1M ฿1,190)', days: 30, maxFiles: 50, maxQuestions: 5000, isTeam: false, seats: 1, isTutor: true, maxStudents: 30, grantsPro: true },
+  'tutor_small_3m': { code: 'tutor_small_3m', name: 'Tutor Small ≤30 คน (3M ฿2,690)', days: 90, maxFiles: 100, maxQuestions: 10000, isTeam: false, seats: 1, isTutor: true, maxStudents: 30, grantsPro: true },
+  'tutor_small_6m': { code: 'tutor_small_6m', name: 'Tutor Small ≤30 คน (6M ฿3,590)', days: 180, maxFiles: 150, maxQuestions: 15000, isTeam: false, seats: 1, isTutor: true, maxStudents: 30, grantsPro: true },
+  'tutor_medium_1m': { code: 'tutor_medium_1m', name: 'Tutor Medium ≤80 คน (1M ฿2,790)', days: 30, maxFiles: 100, maxQuestions: 10000, isTeam: false, seats: 1, isTutor: true, maxStudents: 80, grantsPro: true },
+  'tutor_medium_3m': { code: 'tutor_medium_3m', name: 'Tutor Medium ≤80 คน (3M ฿6,390)', days: 90, maxFiles: 200, maxQuestions: 20000, isTeam: false, seats: 1, isTutor: true, maxStudents: 80, grantsPro: true },
+  'tutor_medium_6m': { code: 'tutor_medium_6m', name: 'Tutor Medium ≤80 คน (6M ฿7,990)', days: 180, maxFiles: 300, maxQuestions: 30000, isTeam: false, seats: 1, isTutor: true, maxStudents: 80, grantsPro: true },
+  'tutor_large_1m': { code: 'tutor_large_1m', name: 'Tutor Large ≤200 คน (1M ฿5,900)', days: 30, maxFiles: 200, maxQuestions: 20000, isTeam: false, seats: 1, isTutor: true, maxStudents: 200, grantsPro: true },
+  'tutor_large_3m': { code: 'tutor_large_3m', name: 'Tutor Large ≤200 คน (3M ฿13,900)', days: 90, maxFiles: 300, maxQuestions: 30000, isTeam: false, seats: 1, isTutor: true, maxStudents: 200, grantsPro: true },
+  'tutor_large_6m': { code: 'tutor_large_6m', name: 'Tutor Large ≤200 คน (6M ฿16,900)', days: 180, maxFiles: 500, maxQuestions: 50000, isTeam: false, seats: 1, isTutor: true, maxStudents: 200, grantsPro: true },
+  'tutor_pro_s': { code: 'tutor_pro_s', name: 'Tutor Small ≤30 คน (6M ฿3,590)', days: 180, maxFiles: 150, maxQuestions: 15000, isTeam: false, seats: 1, isTutor: true, maxStudents: 30, grantsPro: true },
+  'tutor_pro_m': { code: 'tutor_pro_m', name: 'Tutor Medium ≤80 คน (6M ฿7,990)', days: 180, maxFiles: 300, maxQuestions: 30000, isTeam: false, seats: 1, isTutor: true, maxStudents: 80, grantsPro: true },
+  'tutor_pro_l': { code: 'tutor_pro_l', name: 'Tutor Large ≤200 คน (6M ฿16,900)', days: 180, maxFiles: 500, maxQuestions: 50000, isTeam: false, seats: 1, isTutor: true, maxStudents: 200, grantsPro: true }
 });
 
 function getHeaders(extra = {}) {

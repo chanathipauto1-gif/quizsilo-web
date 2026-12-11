@@ -2549,6 +2549,22 @@ const BatchesQuestionsService = {
       console.error('updateBatchRooms error:', err);
       return notifyFailure(this, err);
     }
+  },
+
+  async getStudentFolderStats(userProfile) {
+    try {
+      const activeProfile = getActiveProfile(userProfile);
+      const userId = resolveUserId(activeProfile) || currentSupabaseUser?.id;
+      if (!userId || String(userId).startsWith('guest_')) {
+        return notifySuccess(this, { success: true, folders: [] });
+      }
+      const apiRes = await fetchJsonApi(`/api/batches?op=student_folder_stats&userId=${encodeURIComponent(userId)}`);
+      if (apiRes?.success) return notifySuccess(this, apiRes);
+      throw new Error(apiRes?.error || 'ไม่สามารถโหลดสถิติโฟลเดอร์ได้');
+    } catch (err) {
+      console.error('getStudentFolderStats error:', err);
+      return notifyFailure(this, err);
+    }
   }
 };
 
@@ -5328,6 +5344,7 @@ const adapterImpl = {
   joinRoomByCode: BatchesQuestionsService.joinRoomByCode,
   approveRoomMembers: BatchesQuestionsService.approveRoomMembers,
   updateBatchRooms: BatchesQuestionsService.updateBatchRooms,
+  getStudentFolderStats: BatchesQuestionsService.getStudentFolderStats,
 
   // Exam, Custom Quiz & Stats
   recordExamAttempt: ExamStatsService.recordExamAttempt,
