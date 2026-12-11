@@ -1092,12 +1092,14 @@
     const pageExam = document.getElementById('page-exam');
     const pageReview = document.getElementById('page-review');
     const pageDash = document.getElementById('page-dashboard');
+    const pageClassroom = document.getElementById('page-classroom');
     const pageAdmin = document.getElementById('page-admin');
     const pageAbout = document.getElementById('page-about');
     const pagePricing = document.getElementById('page-pricing');
     const tabLib = document.getElementById('tab-library');
     const tabUp = document.getElementById('tab-upload');
     const tabDash = document.getElementById('tab-dashboard');
+    const tabClassroom = document.getElementById('tab-classroom');
     if (typeof flushPendingGuestAttemptSync === 'function' && currentUserProfile && !currentUserProfile.isGuest && currentUserProfile.uuid && !window._isAuthSyncing) {
       flushPendingGuestAttemptSync();
     }
@@ -1115,6 +1117,7 @@
     pageExam.classList.add('hidden');
     if (pageReview) pageReview.classList.add('hidden');
     if (pageDash) pageDash.classList.add('hidden');
+    if (pageClassroom) pageClassroom.classList.add('hidden');
     if (pageAdmin) pageAdmin.classList.add('hidden');
     if (pageAbout) pageAbout.classList.add('hidden');
     if (pagePricing) pagePricing.classList.add('hidden');
@@ -1129,11 +1132,14 @@
     const isAdminOrAssistant = currentUserProfile && 
       (currentUserProfile.role === 'admin' || currentUserProfile.role === 'assistant_admin');
 
-    const navBaseCls = 'flex-1 sm:flex-initial min-w-0 justify-center flex items-center gap-1 sm:gap-2 px-1 sm:px-4 py-1.5 sm:py-2 rounded-lg sm:rounded-xl text-[11px] sm:text-sm font-bold whitespace-nowrap transition-all duration-200';
+    const navBaseCls = 'flex-1 sm:flex-initial min-w-0 justify-center flex flex-col sm:flex-row items-center gap-0.5 sm:gap-2 px-1.5 sm:px-4 py-1 sm:py-2 rounded-lg sm:rounded-xl text-[10px] sm:text-sm font-bold whitespace-nowrap transition-all duration-200 cursor-pointer';
     tabLib.className = navBaseCls;
     tabUp.className = navBaseCls;
     if (tabDash) {
       tabDash.className = navBaseCls;
+    }
+    if (tabClassroom) {
+      tabClassroom.className = navBaseCls;
     }
     if (tabAdmin) {
       if (isAdminOrAssistant) {
@@ -1150,6 +1156,7 @@
       library: document.getElementById('sidebar-nav-library'),
       upload: document.getElementById('sidebar-nav-upload'),
       dashboard: document.getElementById('sidebar-nav-dashboard'),
+      classroom: document.getElementById('sidebar-nav-classroom'),
       pricing: document.getElementById('sidebar-nav-pricing'),
       about: document.getElementById('sidebar-nav-about'),
       admin: document.getElementById('sidebar-nav-admin')
@@ -1197,6 +1204,7 @@
       tabLib.classList.add(...activeClasses);
       tabUp.classList.add(...inactiveClasses);
       if (tabDash) tabDash.classList.add(...inactiveClasses);
+      if (tabClassroom) tabClassroom.classList.add(...inactiveClasses);
       if (tabAdmin && isAdminOrAssistant) tabAdmin.classList.add(...inactiveClasses);
       loadBatches(false);
     } else if (page === 'upload') {
@@ -1207,6 +1215,7 @@
       tabUp.classList.add(...activeClasses);
       tabLib.classList.add(...inactiveClasses);
       if (tabDash) tabDash.classList.add(...inactiveClasses);
+      if (tabClassroom) tabClassroom.classList.add(...inactiveClasses);
       if (tabAdmin && isAdminOrAssistant) tabAdmin.classList.add(...inactiveClasses);
       loadQueueStatus(false);
     } else if (page === 'dashboard') {
@@ -1217,8 +1226,20 @@
       if (tabDash) tabDash.classList.add(...activeClasses);
       tabLib.classList.add(...inactiveClasses);
       tabUp.classList.add(...inactiveClasses);
+      if (tabClassroom) tabClassroom.classList.add(...inactiveClasses);
       if (tabAdmin && isAdminOrAssistant) tabAdmin.classList.add(...inactiveClasses);
       loadUserDashboard();
+    } else if (page === 'classroom') {
+      stopExamTimer();
+      mainNav.classList.remove('hidden');
+      examIndicator.classList.add('hidden');
+      if (pageClassroom) pageClassroom.classList.remove('hidden');
+      if (tabClassroom) tabClassroom.classList.add(...activeClasses);
+      tabLib.classList.add(...inactiveClasses);
+      tabUp.classList.add(...inactiveClasses);
+      if (tabDash) tabDash.classList.add(...inactiveClasses);
+      if (tabAdmin && isAdminOrAssistant) tabAdmin.classList.add(...inactiveClasses);
+      if (typeof loadClassroomPage === 'function') loadClassroomPage();
     } else if (page === 'admin') {
       if (!isAdminOrAssistant) {
         showToast('warning', 'เฉพาะผู้ดูแลระบบและผู้ช่วย Admin เท่านั้นที่สามารถเข้าถึงหน้านี้ได้ครับ');
@@ -1233,6 +1254,7 @@
       tabLib.classList.add(...inactiveClasses);
       tabUp.classList.add(...inactiveClasses);
       if (tabDash) tabDash.classList.add(...inactiveClasses);
+      if (tabClassroom) tabClassroom.classList.add(...inactiveClasses);
       loadAdminConsoleData();
     } else if (page === 'exam') {
       mainNav.classList.add('hidden');
@@ -1253,6 +1275,7 @@
       tabLib.classList.add(...inactiveClasses);
       tabUp.classList.add(...inactiveClasses);
       if (tabDash) tabDash.classList.add(...inactiveClasses);
+      if (tabClassroom) tabClassroom.classList.add(...inactiveClasses);
       if (tabAdmin && isAdminOrAssistant) tabAdmin.classList.add(...inactiveClasses);
     } else if (page === 'pricing') {
       stopExamTimer();
@@ -1262,6 +1285,7 @@
       tabLib.classList.add(...inactiveClasses);
       tabUp.classList.add(...inactiveClasses);
       if (tabDash) tabDash.classList.add(...inactiveClasses);
+      if (tabClassroom) tabClassroom.classList.add(...inactiveClasses);
       if (tabAdmin && isAdminOrAssistant) tabAdmin.classList.add(...inactiveClasses);
       if (typeof loadMyBillingSummary === 'function') loadMyBillingSummary();
     }
@@ -1696,6 +1720,10 @@
       if (typeof renderPrivateAndTutorSection === 'function') {
         try { renderPrivateAndTutorSection(); } catch {}
       }
+    }
+    const classroomPage = document.getElementById('page-classroom');
+    if (classroomPage && !classroomPage.classList.contains('hidden') && typeof renderClassroomPage === 'function') {
+      try { renderClassroomPage(); } catch {}
     }
     const examPage = document.getElementById('page-exam');
     if (examPage && !examPage.classList.contains('hidden') && typeof renderExamQuestion === 'function') {
@@ -7140,7 +7168,8 @@
     migrationPending: false,
     ownedBatches: [],
     unlockedBatches: [],
-    totalDistinctStudents: 0
+    totalDistinctStudents: 0,
+    tutorHomeMap: {}
   };
 
   function loadPrivateAndTutorBatches() {
@@ -7158,9 +7187,11 @@
           migrationPending: Boolean(res?.migrationPending),
           ownedBatches: Array.isArray(res?.ownedBatches) ? res.ownedBatches : [],
           unlockedBatches: Array.isArray(res?.unlockedBatches) ? res.unlockedBatches : [],
-          totalDistinctStudents: Number(res?.totalDistinctStudents || 0)
+          totalDistinctStudents: Number(res?.totalDistinctStudents || 0),
+          tutorHomeMap: res?.tutorHomeMap || {}
         };
         renderPrivateAndTutorSection();
+        if (typeof renderClassroomPage === 'function') renderClassroomPage();
       })
       .withFailureHandler((err) => {
         console.warn('loadPrivateAndTutorBatches warning:', err);
@@ -19420,3 +19451,783 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
   window.toggleMasterySubList = toggleMasterySubList;
   window.startSmartRandomDrill = startSmartRandomDrill;
   window.setCustomQuizPoolMode = setCustomQuizPoolMode;
+
+
+  // ============================================================================
+  // Phase 2 & 3: Smart Classroom Controller (Tutor Home, Folders, Pinning)
+  // ============================================================================
+  let _classroomTutorTab = 'home';
+  let _classroomActiveFolder = 'ALL';
+  let _studentActiveFolder = 'ALL';
+  let _classroomAnalyticsState = {
+    selectedBatchId: '',
+    loading: false,
+    data: null,
+    error: ''
+  };
+
+  function isTutorCapableProfile(prof) {
+    if (!prof || prof.isGuest) return false;
+    if (prof.role === 'admin' || prof.role === 'assistant_admin' || prof.role === 'tutor') return true;
+    const tier = typeof getUserTierInfo === 'function' ? getUserTierInfo(prof) : null;
+    return Boolean(tier && tier.isTutor);
+  }
+
+  function getMyTutorHomeConfig() {
+    const prof = typeof currentUserProfile !== 'undefined' ? currentUserProfile : null;
+    const state = typeof _privateTutorState !== 'undefined' ? _privateTutorState : {};
+    const raw = (prof?.uuid && state?.tutorHomeMap?.[prof.uuid]) ? state.tutorHomeMap[prof.uuid] : {};
+    return {
+      tutorTitle: raw.tutorTitle || '',
+      welcomeNote: raw.welcomeNote || '',
+      announcement: raw.announcement || '',
+      pinnedBatchIds: Array.isArray(raw.pinnedBatchIds) ? raw.pinnedBatchIds : []
+    };
+  }
+
+  function setClassroomTutorTab(tab) {
+    const valid = ['home', 'batches', 'upload', 'analytics'];
+    _classroomTutorTab = valid.includes(tab) ? tab : 'home';
+
+    valid.forEach(t => {
+      const btn = document.getElementById('cr-tab-' + t);
+      if (!btn) return;
+      if (t === _classroomTutorTab) {
+        btn.className = 'px-3 py-2 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-1.5 cursor-pointer bg-indigo-600 text-white shadow-xs';
+      } else {
+        btn.className = 'px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800';
+      }
+    });
+
+    renderClassroomPage();
+  }
+
+  function loadClassroomPage() {
+    if (typeof loadPrivateAndTutorBatches === 'function') {
+      loadPrivateAndTutorBatches();
+    }
+    renderClassroomPage();
+  }
+
+  function submitClassroomShareCode() {
+    const crInput = document.getElementById('classroom-share-code-input');
+    const libInput = document.getElementById('tutor-share-code-input');
+    const code = (crInput ? crInput.value : '').trim().toUpperCase();
+    if (!code) {
+      if (typeof showToast === 'function') showToast('warning', 'กรุณากรอกรหัสชุดข้อสอบก่อนครับ');
+      return;
+    }
+    if (libInput) libInput.value = code;
+    if (typeof submitTutorShareCode === 'function') {
+      submitTutorShareCode();
+      if (crInput) crInput.value = '';
+    }
+  }
+
+  function launchTutorUploadShortcut() {
+    if (typeof switchPage === 'function') switchPage('upload');
+    setTimeout(() => {
+      const vis = document.getElementById('upload-visibility');
+      if (vis) {
+        vis.value = 'tutor_code';
+        vis.dataset.userTouched = '1';
+      }
+      const cat = document.getElementById('upload-category');
+      if (cat && cat.value === 'AUTO_AI') {
+        cat.value = 'OTHER';
+        cat.dispatchEvent(new Event('change'));
+      }
+    }, 60);
+  }
+
+  function saveClassroomTutorHome() {
+    const titleEl = document.getElementById('cr-home-title-input');
+    const welcomeEl = document.getElementById('cr-home-welcome-input');
+    const annEl = document.getElementById('cr-home-announcement-input');
+    const btn = document.getElementById('btn-save-tutor-home');
+    const cur = getMyTutorHomeConfig();
+
+    const nextConfig = {
+      tutorTitle: titleEl ? titleEl.value.trim() : '',
+      welcomeNote: welcomeEl ? welcomeEl.value.trim() : '',
+      announcement: annEl ? annEl.value.trim() : '',
+      pinnedBatchIds: cur.pinnedBatchIds || []
+    };
+
+    if (btn) btn.disabled = true;
+    google.script.run
+      .withSuccessHandler((res) => {
+        if (btn) btn.disabled = false;
+        const prof = typeof currentUserProfile !== 'undefined' ? currentUserProfile : null;
+        if (prof?.uuid && typeof _privateTutorState !== 'undefined') {
+          _privateTutorState.tutorHomeMap = _privateTutorState.tutorHomeMap || {};
+          _privateTutorState.tutorHomeMap[prof.uuid] = res?.config || nextConfig;
+        }
+        if (typeof showToast === 'function') showToast('success', 'บันทึกหน้าแรกห้องเรียนแล้ว!');
+        renderClassroomPage();
+      })
+      .withFailureHandler((err) => {
+        if (btn) btn.disabled = false;
+        Swal.fire('บันทึกไม่สำเร็จ', err?.message || 'เกิดข้อผิดพลาด', 'error');
+      })
+      .saveTutorHomeConfig(nextConfig, currentUserProfile);
+  }
+
+  function togglePinTutorBatch(batchId) {
+    if (!batchId) return;
+    const cur = getMyTutorHomeConfig();
+    const set = new Set(cur.pinnedBatchIds || []);
+    if (set.has(batchId)) set.delete(batchId);
+    else set.add(batchId);
+
+    const nextConfig = { ...cur, pinnedBatchIds: [...set] };
+    google.script.run
+      .withSuccessHandler((res) => {
+        const prof = typeof currentUserProfile !== 'undefined' ? currentUserProfile : null;
+        if (prof?.uuid && typeof _privateTutorState !== 'undefined') {
+          _privateTutorState.tutorHomeMap = _privateTutorState.tutorHomeMap || {};
+          _privateTutorState.tutorHomeMap[prof.uuid] = res?.config || nextConfig;
+        }
+        if (typeof showToast === 'function') {
+          showToast('success', set.has(batchId) ? 'ปักหมุดชุดข้อสอบไว้บนสุดแล้ว' : 'เลิกปักหมุดแล้ว');
+        }
+        renderClassroomPage();
+      })
+      .withFailureHandler((err) => {
+        Swal.fire('ปักหมุดไม่สำเร็จ', err?.message || 'เกิดข้อผิดพลาด', 'error');
+      })
+      .saveTutorHomeConfig(nextConfig, currentUserProfile);
+  }
+
+  async function promptSetPrivateBatchFolder(batchId, currentFolder = '') {
+    const owned = (typeof _privateTutorState !== 'undefined' ? _privateTutorState.ownedBatches : []) || [];
+    const existingFolders = [...new Set(owned.map(b => b.personalFolder).filter(Boolean))];
+    const chipsHtml = existingFolders.length > 0
+      ? `<div class="flex flex-wrap gap-1.5 mt-2">${existingFolders.map(f =>
+          `<button type="button" onclick="document.getElementById('swal-folder-input').value='${escapeHtml(f)}'" class="px-2 py-0.5 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg text-[11px] font-bold cursor-pointer">${escapeHtml(f)}</button>`
+        ).join('')}</div>`
+      : '';
+
+    const res = await Swal.fire({
+      title: '📁 จัดโฟลเดอร์คอร์สเรียน',
+      html: `
+        <div class="text-left text-xs space-y-2">
+          <label class="block font-bold text-slate-700">ชื่อโฟลเดอร์ (เว้นว่างเพื่อเอาออกจากโฟลเดอร์)</label>
+          <input id="swal-folder-input" type="text" value="${escapeHtml(currentFolder || '')}" placeholder="เช่น คอร์ส ก.พ. 69, ตะลุยโจทย์แยกบท..." class="w-full px-3 py-2 border border-slate-200 rounded-xl font-semibold text-slate-800">
+          ${chipsHtml}
+        </div>
+      `,
+      showCancelButton: true,
+      confirmButtonText: 'บันทึกโฟลเดอร์',
+      cancelButtonText: 'ยกเลิก',
+      confirmButtonColor: '#4f46e5',
+      preConfirm: () => document.getElementById('swal-folder-input')?.value.trim() || ''
+    });
+    if (!res.isConfirmed) return;
+
+    const folderName = res.value;
+    google.script.run
+      .withSuccessHandler(() => {
+        if (typeof _privateTutorState !== 'undefined' && Array.isArray(_privateTutorState.ownedBatches)) {
+          const item = _privateTutorState.ownedBatches.find(b => b.batchId === batchId);
+          if (item) item.personalFolder = folderName;
+        }
+        if (typeof showToast === 'function') {
+          showToast('success', folderName ? `ย้ายเข้าโฟลเดอร์ "${folderName}" แล้ว` : 'นำออกจากโฟลเดอร์แล้ว');
+        }
+        renderClassroomPage();
+      })
+      .withFailureHandler((err) => {
+        Swal.fire('จัดโฟลเดอร์ไม่สำเร็จ', err?.message || 'เกิดข้อผิดพลาด', 'error');
+      })
+      .setPrivateBatchFolder(batchId, folderName, currentUserProfile);
+  }
+
+  function setClassroomActiveFolder(folder) {
+    _classroomActiveFolder = folder || 'ALL';
+    renderClassroomPage();
+  }
+
+  function setStudentActiveFolder(folder) {
+    _studentActiveFolder = folder || 'ALL';
+    renderClassroomPage();
+  }
+
+  function renderClassroomPage() {
+    const root = document.getElementById('classroom-content-root');
+    const rolePill = document.getElementById('classroom-role-pill');
+    const seatsPill = document.getElementById('classroom-seats-pill');
+    const titleEl = document.getElementById('classroom-hero-title');
+    const subEl = document.getElementById('classroom-hero-subtitle');
+    const tutorTabsEl = document.getElementById('classroom-tutor-tabs');
+    if (!root) return;
+
+    const prof = typeof currentUserProfile !== 'undefined' ? currentUserProfile : null;
+    const tier = typeof getUserTierInfo === 'function' ? getUserTierInfo(prof) : null;
+    const state = (typeof _privateTutorState !== 'undefined' && _privateTutorState)
+      ? _privateTutorState
+      : { ownedBatches: [], unlockedBatches: [], totalDistinctStudents: 0, tutorHomeMap: {} };
+
+    const isTutor = isTutorCapableProfile(prof);
+    const owned = state.ownedBatches || [];
+    const unlocked = state.unlockedBatches || [];
+
+    if (tutorTabsEl) tutorTabsEl.classList.toggle('hidden', !isTutor);
+
+    if (isTutor) {
+      const maxSeats = Number(tier?.tutorMaxStudents || 0);
+      const myHome = getMyTutorHomeConfig();
+      if (rolePill) rolePill.textContent = tier?.tutorGrantsPro ? '🏫 Tutor Studio (Premium)' : '📚 Tutor Studio';
+      if (seatsPill) {
+        if (maxSeats > 0) {
+          seatsPill.textContent = `👥 นักเรียน ${state.totalDistinctStudents || 0} / ${maxSeats} คน`;
+          seatsPill.classList.remove('hidden');
+        } else {
+          seatsPill.classList.add('hidden');
+        }
+      }
+      if (titleEl) titleEl.textContent = myHome.tutorTitle || `Tutor Studio — ${prof?.name || 'ห้องเรียนของฉัน'}`;
+      if (subEl) subEl.textContent = myHome.welcomeNote || 'จัดการหน้าแรกห้องเรียน ชุดข้อสอบแยกจากคลังกลาง และดูจุดอ่อนนักเรียนรายข้อ';
+
+      if (_classroomTutorTab === 'home') {
+        root.innerHTML = renderTutorHomeView(owned, state, myHome);
+      } else if (_classroomTutorTab === 'batches') {
+        root.innerHTML = renderTutorBatchesView(owned, myHome);
+      } else if (_classroomTutorTab === 'upload') {
+        root.innerHTML = renderTutorUploadHistoryView(owned);
+      } else {
+        if (!_classroomAnalyticsState.selectedBatchId && owned.length > 0) {
+          _classroomAnalyticsState.selectedBatchId = owned[0].batchId;
+          setTimeout(() => loadTutorBatchAnalytics(owned[0].batchId), 0);
+        }
+        root.innerHTML = renderTutorAnalyticsView(owned);
+      }
+    } else {
+      if (seatsPill) seatsPill.classList.add('hidden');
+      const isProStudent = Boolean(tier && (tier.tutorAccessMode === 'pro' || tier.isPaidActive));
+      if (rolePill) {
+        rolePill.textContent = unlocked.length > 0
+          ? (isProStudent ? '🌟 นักเรียน Tutor Premium' : '🎒 นักเรียนห้องติวเตอร์')
+          : '🔑 เข้าสู่ห้องเรียนติวเตอร์';
+      }
+      if (titleEl) titleEl.textContent = unlocked.length > 0 ? 'ห้องเรียนของฉัน' : 'เข้าร่วมห้องเรียนติวเตอร์';
+      if (subEl) {
+        subEl.textContent = unlocked.length > 0
+          ? 'รวมชุดข้อสอบจากติวเตอร์ของคุณ พร้อมสรุปจุดอ่อนรายบทและรายข้อ'
+          : 'กรอกรหัสชุดข้อสอบ (Share Code) ที่ได้รับจากติวเตอร์เพื่อปลดล็อกข้อสอบ';
+      }
+      root.innerHTML = renderStudentClassroomView(prof, unlocked, owned, state.tutorHomeMap || {});
+    }
+
+    if (window.lucide) lucide.createIcons();
+  }
+
+  function renderTutorHomeView(owned, state, myHome) {
+    const totalQ = owned.reduce((sum, b) => sum + Number(b.totalQuestions || 0), 0);
+    const sharedCount = owned.filter(b => b.visibility === 'tutor_code').length;
+    const pinnedSet = new Set(myHome.pinnedBatchIds || []);
+    const pinnedBatches = owned.filter(b => pinnedSet.has(b.batchId));
+
+    return `
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-700">
+          <div class="text-[11px] font-bold text-slate-400">ชุดข้อสอบในห้อง</div>
+          <div class="text-2xl font-black text-slate-800 dark:text-white mt-0.5">${owned.length}</div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-700">
+          <div class="text-[11px] font-bold text-slate-400">เปิดแชร์ด้วยรหัส</div>
+          <div class="text-2xl font-black text-emerald-600 mt-0.5">${sharedCount}</div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-700">
+          <div class="text-[11px] font-bold text-slate-400">ข้อสอบทั้งหมด</div>
+          <div class="text-2xl font-black text-indigo-600 mt-0.5">${totalQ}</div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-700">
+          <div class="text-[11px] font-bold text-slate-400">นักเรียนในห้อง</div>
+          <div class="text-2xl font-black text-amber-600 mt-0.5">${state.totalDistinctStudents || 0}</div>
+        </div>
+      </div>
+
+      <!-- Tutor Home Page Editor -->
+      <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-3.5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-extrabold text-slate-800 dark:text-slate-100">🏠 ตั้งค่าหน้าแรกห้องเรียน (สิ่งที่นักเรียนเห็น)</h3>
+            <p class="text-xs text-slate-500 mt-0.5">นักเรียนที่กรอกรหัสเข้าห้องเรียนของคุณจะเห็นชื่อห้อง คำแนะนำ และประกาศนี้ทันที</p>
+          </div>
+          <button type="button" id="btn-save-tutor-home" onclick="saveClassroomTutorHome()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-extrabold cursor-pointer shrink-0">
+            บันทึกหน้าแรก
+          </button>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">ชื่อห้องเรียน / สถาบันติว</label>
+            <input type="text" id="cr-home-title-input" value="${escapeHtml(myHome.tutorTitle)}" placeholder="เช่น ห้องติว ก.พ. ครูพี่..." class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-100">
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">📢 ประกาศด่วนถึงนักเรียน (เว้นว่างได้)</label>
+            <input type="text" id="cr-home-announcement-input" value="${escapeHtml(myHome.announcement)}" placeholder="เช่น สัปดาห์นี้ทำชุด Pre-test ก่อนวันอาทิตย์นะครับ" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-100">
+          </div>
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">คำแนะนำ / แนวทางการฝึกซ้อม</label>
+          <textarea id="cr-home-welcome-input" rows="2" placeholder="อธิบายลำดับการทำข้อสอบ หรือคำแนะนำสำหรับนักเรียนในคอร์ส..." class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-slate-100">${escapeHtml(myHome.welcomeNote)}</textarea>
+        </div>
+      </div>
+
+      <!-- Pinned Batches -->
+      <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-sm font-extrabold text-slate-800 dark:text-slate-100">📌 ชุดข้อสอบปักหมุด (${pinnedBatches.length})</h3>
+          <button type="button" onclick="setClassroomTutorTab('batches')" class="text-xs font-bold text-indigo-600 hover:underline cursor-pointer">จัดการโฟลเดอร์ &amp; ปักหมุด →</button>
+        </div>
+        ${pinnedBatches.length === 0
+          ? '<p class="text-xs text-slate-400">ยังไม่ได้ปักหมุดชุดข้อสอบ — ไปที่แท็บ "ชุดข้อสอบ & โฟลเดอร์" แล้วกดปุ่ม 📌 เพื่อปักหมุดชุดสำคัญไว้บนสุด</p>'
+          : `<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              ${pinnedBatches.map(b => `
+                <div class="p-3 rounded-xl border border-amber-200 bg-amber-50/50 dark:bg-amber-950/20 flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="font-bold text-xs text-slate-800 dark:text-slate-100 truncate">📌 ${escapeHtml(b.batchName)}</div>
+                    <div class="text-[11px] text-slate-500">${escapeHtml(b.batchCategory)} • ${b.totalQuestions} ข้อ</div>
+                  </div>
+                  <button type="button" onclick="togglePinTutorBatch('${b.batchId}')" class="px-2 py-1 bg-white border border-amber-200 text-amber-800 rounded-lg text-[10px] font-bold cursor-pointer shrink-0">เลิกปักหมุด</button>
+                </div>
+              `).join('')}
+            </div>`
+        }
+      </div>
+    `;
+  }
+
+  function renderTutorBatchesView(owned, myHome) {
+    if (!owned.length) {
+      return `
+        <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 text-center space-y-2.5">
+          <div class="text-sm font-bold text-slate-700 dark:text-slate-200">ยังไม่มีชุดข้อสอบส่วนตัวในห้องเรียน</div>
+          <p class="text-xs text-slate-500">อัปโหลดไฟล์ PDF / ข้อความ เพื่อสร้างชุดข้อสอบเฉพาะห้องเรียนของคุณ (ไม่ปนคลังกลาง)</p>
+          <button type="button" onclick="launchTutorUploadShortcut()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold cursor-pointer">+ นำเข้าไฟล์ข้อสอบ</button>
+        </div>`;
+    }
+
+    const folders = [...new Set(owned.map(b => b.personalFolder).filter(Boolean))];
+    const pinnedSet = new Set((myHome?.pinnedBatchIds) || []);
+    const filtered = owned.filter(b => {
+      if (_classroomActiveFolder === 'ALL') return true;
+      if (_classroomActiveFolder === '__NONE__') return !b.personalFolder;
+      return b.personalFolder === _classroomActiveFolder;
+    });
+
+    const folderPills = `
+      <div class="flex flex-wrap items-center gap-1.5 bg-white dark:bg-slate-900 p-3 rounded-2xl border border-slate-200 dark:border-slate-700">
+        <span class="text-[11px] font-extrabold text-slate-400 mr-1">📁 โฟลเดอร์:</span>
+        <button type="button" onclick="setClassroomActiveFolder('ALL')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${_classroomActiveFolder === 'ALL' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">ทั้งหมด (${owned.length})</button>
+        ${folders.map(f => {
+          const cnt = owned.filter(b => b.personalFolder === f).length;
+          return `<button type="button" onclick="setClassroomActiveFolder('${escapeHtml(f)}')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${_classroomActiveFolder === f ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">📁 ${escapeHtml(f)} (${cnt})</button>`;
+        }).join('')}
+        <button type="button" onclick="setClassroomActiveFolder('__NONE__')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${_classroomActiveFolder === '__NONE__' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">ยังไม่จัดโฟลเดอร์</button>
+      </div>
+    `;
+
+    return folderPills + `
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        ${filtered.map(b => {
+          const isShared = b.visibility === 'tutor_code';
+          const isPinned = pinnedSet.has(b.batchId);
+          const safeName = escapeHtml(b.batchName || 'ชุดข้อสอบ');
+          const safeCat = escapeHtml(b.batchCategory || 'ทั่วไป');
+          const safeCode = escapeHtml(b.shareCode || '');
+          const safeFolder = escapeHtml(b.personalFolder || '');
+          return `
+            <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border ${isPinned ? 'border-amber-300 ring-1 ring-amber-200/70' : 'border-slate-200 dark:border-slate-700'} flex flex-col justify-between gap-3 shadow-2xs">
+              <div>
+                <div class="flex items-start justify-between gap-2">
+                  <div class="font-extrabold text-sm text-slate-800 dark:text-slate-100">${isPinned ? '📌 ' : ''}${safeName}</div>
+                  ${isShared
+                    ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">🔗 แชร์ด้วยรหัส</span>'
+                    : '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-100 text-slate-600 border border-slate-200 shrink-0">🔒 ส่วนตัว</span>'
+                  }
+                </div>
+                <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+                  <span>${safeCat}</span>
+                  <span>• ${b.totalQuestions} ข้อ</span>
+                  <span>• นักเรียน ${b.studentCount || 0} คน</span>
+                  ${safeFolder ? `<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold">📁 ${safeFolder}</span>` : ''}
+                </div>
+                ${isShared && safeCode ? `
+                  <div class="mt-2.5 flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800">
+                    <code class="text-xs font-mono font-black text-indigo-900 dark:text-indigo-100">${safeCode}</code>
+                    <div class="flex items-center gap-1.5">
+                      <button type="button" onclick="copyTutorShareCode('${safeCode}')" class="px-2 py-0.5 bg-white text-indigo-700 border border-indigo-200 rounded-md text-[10px] font-bold cursor-pointer">คัดลอก</button>
+                      <button type="button" onclick="togglePrivateBatchVisibility('${b.batchId}', 'tutor_code', true)" class="text-[11px] font-bold text-slate-500 hover:text-indigo-700 cursor-pointer" title="สุ่มรหัสใหม่">↻</button>
+                    </div>
+                  </div>` : ''
+                }
+              </div>
+              <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-1.5">
+                <button type="button" onclick="startExam('${b.batchId}')" class="px-2.5 py-1.5 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-[11px] font-bold cursor-pointer">ลองทำ</button>
+                <button type="button" onclick="openReviewMode('${b.batchId}')" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[11px] font-bold cursor-pointer">แก้เฉลย</button>
+                <button type="button" onclick="promptSetPrivateBatchFolder('${b.batchId}', '${safeFolder}')" class="px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg text-[11px] font-bold cursor-pointer">📁 โฟลเดอร์</button>
+                <button type="button" onclick="togglePinTutorBatch('${b.batchId}')" class="px-2.5 py-1.5 ${isPinned ? 'bg-amber-100 text-amber-900' : 'bg-slate-100 text-slate-700'} hover:bg-amber-200 rounded-lg text-[11px] font-bold cursor-pointer">${isPinned ? '📌 ปักอยู่' : '📌 ปักหมุด'}</button>
+                ${isShared
+                  ? `<button type="button" onclick="togglePrivateBatchVisibility('${b.batchId}', 'private', false)" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[11px] font-bold cursor-pointer">ปิดแชร์</button>`
+                  : `<button type="button" onclick="togglePrivateBatchVisibility('${b.batchId}', 'tutor_code', false)" class="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-[11px] font-bold cursor-pointer">สร้างรหัส</button>`
+                }
+                <button type="button" onclick="confirmDeleteMyBatch('${b.batchId}', '${safeName}')" class="ml-auto px-2 py-1.5 text-rose-600 hover:bg-rose-50 rounded-lg text-[11px] font-bold cursor-pointer">ลบ</button>
+              </div>
+            </div>`;
+        }).join('')}
+      </div>`;
+  }
+
+  function renderTutorUploadHistoryView(owned) {
+    return `
+      <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-extrabold text-slate-800 dark:text-slate-100">📤 ประวัติการอัปโหลดเฉพาะห้องติวเตอร์ (ไม่รวมคลังกลางของ Admin)</h3>
+            <p class="text-xs text-slate-500 mt-0.5">แสดงเฉพาะไฟล์ที่คุณอัปโหลดเข้าห้องเรียนส่วนตัวเท่านั้น (${owned.length} ชุด)</p>
+          </div>
+          <button type="button" onclick="launchTutorUploadShortcut()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold cursor-pointer shrink-0">+ อัปโหลดข้อสอบใหม่</button>
+        </div>
+        ${owned.length === 0
+          ? '<div class="text-xs text-slate-400 py-4 text-center">ยังไม่มีประวัติการอัปโหลดในห้องเรียน</div>'
+          : `<div class="divide-y divide-slate-100 dark:divide-slate-800">
+              ${owned.map(b => `
+                <div class="py-2.5 flex items-center justify-between gap-3 text-xs">
+                  <div class="min-w-0">
+                    <div class="font-bold text-slate-800 dark:text-slate-100 truncate">${escapeHtml(b.batchName)}</div>
+                    <div class="text-[11px] text-slate-500">${escapeHtml(b.batchCategory)} ${b.personalFolder ? '• 📁 ' + escapeHtml(b.personalFolder) : ''} • ${b.totalQuestions} ข้อ • ${b.createdAt}</div>
+                  </div>
+                  <button type="button" onclick="openReviewMode('${b.batchId}')" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-bold shrink-0 cursor-pointer">ตรวจ/แก้ไข</button>
+                </div>
+              `).join('')}
+            </div>`
+        }
+      </div>`;
+  }
+
+  function loadTutorBatchAnalytics(batchId) {
+    if (!batchId) return;
+    _classroomAnalyticsState = {
+      selectedBatchId: batchId,
+      loading: true,
+      data: null,
+      error: ''
+    };
+    renderClassroomPage();
+
+    google.script.run
+      .withSuccessHandler((res) => {
+        _classroomAnalyticsState = {
+          selectedBatchId: batchId,
+          loading: false,
+          data: res || null,
+          error: ''
+        };
+        renderClassroomPage();
+      })
+      .withFailureHandler((err) => {
+        _classroomAnalyticsState = {
+          selectedBatchId: batchId,
+          loading: false,
+          data: null,
+          error: err?.message || 'ไม่สามารถโหลดข้อมูลวิเคราะห์ได้'
+        };
+        renderClassroomPage();
+      })
+      .getBatchAnalytics(batchId, currentUserProfile);
+  }
+
+  function renderTutorAnalyticsView(owned) {
+    if (!owned.length) {
+      return `
+        <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 text-center space-y-2">
+          <div class="text-sm font-extrabold text-slate-700 dark:text-slate-200">ยังไม่มีชุดข้อสอบสำหรับวิเคราะห์</div>
+          <p class="text-xs text-slate-500">อัปโหลดชุดข้อสอบและแชร์รหัสให้นักเรียนทำก่อน แล้วจุดอ่อนทั้งห้องและรายคนจะแสดงที่นี่</p>
+        </div>`;
+    }
+
+    const selId = _classroomAnalyticsState.selectedBatchId || owned[0].batchId;
+    const selectorBar = `
+      <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h3 class="text-sm font-extrabold text-slate-800 dark:text-slate-100">📊 วิเคราะห์จุดอ่อนนักเรียนรายชุด &amp; รายข้อ</h3>
+          <p class="text-xs text-slate-500">ดูแนวโน้มข้อที่ผิดมากสุด จุดอ่อนแยกตามบท (sub_category) และรายละเอียดรายคน</p>
+        </div>
+        <div class="flex items-center gap-2 w-full sm:w-auto">
+          <select onchange="loadTutorBatchAnalytics(this.value)" class="flex-1 sm:w-64 px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100 cursor-pointer">
+            ${owned.map(b => `<option value="${b.batchId}" ${b.batchId === selId ? 'selected' : ''}>${escapeHtml(b.batchName)} (${b.totalQuestions} ข้อ)</option>`).join('')}
+          </select>
+          <button type="button" onclick="loadTutorBatchAnalytics('${selId}')" class="px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl text-xs font-bold cursor-pointer shrink-0">รีเฟรช</button>
+        </div>
+      </div>
+    `;
+
+    if (_classroomAnalyticsState.loading) {
+      return selectorBar + `<div class="bg-white dark:bg-slate-900 p-8 rounded-2xl border border-slate-200 text-center text-xs text-slate-500">กำลังประมวลผลสถิติและจุดอ่อนรายข้อ...</div>`;
+    }
+    if (_classroomAnalyticsState.error) {
+      return selectorBar + `<div class="bg-rose-50 p-4 rounded-2xl border border-rose-200 text-xs text-rose-700 font-bold">${escapeHtml(_classroomAnalyticsState.error)}</div>`;
+    }
+
+    const data = _classroomAnalyticsState.data;
+    if (!data || !data.summary || data.summary.uniqueStudents === 0) {
+      return selectorBar + `
+        <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-dashed border-slate-300 text-center space-y-1.5">
+          <div class="text-sm font-bold text-slate-700">ยังไม่มีนักเรียนส่งคำตอบในชุดข้อสอบนี้</div>
+          <p class="text-xs text-slate-500">แชร์รหัส QS-XXXXXX ให้นักเรียนเข้าทำ แล้วระบบจะสรุปจุดอ่อนให้ทันที</p>
+        </div>`;
+    }
+
+    const sm = data.summary;
+    const subStats = data.subCategoryStats || [];
+    const topWrong = data.topWrongQuestions || [];
+    const students = data.students || [];
+
+    return selectorBar + `
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700">
+          <div class="text-[11px] font-bold text-slate-400">นักเรียนที่ทำแล้ว</div>
+          <div class="text-2xl font-black text-indigo-600 mt-0.5">${sm.uniqueStudents} คน</div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700">
+          <div class="text-[11px] font-bold text-slate-400">คะแนนเฉลี่ย</div>
+          <div class="text-2xl font-black text-slate-800 dark:text-white mt-0.5">${sm.avgPercent}%</div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700">
+          <div class="text-[11px] font-bold text-slate-400">สูงสุด</div>
+          <div class="text-2xl font-black text-emerald-600 mt-0.5">${sm.maxPercent}%</div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700">
+          <div class="text-[11px] font-bold text-slate-400">ต่ำสุด</div>
+          <div class="text-2xl font-black text-rose-600 mt-0.5">${sm.minPercent}%</div>
+        </div>
+      </div>
+
+      <!-- Sub-category Weakness Overview -->
+      <div class="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-3">
+        <h4 class="text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100">📉 ภาพรวมจุดอ่อนแยกตามหัวข้อย่อย (เรียงจากอ่อนสุด → แม่นสุด)</h4>
+        <div class="space-y-2.5">
+          ${subStats.map(s => {
+            const barCls = s.accuracyPct < 50 ? 'bg-rose-500' : (s.accuracyPct < 75 ? 'bg-amber-500' : 'bg-emerald-500');
+            return `
+              <div class="space-y-1">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-bold text-slate-700 dark:text-slate-200 truncate pr-2">${escapeHtml(s.subCategory)}</span>
+                  <span class="font-extrabold shrink-0 ${s.accuracyPct < 50 ? 'text-rose-600' : 'text-slate-600'}">${s.accuracyPct}% (ผิด ${s.wrong}/${s.total} ครั้ง)</span>
+                </div>
+                <div class="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                  <div class="h-full ${barCls} rounded-full" style="width:${s.accuracyPct}%"></div>
+                </div>
+              </div>`;
+          }).join('')}
+        </div>
+      </div>
+
+      <!-- Top Wrong Questions -->
+      <div class="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-3">
+        <h4 class="text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100">🔥 ข้อสอบที่นักเรียนผิดมากที่สุด (Top ${topWrong.length})</h4>
+        ${topWrong.length === 0
+          ? '<p class="text-xs text-emerald-600 font-bold">นักเรียนตอบถูกทุกข้อ!</p>'
+          : `<div class="space-y-2">
+              ${topWrong.map(q => `
+                <div class="p-3 rounded-xl bg-rose-50/50 dark:bg-rose-950/20 border border-rose-200/80 dark:border-rose-900 space-y-1">
+                  <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span class="font-black text-rose-800 dark:text-rose-200">ข้อ ${q.questionNo} • ${escapeHtml(q.subCategory)}</span>
+                    <span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-extrabold">ผิด ${q.wrongRatePct}% (${q.wrongCount}/${q.totalAttempts} คน) • ตัวลวงยอดฮิต: ${escapeHtml(q.topDistractor)} • เฉลย: ${escapeHtml(q.answer)}</span>
+                  </div>
+                  <p class="text-xs text-slate-700 dark:text-slate-300 line-clamp-2">${escapeHtml(q.questionText)}</p>
+                </div>
+              `).join('')}
+            </div>`
+        }
+      </div>
+
+      <!-- Per-Student Breakdown -->
+      <div class="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-3">
+        <h4 class="text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100">👥 รายละเอียดจุดอ่อนนักเรียนรายบุคคล (${students.length} คน)</h4>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="text-[11px] text-slate-400 uppercase border-b border-slate-100 dark:border-slate-800">
+              <tr>
+                <th class="py-2 pr-3">นักเรียน</th>
+                <th class="py-2 pr-3">คะแนน</th>
+                <th class="py-2 pr-3">หัวข้อที่อ่อนสุด</th>
+                <th class="py-2">ข้อที่ตอบผิด</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+              ${students.map(st => `
+                <tr>
+                  <td class="py-2.5 pr-3 font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap">${escapeHtml(st.name)}</td>
+                  <td class="py-2.5 pr-3 font-extrabold whitespace-nowrap ${st.percent < 50 ? 'text-rose-600' : 'text-emerald-600'}">${st.score}/${st.totalQuestions} (${st.percent}%)</td>
+                  <td class="py-2.5 pr-3 text-slate-600 dark:text-slate-300">${escapeHtml(st.weakestSubCategory)}</td>
+                  <td class="py-2.5 text-rose-700 dark:text-rose-300 font-mono text-[11px]">${st.wrongRows.length > 0 ? 'ข้อ ' + st.wrongRows.join(', ') : 'ถูกหมด ✓'}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+
+  function openStudentBatchWeaknessModal(batchId) {
+    if (!batchId) return;
+    Swal.fire({ title: 'กำลังวิเคราะห์จุดอ่อนรายข้อ...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+
+    google.script.run
+      .withSuccessHandler((res) => {
+        if (!res?.hasAttempt) {
+          Swal.fire({
+            icon: 'info',
+            title: escapeHtml(res?.batch?.batchName || 'ชุดข้อสอบ'),
+            text: 'คุณยังไม่ได้ทำชุดข้อสอบนี้ — กด "เริ่มทำข้อสอบ" เพื่อเก็บสถิติและวิเคราะห์จุดอ่อนรายข้อได้เลยครับ',
+            confirmButtonColor: '#4f46e5'
+          });
+          return;
+        }
+        const att = res.myLatestAttempt || {};
+        const subs = res.mySubCategoryStats || [];
+        const wrongs = res.myWrongQuestions || [];
+
+        const subHtml = subs.map(s => `
+          <div class="flex items-center justify-between text-xs py-1 border-b border-slate-100">
+            <span class="font-semibold text-slate-700">${escapeHtml(s.subCategory)}</span>
+            <span class="font-extrabold ${s.accuracyPct < 50 ? 'text-rose-600' : 'text-emerald-600'}">${s.accuracyPct}% (ผิด ${s.wrong}/${s.total})</span>
+          </div>
+        `).join('');
+
+        const wrongHtml = wrongs.length === 0
+          ? '<div class="p-3 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold">ยอดเยี่ยม! คุณตอบถูกครบทุกข้อในครั้งล่าสุด 🎉</div>'
+          : wrongs.map(w => `
+              <div class="p-2.5 rounded-xl bg-rose-50/70 border border-rose-200 text-left space-y-1">
+                <div class="flex items-center justify-between gap-2 text-[11px]">
+                  <span class="font-black text-rose-800">ข้อ ${w.questionNo} (${escapeHtml(w.subCategory)})</span>
+                  <span class="font-bold text-slate-700">ตอบ: <b class="text-rose-600">${escapeHtml(w.userChoice)}</b> | เฉลย: <b class="text-emerald-700">${escapeHtml(w.correctAnswer)}</b></span>
+                </div>
+                <p class="text-[11px] text-slate-700">${escapeHtml(w.questionText)}</p>
+              </div>
+            `).join('');
+
+        Swal.fire({
+          title: `📊 จุดอ่อนรายข้อ: ${escapeHtml(res.batch?.batchName || '')}`,
+          width: 680,
+          html: `
+            <div class="text-left space-y-3 max-h-[65vh] overflow-y-auto pr-1">
+              <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200 flex items-center justify-between text-xs">
+                <span class="font-bold text-indigo-900">ผลสอบล่าสุดของคุณ</span>
+                <span class="font-black text-indigo-700">${att.score}/${att.totalQuestions} (${Number(att.percent || 0).toFixed(1)}%)</span>
+              </div>
+              <div>
+                <div class="text-xs font-extrabold text-slate-800 mb-1">ความแม่นยำแยกตามบท</div>
+                ${subHtml || '<div class="text-xs text-slate-400">ไม่มีข้อมูลหมวดย่อย</div>'}
+              </div>
+              <div class="space-y-1.5">
+                <div class="text-xs font-extrabold text-rose-700">ข้อที่ต้องทบทวน (${wrongs.length} ข้อ)</div>
+                ${wrongHtml}
+              </div>
+            </div>
+          `,
+          confirmButtonText: 'ปิด',
+          confirmButtonColor: '#4f46e5'
+        });
+      })
+      .withFailureHandler((err) => {
+        Swal.fire('ไม่สามารถโหลดจุดอ่อนได้', err?.message || 'เกิดข้อผิดพลาด', 'error');
+      })
+      .getBatchAnalytics(batchId, currentUserProfile);
+  }
+
+  function renderStudentClassroomView(prof, unlocked, owned, tutorHomeMap) {
+    if (!prof || prof.isGuest) {
+      return `
+        <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 text-center space-y-3">
+          <div class="text-sm font-extrabold text-slate-800 dark:text-slate-100">เข้าสู่ระบบด้วย Google เพื่อเข้าห้องเรียนติวเตอร์</div>
+          <p class="text-xs text-slate-500">เมื่อเข้าสู่ระบบแล้ว สามารถกรอกรหัส Share Code (QS-XXXXXX) ด้านบนเพื่อปลดล็อกข้อสอบของติวเตอร์ได้ทันที</p>
+          <button type="button" onclick="openAuthModal('signin')" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold cursor-pointer">เข้าสู่ระบบด้วย Google</button>
+        </div>`;
+    }
+    if (unlocked.length === 0 && owned.length === 0) {
+      return `
+        <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-dashed border-indigo-200 dark:border-indigo-800 text-center space-y-3">
+          <div class="text-sm font-extrabold text-slate-800 dark:text-slate-100">คุณยังไม่ได้เข้าร่วมห้องเรียนติวเตอร์</div>
+          <p class="text-xs text-slate-500">นำรหัส <b>QS-XXXXXX</b> จากติวเตอร์มากรอกที่ช่องด้านบนขวา หรือหากคุณเป็นติวเตอร์สามารถดูแพ็กเกจเปิดห้องเรียนได้</p>
+          <button type="button" onclick="switchPage('pricing')" class="px-4 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-bold cursor-pointer">ดูแพ็กเกจติวเตอร์</button>
+        </div>`;
+    }
+
+    // Tutor Home announcements & pinned IDs across joined tutors
+    const tutorIds = [...new Set(unlocked.map(b => b.userId).filter(Boolean))];
+    const pinnedIds = new Set();
+    let homeBannersHtml = '';
+    tutorIds.forEach(tId => {
+      const h = tutorHomeMap?.[tId];
+      if (!h) return;
+      if (Array.isArray(h.pinnedBatchIds)) h.pinnedBatchIds.forEach(id => pinnedIds.add(id));
+      if (h.tutorTitle || h.announcement || h.welcomeNote) {
+        homeBannersHtml += `
+          <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-indigo-200 dark:border-indigo-800 space-y-1.5">
+            ${h.tutorTitle ? `<div class="text-sm font-black text-indigo-900 dark:text-indigo-100">🏫 ${escapeHtml(h.tutorTitle)}</div>` : ''}
+            ${h.welcomeNote ? `<p class="text-xs text-slate-600 dark:text-slate-300">${escapeHtml(h.welcomeNote)}</p>` : ''}
+            ${h.announcement ? `<div class="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-900">📢 ${escapeHtml(h.announcement)}</div>` : ''}
+          </div>`;
+      }
+    });
+
+    const folders = [...new Set(unlocked.map(b => b.personalFolder).filter(Boolean))];
+    const filtered = unlocked
+      .filter(b => _studentActiveFolder === 'ALL' || b.personalFolder === _studentActiveFolder)
+      .sort((a, b) => Number(pinnedIds.has(b.batchId)) - Number(pinnedIds.has(a.batchId)));
+
+    const folderBar = folders.length > 0
+      ? `<div class="flex flex-wrap items-center gap-1.5 bg-white dark:bg-slate-900 p-3 rounded-2xl border border-slate-200 dark:border-slate-700">
+          <span class="text-[11px] font-extrabold text-slate-400 mr-1">📁 คอร์สเรียน:</span>
+          <button type="button" onclick="setStudentActiveFolder('ALL')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${_studentActiveFolder === 'ALL' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'}">ทั้งหมด (${unlocked.length})</button>
+          ${folders.map(f => `<button type="button" onclick="setStudentActiveFolder('${escapeHtml(f)}')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${_studentActiveFolder === f ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'}">📁 ${escapeHtml(f)}</button>`).join('')}
+        </div>`
+      : '';
+
+    return homeBannersHtml + folderBar + `
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        ${filtered.map(b => {
+          const isPinned = pinnedIds.has(b.batchId);
+          return `
+            <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border ${isPinned ? 'border-amber-300 ring-1 ring-amber-200/70' : 'border-indigo-200 dark:border-indigo-800'} flex flex-col justify-between gap-3">
+              <div>
+                <div class="flex items-start justify-between gap-2">
+                  <div class="font-extrabold text-sm text-slate-800 dark:text-slate-100">${isPinned ? '📌 ' : ''}${escapeHtml(b.batchName)}</div>
+                  ${b.grantedPro
+                    ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300 shrink-0">🌟 PRO</span>'
+                    : '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-100 text-indigo-800 shrink-0">🎓 คลาสติวเตอร์</span>'
+                  }
+                </div>
+                <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+                  <span>โดย ${escapeHtml(b.uploader?.name || 'ติวเตอร์')}</span>
+                  <span>• ${escapeHtml(b.batchCategory)}</span>
+                  <span>• ${b.totalQuestions} ข้อ</span>
+                  ${b.personalFolder ? `<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold">📁 ${escapeHtml(b.personalFolder)}</span>` : ''}
+                </div>
+              </div>
+              <div class="flex items-center gap-2 pt-1">
+                <button type="button" onclick="startExam('${b.batchId}')" class="flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold cursor-pointer">เริ่มทำข้อสอบ →</button>
+                <button type="button" onclick="openStudentBatchWeaknessModal('${b.batchId}')" class="px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-xs font-bold cursor-pointer shrink-0">📊 จุดอ่อนของฉัน</button>
+              </div>
+            </div>`;
+        }).join('')}
+      </div>`;
+  }
+
+  window.setClassroomTutorTab = setClassroomTutorTab;
+  window.loadClassroomPage = loadClassroomPage;
+  window.renderClassroomPage = renderClassroomPage;
+  window.submitClassroomShareCode = submitClassroomShareCode;
+  window.launchTutorUploadShortcut = launchTutorUploadShortcut;
+  window.saveClassroomTutorHome = saveClassroomTutorHome;
+  window.togglePinTutorBatch = togglePinTutorBatch;
+  window.promptSetPrivateBatchFolder = promptSetPrivateBatchFolder;
+  window.setClassroomActiveFolder = setClassroomActiveFolder;
+  window.setStudentActiveFolder = setStudentActiveFolder;
+  window.loadTutorBatchAnalytics = loadTutorBatchAnalytics;
+  window.openStudentBatchWeaknessModal = openStudentBatchWeaknessModal;

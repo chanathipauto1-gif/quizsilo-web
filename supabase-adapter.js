@@ -2313,6 +2313,7 @@ const BatchesQuestionsService = {
           rawCreatedAt: b.created_at,
           totalQuestions: Number(b.total_questions || 0),
           batchCategory: b.batch_category || 'ทั่วไป',
+          personalFolder: b.personal_folder || '',
           fileType: b.file_type || 'DOCUMENT',
           isVerified: Boolean(b.is_verified),
           visibility: b.visibility || 'private',
@@ -2334,7 +2335,8 @@ const BatchesQuestionsService = {
         ownedBatches: (apiRes.ownedBatches || []).map(b => mapRow(b, false)),
         unlockedBatches: (apiRes.unlockedBatches || []).map(b => mapRow(b, true)),
         studentCounts: apiRes.studentCounts || {},
-        totalDistinctStudents: Number(apiRes.totalDistinctStudents || 0)
+        totalDistinctStudents: Number(apiRes.totalDistinctStudents || 0),
+        tutorHomeMap: apiRes.tutorHomeMap || {}
       });
     } catch (err) {
       console.error('getPrivateAndTutorBatches error:', err);
@@ -2379,6 +2381,58 @@ const BatchesQuestionsService = {
       throw new Error(apiRes?.error || 'ไม่สามารถอัปเดตสิทธิ์การเข้าถึงได้');
     } catch (err) {
       console.error('updateBatchVisibility error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  async saveTutorHomeConfig(config, userProfile) {
+    try {
+      const activeProfile = getActiveProfile(userProfile);
+      const userId = resolveUserId(activeProfile) || currentSupabaseUser?.id;
+      if (!userId) throw new Error('User not authenticated');
+      const apiRes = await fetchJsonApi('/api/batches?op=tutor_home_save', {
+        method: 'POST',
+        body: { userId, config }
+      });
+      if (apiRes?.success) return notifySuccess(this, apiRes);
+      throw new Error(apiRes?.error || 'ไม่สามารถบันทึกหน้าแรกห้องเรียนได้');
+    } catch (err) {
+      console.error('saveTutorHomeConfig error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  async setPrivateBatchFolder(batchId, folderName, userProfile) {
+    try {
+      const activeProfile = getActiveProfile(userProfile);
+      const userId = resolveUserId(activeProfile) || currentSupabaseUser?.id;
+      if (!userId) throw new Error('User not authenticated');
+      const apiRes = await fetchJsonApi('/api/batches?op=set_batch_folder', {
+        method: 'POST',
+        body: { batchId, userId, folderName }
+      });
+      if (apiRes?.success) return notifySuccess(this, apiRes);
+      throw new Error(apiRes?.error || 'ไม่สามารถจัดโฟลเดอร์ได้');
+    } catch (err) {
+      console.error('setPrivateBatchFolder error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  async getBatchAnalytics(batchId, userProfile) {
+    try {
+      const activeProfile = getActiveProfile(userProfile);
+      const userId = resolveUserId(activeProfile) || currentSupabaseUser?.id;
+      if (!batchId || !userId || String(userId).startsWith('guest_')) {
+        throw new Error('กรุณาเข้าสู่ระบบก่อนดูข้อมูลวิเคราะห์');
+      }
+      const apiRes = await fetchJsonApi(
+        `/api/batches?op=batch_analytics&batchId=${encodeURIComponent(batchId)}&userId=${encodeURIComponent(userId)}`
+      );
+      if (apiRes?.success) return notifySuccess(this, apiRes);
+      throw new Error(apiRes?.error || 'ไม่สามารถโหลดข้อมูลวิเคราะห์ได้');
+    } catch (err) {
+      console.error('getBatchAnalytics error:', err);
       return notifyFailure(this, err);
     }
   }
@@ -5148,6 +5202,9 @@ const adapterImpl = {
   getPrivateAndTutorBatches: BatchesQuestionsService.getPrivateAndTutorBatches,
   redeemTutorBatchCode: BatchesQuestionsService.redeemTutorBatchCode,
   updateBatchVisibility: BatchesQuestionsService.updateBatchVisibility,
+  saveTutorHomeConfig: BatchesQuestionsService.saveTutorHomeConfig,
+  setPrivateBatchFolder: BatchesQuestionsService.setPrivateBatchFolder,
+  getBatchAnalytics: BatchesQuestionsService.getBatchAnalytics,
 
   // Exam, Custom Quiz & Stats
   recordExamAttempt: ExamStatsService.recordExamAttempt,

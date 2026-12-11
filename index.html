@@ -142,7 +142,7 @@
             <div>
               <div class="flex items-center gap-1.5">
                 <span class="text-base sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight">QuizSilo</span>
-                <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 11.12.15.30</span>
+                <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 11.12.16.00</span>
               </div>
               <span class="hidden sm:block text-[10px] text-slate-400 dark:text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
             </div>
@@ -241,18 +241,24 @@
 
         <!-- Row 2 on Mobile (Full Width) / Center on Desktop: Main Navigation Tabs -->
         <nav id="main-nav" class="order-3 sm:order-2 w-full sm:w-auto flex items-center justify-between sm:justify-start gap-1 sm:gap-2 bg-slate-100/80 p-1 sm:p-1.5 rounded-xl sm:rounded-2xl border border-slate-200/80">
-          <button onclick="switchPage('library')" id="tab-library" class="flex-1 min-w-0 justify-center flex items-center gap-1 sm:gap-2 px-1 sm:px-4 py-1.5 sm:py-2 rounded-lg sm:rounded-xl text-[11px] sm:text-sm font-bold whitespace-nowrap transition-all duration-200 bg-brand-600 text-white shadow-sm shadow-brand-500/30">
-            <i data-lucide="book-open" class="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0"></i><span>คลังข้อสอบ</span>
+          <button onclick="switchPage('library')" id="tab-library" class="flex-1 sm:flex-initial min-w-0 justify-center flex flex-col sm:flex-row items-center gap-0.5 sm:gap-2 px-1.5 sm:px-4 py-1 sm:py-2 rounded-lg sm:rounded-xl text-[10px] sm:text-sm font-bold whitespace-nowrap transition-all duration-200 bg-brand-600 text-white shadow-sm shadow-brand-500/30">
+            <i data-lucide="book-open" class="w-4 h-4 shrink-0"></i><span>คลัง</span>
           </button>
-          <button onclick="switchPage('upload')" id="tab-upload" class="flex-1 min-w-0 justify-center flex items-center gap-1 sm:gap-2 px-1 sm:px-4 py-1.5 sm:py-2 rounded-lg sm:rounded-xl text-[11px] sm:text-sm font-bold whitespace-nowrap transition-all duration-200 bg-white text-slate-700 border border-slate-200/80 shadow-xs hover:text-brand-600">
-            <i data-lucide="cloud-upload" class="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0"></i><span>นำเข้าไฟล์</span>
-            <span id="nav-queue-badge" class="hidden ml-0.5 px-1.5 py-0.5 text-[10px] sm:text-xs font-extrabold bg-amber-500 text-white rounded-full animate-pulse">0</span>
+          <button onclick="switchPage('upload')" id="tab-upload" class="flex-1 sm:flex-initial min-w-0 justify-center flex flex-col sm:flex-row items-center gap-0.5 sm:gap-2 px-1.5 sm:px-4 py-1 sm:py-2 rounded-lg sm:rounded-xl text-[10px] sm:text-sm font-bold whitespace-nowrap transition-all duration-200 bg-white text-slate-700 border border-slate-200/80 shadow-xs hover:text-brand-600">
+            <span class="relative inline-flex items-center">
+              <i data-lucide="cloud-upload" class="w-4 h-4 shrink-0"></i>
+              <span id="nav-queue-badge" class="hidden ml-0.5 px-1.5 py-0.2 text-[9px] sm:text-xs font-extrabold bg-amber-500 text-white rounded-full animate-pulse">0</span>
+            </span>
+            <span>นำเข้า</span>
           </button>
-          <button onclick="switchPage('dashboard')" id="tab-dashboard" class="flex-1 min-w-0 justify-center flex items-center gap-1 sm:gap-2 px-1 sm:px-4 py-1.5 sm:py-2 rounded-lg sm:rounded-xl text-[11px] sm:text-sm font-bold whitespace-nowrap transition-all duration-200 bg-white text-slate-700 border border-slate-200/80 shadow-xs hover:text-brand-600">
-            <i data-lucide="bar-chart-3" class="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0"></i><span>แดชบอร์ด</span>
+          <button onclick="switchPage('dashboard')" id="tab-dashboard" class="flex-1 sm:flex-initial min-w-0 justify-center flex flex-col sm:flex-row items-center gap-0.5 sm:gap-2 px-1.5 sm:px-4 py-1 sm:py-2 rounded-lg sm:rounded-xl text-[10px] sm:text-sm font-bold whitespace-nowrap transition-all duration-200 bg-white text-slate-700 border border-slate-200/80 shadow-xs hover:text-brand-600">
+            <i data-lucide="bar-chart-3" class="w-4 h-4 shrink-0"></i><span>สถิติ</span>
           </button>
-          <button onclick="switchPage('admin')" id="tab-admin" class="hidden flex-1 min-w-0 justify-center flex items-center gap-1 sm:gap-2 px-1 sm:px-4 py-1.5 sm:py-2 rounded-lg sm:rounded-xl text-[11px] sm:text-sm font-bold whitespace-nowrap transition-all duration-200 bg-white text-slate-700 border border-slate-200/80 shadow-xs hover:text-amber-600 cursor-pointer">
-            <i data-lucide="shield-check" class="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 text-amber-500"></i><span>แอดมิน</span>
+          <button onclick="switchPage('classroom')" id="tab-classroom" class="flex-1 sm:flex-initial min-w-0 justify-center flex flex-col sm:flex-row items-center gap-0.5 sm:gap-2 px-1.5 sm:px-4 py-1 sm:py-2 rounded-lg sm:rounded-xl text-[10px] sm:text-sm font-bold whitespace-nowrap transition-all duration-200 bg-white text-slate-700 border border-slate-200/80 shadow-xs hover:text-indigo-600 cursor-pointer">
+            <i data-lucide="graduation-cap" class="w-4 h-4 shrink-0 text-indigo-600"></i><span>ห้องเรียน</span>
+          </button>
+          <button onclick="switchPage('admin')" id="tab-admin" class="hidden flex-1 sm:flex-initial min-w-0 justify-center flex flex-col sm:flex-row items-center gap-0.5 sm:gap-2 px-1.5 sm:px-4 py-1 sm:py-2 rounded-lg sm:rounded-xl text-[10px] sm:text-sm font-bold whitespace-nowrap transition-all duration-200 bg-white text-slate-700 border border-slate-200/80 shadow-xs hover:text-amber-600 cursor-pointer">
+            <i data-lucide="shield-check" class="w-4 h-4 shrink-0 text-amber-500"></i><span>แอดมิน</span>
           </button>
         </nav>
 
@@ -297,6 +303,10 @@
         <button id="sidebar-nav-dashboard" type="button" onclick="switchPage('dashboard'); closeAppSidebar();" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer text-slate-700 hover:bg-slate-100">
           <i data-lucide="bar-chart-3" class="w-4 h-4 shrink-0"></i>
           <span>แดชบอร์ดสถิติ</span>
+        </button>
+        <button id="sidebar-nav-classroom" type="button" onclick="switchPage('classroom'); closeAppSidebar();" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer text-slate-700 hover:bg-indigo-50 hover:text-indigo-700">
+          <i data-lucide="graduation-cap" class="w-4 h-4 text-indigo-600 shrink-0"></i>
+          <span>ห้องเรียนติวเตอร์</span>
         </button>
       </div>
 
@@ -683,6 +693,70 @@
     <div class="bg-slate-50/60 px-4 py-3 border-t border-slate-200/80 flex flex-wrap justify-between items-center gap-2 text-xs text-slate-500">
       <span id="table-count-info">แสดง 0 ชุดข้อสอบ</span>
       <span class="flex items-center gap-1"><i data-lucide="info" class="w-3.5 h-3.5 text-slate-400"></i>คลิกที่ชื่อชุดข้อสอบ เพื่อเริ่มทำหรือทำต่อได้ทันที</span>
+    </div>
+  </div>
+
+</section>
+
+    <section id="page-classroom" class="hidden space-y-4 sm:space-y-5">
+
+  <!-- Smart Classroom Header -->
+  <div id="classroom-hero-card" class="bg-gradient-to-br from-indigo-950 via-slate-900 to-indigo-900 text-white rounded-3xl border border-indigo-500/40 p-4 sm:p-6 shadow-lg">
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div class="space-y-1.5 min-w-0">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span id="classroom-role-pill" class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-indigo-500/30 border border-indigo-400/50 text-indigo-100">
+            🎓 ห้องเรียนติวเตอร์
+          </span>
+          <span id="classroom-seats-pill" class="hidden px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-400/20 border border-amber-400/40 text-amber-200">
+            👥 0/30 คน
+          </span>
+        </div>
+        <h1 id="classroom-hero-title" class="text-lg sm:text-2xl font-black tracking-tight truncate">ห้องเรียน &amp; คลังข้อสอบส่วนตัว</h1>
+        <p id="classroom-hero-subtitle" class="text-xs sm:text-sm text-indigo-100/80 leading-snug">
+          พื้นที่แยกขาดจากคลังกลาง 100% สำหรับติวเตอร์จัดคอร์สและนักเรียนทำข้อสอบพิเศษ
+        </p>
+      </div>
+
+      <!-- Quick Join / Redeem Share Code -->
+      <div class="flex items-center gap-2 w-full md:w-auto shrink-0">
+        <div class="relative flex-1 md:w-56">
+          <i data-lucide="key-round" class="w-3.5 h-3.5 text-indigo-300 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input type="text" id="classroom-share-code-input" placeholder="กรอกรหัส เช่น QS-XXXXXX"
+            onkeydown="if(event.key==='Enter'){submitClassroomShareCode();}"
+            class="w-full pl-8 pr-3 py-2 bg-white/10 border border-white/20 rounded-xl text-xs font-mono font-bold uppercase tracking-wider text-white placeholder:font-sans placeholder:normal-case placeholder:tracking-normal placeholder:text-indigo-200/70 focus:outline-none focus:ring-2 focus:ring-amber-400/50">
+        </div>
+        <button type="button" onclick="submitClassroomShareCode()" class="px-3.5 py-2 bg-amber-400 hover:bg-amber-300 text-slate-950 rounded-xl text-xs font-black shadow-sm transition-all cursor-pointer whitespace-nowrap">
+          เข้าห้องเรียน
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tutor Studio Navigation Tabs (Visible for Tutor / Admin) -->
+  <div id="classroom-tutor-tabs" class="hidden bg-white dark:bg-slate-900 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xs grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+    <button type="button" id="cr-tab-home" onclick="setClassroomTutorTab('home')" class="px-3 py-2 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-1.5 cursor-pointer bg-indigo-600 text-white shadow-xs">
+      <i data-lucide="home" class="w-3.5 h-3.5"></i>
+      <span>หน้าแรกห้องเรียน</span>
+    </button>
+    <button type="button" id="cr-tab-batches" onclick="setClassroomTutorTab('batches')" class="px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer text-slate-600 hover:bg-slate-100">
+      <i data-lucide="folder-kanban" class="w-3.5 h-3.5"></i>
+      <span>ชุดข้อสอบ &amp; โฟลเดอร์</span>
+    </button>
+    <button type="button" id="cr-tab-upload" onclick="setClassroomTutorTab('upload')" class="px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer text-slate-600 hover:bg-slate-100">
+      <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i>
+      <span>อัปโหลด (แยกคลัง)</span>
+    </button>
+    <button type="button" id="cr-tab-analytics" onclick="setClassroomTutorTab('analytics')" class="px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer text-slate-600 hover:bg-slate-100">
+      <i data-lucide="activity" class="w-3.5 h-3.5"></i>
+      <span>วิเคราะห์จุดอ่อนเด็ก</span>
+    </button>
+  </div>
+
+  <!-- Dynamic Content Container -->
+  <div id="classroom-content-root" class="space-y-4">
+    <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 text-center text-xs text-slate-400">
+      กำลังโหลดข้อมูลห้องเรียน...
     </div>
   </div>
 
@@ -4805,8 +4879,8 @@
 
   <!-- รวมไฟล์ JavaScript -->
   
-  <script src="/supabase-adapter.js?v=11.12.15.30"></script>
-  <script src="/app-bundle.js?v=11.12.15.30"></script>
+  <script src="/supabase-adapter.js?v=11.12.16.00"></script>
+  <script src="/app-bundle.js?v=11.12.16.00"></script>
 
 
 </body>
