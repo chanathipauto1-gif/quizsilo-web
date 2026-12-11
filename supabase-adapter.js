@@ -2321,6 +2321,12 @@ const BatchesQuestionsService = {
 
       const mapRow = (b, isUnlocked = false) => {
         const uploader = apiRes.profileMap?.[b.user_id];
+        const sourceFileIds = Array.isArray(b.source_files) ? b.source_files.filter(f => f && f.id).map(f => f.id) : [];
+        if (Array.isArray(b.source_files)) {
+          b.source_files.forEach(f => {
+            if (f?.id && !localFilesCache[f.id]) localFilesCache[f.id] = f;
+          });
+        }
         return {
           batchId: b.id,
           userId: b.user_id,
@@ -2332,6 +2338,7 @@ const BatchesQuestionsService = {
           personalFolder: b.personal_folder || '',
           roomIds: Array.isArray(b.room_ids) ? b.room_ids : [],
           fileType: b.file_type || 'DOCUMENT',
+          sourceFiles: JSON.stringify(sourceFileIds),
           isVerified: Boolean(b.is_verified),
           visibility: b.visibility || 'private',
           shareCode: isUnlocked ? null : (b.share_code || null),

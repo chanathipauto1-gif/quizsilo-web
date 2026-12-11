@@ -249,19 +249,9 @@ async function handleSave(req, res, body) {
     if (finalVis === 'tutor_code' && !batchToSave.share_code) {
       batchToSave.share_code = generateShareCode();
     }
-
-    // Auto-assign to Tutor's Default Room if room_ids is empty and batch is tutor_code or uploaded by tutor
-    if ((!Array.isArray(batchToSave.room_ids) || batchToSave.room_ids.length === 0) && batchToSave.user_id && finalVis !== 'public') {
-      try {
-        const defRmRes = await fetch(
-          `${SUPABASE_URL}/rest/v1/tutor_rooms?tutor_user_id=eq.${encodeURIComponent(batchToSave.user_id)}&is_default=eq.true&select=id&limit=1`,
-          { headers: getHeaders(false) }
-        );
-        const defRmList = defRmRes.ok ? await defRmRes.json().catch(() => []) : [];
-        if (Array.isArray(defRmList) && defRmList[0]?.id) {
-          batchToSave.room_ids = [defRmList[0].id];
-        }
-      } catch {}
+    // Newly uploaded Tutor batches land in Staging Room (room_ids = [] unless tutor explicitly checked rooms)
+    if (!Array.isArray(batchToSave.room_ids)) {
+      batchToSave.room_ids = [];
     }
 
     let bRes = await fetch(`${SUPABASE_URL}/rest/v1/batches`, {
@@ -1349,7 +1339,7 @@ async function handleBatchAnalytics(req, res) {
 
   try {
     const [bRes, callerRole, qRes, attRes] = await Promise.all([
-      fetch(`${SUPABASE_URL}/rest/v1/batches?id=eq.${encodeURIComponent(batchId)}&select=id,user_id,batch_name,batch_category,total_questions,visibility&limit=1`, { headers }),
+      fetch(`${SUPABASE_URL}/rest/v1/batches?id=eq.${encodeURIComponent(batchId)}&select=id,user_id,batch_name,batch_category,total_questions,visibility,room_ids&limit=1`, { headers }),
       resolveUserRoleServer(userId, headers),
       fetch(`${SUPABASE_URL}/rest/v1/questions?batch_id=eq.${encodeURIComponent(batchId)}&select=id,question_no,question_text,category,sub_category,answer&order=question_no.asc`, { headers }),
       fetch(`${SUPABASE_URL}/rest/v1/exam_attempts?batch_id=eq.${encodeURIComponent(batchId)}&select=id,user_id,score,total_questions,percent,time_spent_str,answers_json,created_at&order=created_at.desc`, { headers })
@@ -1364,12 +1354,28 @@ async function handleBatchAnalytics(req, res) {
     const isTutorView = isOwner || isPrivileged;
 
     if (!isTutorView && batch.visibility !== 'public') {
-      const accRes = await fetch(
-        `${SUPABASE_URL}/rest/v1/tutor_batch_access?user_id=eq.${encodeURIComponent(userId)}&batch_id=eq.${encodeURIComponent(batchId)}&select=id&limit=1`,
-        { headers }
-      );
-      const accList = accRes.ok ? await accRes.json() : [];
-      if (!Array.isArray(accList) || accList.length === 0) {
+      let hasAccess = false;
+      // 1. Check tutor_room_members for any room_id assigned to this batch
+      const batchRoomIds = Array.isArray(batch.room_ids) ? batch.room_ids.filter(Boolean) : [];
+      if (batchRoomIds.length > 0) {
+        const rmFilter = batchRoomIds.map(id => encodeURIComponent(id)).join(',');
+        const rmMemRes = await fetch(
+          `${SUPABASE_URL}/rest/v1/tutor_room_members?student_user_id=eq.${encodeURIComponent(userId)}&room_id=in.(${rmFilter})&select=id&limit=1`,
+          { headers }
+        );
+        const rmMemList = rmMemRes.ok ? await rmMemRes.json() : [];
+        if (Array.isArray(rmMemList) && rmMemList.length > 0) hasAccess = true;
+      }
+      // 2. Fallback: check legacy tutor_batch_access
+      if (!hasAccess) {
+        const accRes = await fetch(
+          `${SUPABASE_URL}/rest/v1/tutor_batch_access?user_id=eq.${encodeURIComponent(userId)}&batch_id=eq.${encodeURIComponent(batchId)}&select=id&limit=1`,
+          { headers }
+        );
+        const accList = accRes.ok ? await accRes.json() : [];
+        if (Array.isArray(accList) && accList.length > 0) hasAccess = true;
+      }
+      if (!hasAccess) {
         return res.status(403).json({ success: false, error: 'ไม่มีสิทธิ์ดูข้อมูลวิเคราะห์ของชุดข้อสอบนี้' });
       }
     }

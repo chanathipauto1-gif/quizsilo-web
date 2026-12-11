@@ -1161,16 +1161,20 @@
       tabClassroom.className = canSeeClassroomTab ? navBaseCls : 'hidden';
     }
 
-    // Context-aware Sidebar: switch between normal app menu and Classroom-only menu
+    // Context-aware Sidebar: Tutor & Tutor's Student always use their dedicated World Sidebar; General Users use Normal Sidebar
     const normalSide = document.getElementById('sidebar-normal-groups');
     const classroomSide = document.getElementById('sidebar-classroom-panel');
     if (normalSide && classroomSide) {
-      const inClassroom = page === 'classroom';
-      normalSide.classList.toggle('hidden', inClassroom);
-      classroomSide.classList.toggle('hidden', !inClassroom);
-      if (inClassroom && typeof renderClassroomSidebar === 'function') {
+      const worldMode = typeof getUserWorldMode === 'function' ? getUserWorldMode(currentUserProfile) : 'user';
+      const useClassroomSidebar = page === 'classroom' || worldMode === 'tutor' || worldMode === 'student_tutor';
+      normalSide.classList.toggle('hidden', useClassroomSidebar);
+      classroomSide.classList.toggle('hidden', !useClassroomSidebar);
+      if (useClassroomSidebar && typeof renderClassroomSidebar === 'function') {
         renderClassroomSidebar();
       }
+    }
+    if (typeof syncClassroomNavVisibility === 'function') {
+      syncClassroomNavVisibility(page);
     }
     if (tabAdmin) {
       if (isAdminOrAssistant) {
@@ -7258,6 +7262,16 @@
         if (typeof renderClassroomSidebar === 'function') renderClassroomSidebar();
         if (typeof renderClassroomPage === 'function') renderClassroomPage();
         if (typeof renderUploadTutorRoomsSelector === 'function') renderUploadTutorRoomsSelector();
+
+        // Auto-land Tutor or Student-of-Tutor into their Classroom World once on initial load
+        if (!window._hasAutoRoutedWorld && typeof getUserWorldMode === 'function') {
+          const wMode = getUserWorldMode(currentUserProfile);
+          const libVisible = !document.getElementById('page-library')?.classList.contains('hidden');
+          if ((wMode === 'tutor' || wMode === 'student_tutor') && libVisible && typeof switchPage === 'function') {
+            window._hasAutoRoutedWorld = true;
+            switchPage('classroom');
+          }
+        }
       })
       .withFailureHandler((err) => {
         console.warn('loadPrivateAndTutorBatches warning:', err);
@@ -9705,23 +9719,29 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
                 timer: 3000,
                 timerProgressBar: false
               });
+              const isTutorUploadToast = typeof isTutorAccountRole === 'function' && isTutorAccountRole(currentUserProfile);
               Toast.fire({
                 icon: 'success',
                 html: `
                   <div class="text-left text-xs pr-2">
                     <div class="font-extrabold text-slate-800 text-sm flex items-center gap-1.5">
-                      <span>สกัดข้อสอบสำเร็จ! 🎉</span>
+                      <span>สกัดข้อสอบสำเร็จแล้ว</span>
                     </div>
                     <div class="text-slate-600 font-semibold mt-1 truncate max-w-[230px]">
                       ชุด "${dName}"
                     </div>
                     <div class="text-[11px] text-slate-400 mt-0.5">
-                      ตรวจทานเฉลยได้ที่หน้าแดชบอร์ด
+                      ${isTutorUploadToast ? 'ข้อสอบพักอยู่ที่ห้องจัดการข้อสอบ รอตรวจทานก่อนส่งเข้าห้องเรียน' : 'ตรวจทานเฉลยได้ที่หน้าแดชบอร์ด'}
                     </div>
                     <div class="mt-2.5">
-                      <button onclick="switchPage('dashboard'); Swal.close();" class="px-2.5 py-1 bg-brand-600 hover:bg-brand-700 text-white rounded-lg font-bold text-[11px] shadow-xs cursor-pointer transition-all inline-flex items-center gap-1">
-                        <span>📊 ไปที่หน้าแดชบอร์ด</span>
-                      </button>
+                      ${isTutorUploadToast
+                        ? `<button onclick="openTutorTabFromNav('staging'); Swal.close();" class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold text-[11px] shadow-xs cursor-pointer transition-all inline-flex items-center gap-1">
+                            <span>ไปที่ห้องจัดการข้อสอบ</span>
+                          </button>`
+                        : `<button onclick="switchPage('dashboard'); Swal.close();" class="px-2.5 py-1 bg-brand-600 hover:bg-brand-700 text-white rounded-lg font-bold text-[11px] shadow-xs cursor-pointer transition-all inline-flex items-center gap-1">
+                            <span>ไปที่หน้าแดชบอร์ด</span>
+                          </button>`
+                      }
                     </div>
                   </div>
                 `
@@ -19578,8 +19598,36 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     return hasRooms || hasUnlocked || isSimTutorStudent;
   }
 
-  function syncClassroomNavVisibility() {
+  function getUserWorldMode(prof) {
+    if (!prof || prof.isGuest) return 'user';
+    if (prof.role === 'admin' || prof.role === 'assistant_admin') return 'user';
+    const tier = typeof getUserTierInfo === 'function' ? getUserTierInfo(prof) : null;
+    if (prof.role === 'tutor' || (tier && tier.isTutor)) return 'tutor';
+    const state = typeof _privateTutorState !== 'undefined' ? _privateTutorState : {};
+    const hasRooms = Array.isArray(state.joinedRooms) && state.joinedRooms.length > 0;
+    const hasUnlocked = Array.isArray(state.unlockedBatches) && state.unlockedBatches.length > 0;
+    const isSimTutorStudent = Boolean(prof._isSimulated && (prof._simulatedMode === 'student_tutor_basic' || prof._simulatedMode === 'student_tutor_pro'));
+    if (hasRooms || hasUnlocked || isSimTutorStudent) return 'student_tutor';
+    return 'user';
+  }
+
+  function openTutorTabFromNav(tab) {
+    _classroomTutorTab = tab || 'home';
+    if (typeof switchPage === 'function') switchPage('classroom');
+    setClassroomTutorTab(_classroomTutorTab);
+  }
+
+  function syncClassroomNavVisibility(activePage = '') {
     const prof = typeof currentUserProfile !== 'undefined' ? currentUserProfile : null;
+    const world = getUserWorldMode(prof);
+    const navUser = document.getElementById('nav-world-user');
+    const navTutor = document.getElementById('nav-world-tutor');
+    const navStTutor = document.getElementById('nav-world-student-tutor');
+
+    if (navUser) navUser.classList.toggle('hidden', world !== 'user');
+    if (navTutor) navTutor.classList.toggle('hidden', world !== 'tutor');
+    if (navStTutor) navStTutor.classList.toggle('hidden', world !== 'student_tutor');
+
     const tabClassroom = document.getElementById('tab-classroom');
     const tabLabel = document.getElementById('tab-classroom-label');
     const sideLabel = document.getElementById('sidebar-nav-classroom-label');
@@ -19587,10 +19635,53 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
 
     if (tabLabel) tabLabel.textContent = isTutor ? 'Tutor' : 'ห้องเรียน';
     if (sideLabel) sideLabel.textContent = isTutor ? 'Tutor Studio' : 'ห้องเรียนติวเตอร์';
-
     if (tabClassroom) {
-      const show = canShowClassroomOnNavbar();
-      tabClassroom.classList.toggle('hidden', !show);
+      tabClassroom.classList.toggle('hidden', !canShowClassroomOnNavbar());
+    }
+
+    // Update Tutor Staging badge count
+    const owned = _privateTutorState?.ownedBatches || [];
+    const stagingCount = owned.filter(b => !b.isVerified || !(Array.isArray(b.roomIds) && b.roomIds.length > 0)).length;
+    const stgBadge = document.getElementById('nav-tutor-staging-badge');
+    if (stgBadge) {
+      stgBadge.textContent = String(stagingCount);
+      stgBadge.classList.toggle('hidden', stagingCount <= 0);
+    }
+
+    // Active button styling for Tutor Navbar & Student-Tutor Navbar
+    const curPage = activePage || (
+      !document.getElementById('page-classroom')?.classList.contains('hidden') ? 'classroom'
+      : !document.getElementById('page-upload')?.classList.contains('hidden') ? 'upload'
+      : !document.getElementById('page-dashboard')?.classList.contains('hidden') ? 'dashboard'
+      : 'library'
+    );
+    const actCls = 'flex-1 sm:flex-initial min-w-0 justify-center flex flex-col sm:flex-row items-center gap-0.5 sm:gap-2 px-1.5 sm:px-3.5 py-1 sm:py-2 rounded-lg sm:rounded-xl text-[10px] sm:text-sm font-bold whitespace-nowrap transition-all duration-200 bg-indigo-600 text-white shadow-sm cursor-pointer';
+    const inactCls = 'flex-1 sm:flex-initial min-w-0 justify-center flex flex-col sm:flex-row items-center gap-0.5 sm:gap-2 px-1.5 sm:px-3.5 py-1 sm:py-2 rounded-lg sm:rounded-xl text-[10px] sm:text-sm font-bold whitespace-nowrap transition-all duration-200 bg-white text-slate-700 border border-slate-200/80 shadow-xs hover:text-indigo-600 cursor-pointer';
+
+    if (world === 'tutor') {
+      const tHome = document.getElementById('tab-tutor-home');
+      const tStg = document.getElementById('tab-tutor-staging');
+      const tUp = document.getElementById('tab-tutor-upload');
+      const tAna = document.getElementById('tab-tutor-analytics');
+      if (tHome) tHome.className = (curPage === 'classroom' && _classroomTutorTab === 'home') ? actCls : inactCls;
+      if (tStg) tStg.className = (curPage === 'classroom' && (_classroomTutorTab === 'staging' || _classroomTutorTab === 'batches')) ? actCls : inactCls;
+      if (tUp) tUp.className = (curPage === 'upload' || (curPage === 'classroom' && _classroomTutorTab === 'upload')) ? actCls : inactCls;
+      if (tAna) tAna.className = (curPage === 'classroom' && _classroomTutorTab === 'analytics') ? actCls : inactCls;
+    } else if (world === 'student_tutor') {
+      const sCr = document.getElementById('tab-st-classroom');
+      const sDa = document.getElementById('tab-st-dashboard');
+      if (sCr) sCr.className = curPage === 'classroom' ? actCls : inactCls;
+      if (sDa) sDa.className = curPage === 'dashboard' ? actCls : inactCls;
+    }
+
+    // Keep context-aware sidebar synced immediately
+    const normalSide = document.getElementById('sidebar-normal-groups');
+    const classroomSide = document.getElementById('sidebar-classroom-panel');
+    if (normalSide && classroomSide) {
+      const useCrSide = curPage === 'classroom' || world === 'tutor' || world === 'student_tutor';
+      normalSide.classList.toggle('hidden', useCrSide);
+      classroomSide.classList.toggle('hidden', !useCrSide);
+      if (useCrSide) renderClassroomSidebar();
     }
   }
 
@@ -19607,8 +19698,9 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
   }
 
   function setClassroomTutorTab(tab) {
-    const valid = ['home', 'batches', 'upload', 'analytics'];
-    _classroomTutorTab = valid.includes(tab) ? tab : 'home';
+    const mapped = tab === 'batches' ? 'staging' : tab;
+    const valid = ['home', 'staging', 'upload', 'analytics'];
+    _classroomTutorTab = valid.includes(mapped) ? mapped : 'home';
 
     valid.forEach(t => {
       const btn = document.getElementById('cr-tab-' + t);
@@ -19620,6 +19712,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       }
     });
 
+    syncClassroomNavVisibility('classroom');
     renderClassroomSidebar();
     renderClassroomPage();
   }
@@ -19931,12 +20024,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     const rooms = _privateTutorState?.tutorRooms || [];
     const joined = _privateTutorState?.joinedRooms || [];
 
-    let html = `
-      <button type="button" onclick="switchPage('library'); closeAppSidebar();" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">
-        <i data-lucide="arrow-left" class="w-4 h-4"></i>
-        <span>กลับเมนูหลัก</span>
-      </button>
-    `;
+    let html = '';
 
     if (isTutor) {
       html += `
@@ -19957,7 +20045,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
             : rooms.map(r => `
                 <div class="p-2.5 rounded-xl border ${_classroomActiveRoomId === r.id ? 'border-indigo-500 bg-indigo-50/80' : 'border-slate-200 bg-slate-50/70'} space-y-1.5">
                   <div class="flex items-center justify-between gap-1.5">
-                    <button type="button" onclick="_classroomActiveRoomId='${r.id}'; setClassroomTutorTab('batches'); closeAppSidebar();" class="text-left text-xs font-extrabold text-slate-800 truncate flex-1 cursor-pointer">
+                    <button type="button" onclick="_classroomActiveRoomId='${r.id}'; openTutorTabFromNav('staging'); closeAppSidebar();" class="text-left text-xs font-extrabold text-slate-800 truncate flex-1 cursor-pointer">
                       ${escapeHtml(r.roomName)}
                     </button>
                     <span class="text-[10px] font-bold text-slate-400 shrink-0">${r.memberCount || 0} คน</span>
@@ -19965,9 +20053,10 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
                   <div class="flex items-center justify-between gap-1.5">
                     <code class="text-[11px] font-mono font-black text-indigo-700">${escapeHtml(r.roomCode)}</code>
                     <div class="flex items-center gap-1">
-                      <button type="button" onclick="copyRoomCode('${escapeHtml(r.roomCode)}')" class="px-2 py-0.5 bg-white border border-indigo-200 text-indigo-700 rounded-md text-[10px] font-bold cursor-pointer">คัดลอกคีย์</button>
+                      <button type="button" onclick="copyRoomCode('${escapeHtml(r.roomCode)}')" class="px-2 py-0.5 bg-white border border-indigo-200 text-indigo-700 rounded-md text-[10px] font-bold cursor-pointer">คัดลอก</button>
                       ${!r.isDefault
-                        ? `<button type="button" onclick="closeAppSidebar(); openApproveRoomMembersModal('${r.id}', '${escapeHtml(r.roomName)}')" class="px-1.5 py-0.5 bg-indigo-600 text-white rounded-md text-[10px] font-bold cursor-pointer" title="อนุมัตินักเรียน">นักเรียน</button>`
+                        ? `<button type="button" onclick="closeAppSidebar(); promptRenameSubRoom('${r.id}', '${escapeHtml(r.roomName)}')" class="px-1.5 py-0.5 bg-white border border-slate-200 text-slate-600 rounded-md text-[10px] font-bold cursor-pointer">ชื่อ</button>
+                           <button type="button" onclick="closeAppSidebar(); openApproveRoomMembersModal('${r.id}', '${escapeHtml(r.roomName)}')" class="px-1.5 py-0.5 bg-indigo-600 text-white rounded-md text-[10px] font-bold cursor-pointer">เด็ก</button>`
                         : ''
                       }
                     </div>
@@ -19985,11 +20074,10 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         </div>
 
         <div class="space-y-1 pt-2 border-t border-slate-100">
-          <div class="px-2 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">เมนู Tutor Studio</div>
-          <button type="button" onclick="setClassroomTutorTab('home'); closeAppSidebar();" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-indigo-50 cursor-pointer"><i data-lucide="home" class="w-4 h-4 text-indigo-600"></i><span>หน้าแรกห้องเรียน</span></button>
-          <button type="button" onclick="setClassroomTutorTab('batches'); closeAppSidebar();" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-indigo-50 cursor-pointer"><i data-lucide="folder-kanban" class="w-4 h-4 text-indigo-600"></i><span>ชุดข้อสอบ &amp; ห้องย่อย</span></button>
-          <button type="button" onclick="launchTutorUploadShortcut(); closeAppSidebar();" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-indigo-50 cursor-pointer"><i data-lucide="cloud-upload" class="w-4 h-4 text-indigo-600"></i><span>อัปโหลดข้อสอบใหม่</span></button>
-          <button type="button" onclick="setClassroomTutorTab('analytics'); closeAppSidebar();" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-indigo-50 cursor-pointer"><i data-lucide="activity" class="w-4 h-4 text-indigo-600"></i><span>วิเคราะห์จุดอ่อนเด็ก</span></button>
+          <div class="px-2 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">โหมดส่วนตัว (คลังกลาง)</div>
+          <button type="button" onclick="switchPage('library'); closeAppSidebar();" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"><i data-lucide="book-open" class="w-4 h-4 text-slate-500"></i><span>คลังข้อสอบกลาง</span></button>
+          <button type="button" onclick="switchPage('dashboard'); closeAppSidebar();" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"><i data-lucide="bar-chart-3" class="w-4 h-4 text-slate-500"></i><span>สถิติส่วนตัวของฉัน</span></button>
+          <button type="button" onclick="switchPage('pricing'); closeAppSidebar();" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-amber-50 cursor-pointer"><i data-lucide="crown" class="w-4 h-4 text-amber-500"></i><span>แพ็กเกจทั้งหมด</span></button>
         </div>
       `;
     } else {
@@ -20000,15 +20088,22 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
             <span>ใส่คีย์เข้าห้องเรียน</span>
           </button>
           <div class="px-2 pt-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">ห้องเรียนที่ฉันเข้าได้ (${joined.length})</div>
-          <button type="button" onclick="_studentActiveRoomId='ALL'; renderClassroomPage(); closeAppSidebar();" class="w-full text-left px-3 py-2 rounded-xl text-xs font-bold cursor-pointer ${_studentActiveRoomId === 'ALL' ? 'bg-indigo-50 text-indigo-800 border border-indigo-200' : 'text-slate-700 hover:bg-slate-100'}">
+          <button type="button" onclick="_studentActiveRoomId='ALL'; switchPage('classroom'); renderClassroomPage(); closeAppSidebar();" class="w-full text-left px-3 py-2 rounded-xl text-xs font-bold cursor-pointer ${_studentActiveRoomId === 'ALL' ? 'bg-indigo-50 text-indigo-800 border border-indigo-200' : 'text-slate-700 hover:bg-slate-100'}">
             ทุกห้องเรียนของฉัน
           </button>
           ${joined.map(jr => `
-            <button type="button" onclick="_studentActiveRoomId='${jr.id}'; renderClassroomPage(); closeAppSidebar();" class="w-full text-left px-3 py-2 rounded-xl text-xs font-bold cursor-pointer ${_studentActiveRoomId === jr.id ? 'bg-indigo-50 text-indigo-800 border border-indigo-200' : 'text-slate-700 hover:bg-slate-100'}">
+            <button type="button" onclick="_studentActiveRoomId='${jr.id}'; switchPage('classroom'); renderClassroomPage(); closeAppSidebar();" class="w-full text-left px-3 py-2 rounded-xl text-xs font-bold cursor-pointer ${_studentActiveRoomId === jr.id ? 'bg-indigo-50 text-indigo-800 border border-indigo-200' : 'text-slate-700 hover:bg-slate-100'}">
               <div class="truncate">${escapeHtml(jr.roomName)}</div>
               <div class="text-[10px] text-slate-400 truncate">${escapeHtml(jr.tutorName || 'ติวเตอร์')}</div>
             </button>
           `).join('')}
+        </div>
+
+        <div class="space-y-1 pt-2 border-t border-slate-100">
+          <div class="px-2 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">โหมดฝึกซ้อมทั่วไป</div>
+          <button type="button" onclick="switchPage('library'); closeAppSidebar();" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"><i data-lucide="book-open" class="w-4 h-4 text-slate-500"></i><span>คลังข้อสอบกลาง</span></button>
+          <button type="button" onclick="switchPage('upload'); closeAppSidebar();" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"><i data-lucide="cloud-upload" class="w-4 h-4 text-slate-500"></i><span>นำเข้าไฟล์ส่วนตัว</span></button>
+          <button type="button" onclick="switchPage('pricing'); closeAppSidebar();" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-amber-50 cursor-pointer"><i data-lucide="crown" class="w-4 h-4 text-amber-500"></i><span>แพ็กเกจทั้งหมด</span></button>
         </div>
       `;
     }
@@ -20212,7 +20307,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
 
       if (_classroomTutorTab === 'home') {
         root.innerHTML = renderTutorHomeView(owned, state, myHome);
-      } else if (_classroomTutorTab === 'batches') {
+      } else if (_classroomTutorTab === 'staging' || _classroomTutorTab === 'batches') {
         root.innerHTML = renderTutorBatchesView(owned, myHome, state.tutorRooms || []);
       } else if (_classroomTutorTab === 'upload') {
         root.innerHTML = renderTutorUploadHistoryView(owned);
@@ -20267,62 +20362,6 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-700">
           <div class="text-[11px] font-bold text-slate-400">นักเรียนในห้อง</div>
           <div class="text-2xl font-black text-amber-600 mt-0.5">${state.totalDistinctStudents || 0}</div>
-        </div>
-      </div>
-
-      <!-- Default Room Key Notice Banner -->
-      <div class="bg-indigo-50/80 dark:bg-indigo-950/40 p-3.5 rounded-2xl border border-indigo-200 dark:border-indigo-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-        <div class="flex items-center gap-2 text-xs text-indigo-900 dark:text-indigo-100">
-          <i data-lucide="key-round" class="w-4 h-4 text-indigo-600 shrink-0"></i>
-          <span><b>คีย์ห้องเรียนหลัก:</b> คุณสามารถดูและคัดลอกคีย์ห้องเรียนหลักได้ตลอดเวลาจากเมนู <b>Sidebar (ปุ่ม ☰) ในหน้า Tutor</b></span>
-        </div>
-        <button type="button" onclick="openDefaultRoomKeyPopup()" class="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold cursor-pointer shrink-0">
-          ดูคีย์ห้องเรียนหลัก
-        </button>
-      </div>
-
-      <!-- Multi-Room Management Card (1 Default + 3 Sub-Rooms) -->
-      <div class="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-3">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <h3 class="text-sm font-extrabold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
-              <i data-lucide="door-open" class="w-4 h-4 text-indigo-600"></i>
-              <span>จัดการคีย์ห้องเรียน (1 ห้องหลัก + ห้องย่อย ${subRooms.length}/3)</span>
-            </h3>
-            <p class="text-xs text-slate-500 mt-0.5">คีย์ห้องหลักใช้ดูข้อสอบมาตรฐาน ส่วนห้องย่อยใช้แยกคอร์สหรืออนุมัติเฉพาะนักเรียนที่เลือก</p>
-          </div>
-          ${subRooms.length < 3
-            ? `<button type="button" onclick="promptCreateSubRoom()" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shrink-0">
-                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-                <span>สร้างห้องย่อยใหม่</span>
-              </button>`
-            : ''
-          }
-        </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-          ${rooms.map(r => `
-            <div class="p-3 rounded-xl border ${r.isDefault ? 'border-indigo-300 bg-indigo-50/40' : 'border-slate-200 bg-slate-50/60'} flex flex-col justify-between gap-2">
-              <div class="flex items-center justify-between gap-2">
-                <div class="font-extrabold text-xs text-slate-800 flex items-center gap-1.5 truncate">
-                  <i data-lucide="${r.isDefault ? 'shield' : 'folder'}" class="w-3.5 h-3.5 text-indigo-600 shrink-0"></i>
-                  <span class="truncate">${escapeHtml(r.roomName)}</span>
-                </div>
-                <span class="text-[11px] font-bold text-slate-500 shrink-0">${r.memberCount || 0} คน</span>
-              </div>
-              <div class="flex items-center justify-between gap-2">
-                <code class="px-2 py-0.5 rounded bg-white border border-indigo-200 text-xs font-mono font-black text-indigo-800">${escapeHtml(r.roomCode)}</code>
-                <div class="flex items-center gap-1">
-                  <button type="button" onclick="copyRoomCode('${escapeHtml(r.roomCode)}')" class="px-2 py-1 bg-white hover:bg-indigo-50 border border-slate-200 text-indigo-700 rounded-lg text-[10px] font-bold cursor-pointer">คัดลอกคีย์</button>
-                  <button type="button" onclick="regenerateSubRoomCode('${r.id}')" class="px-2 py-1 bg-white hover:bg-slate-100 border border-slate-200 text-slate-600 rounded-lg text-[10px] font-bold cursor-pointer" title="สุ่มคีย์ใหม่">สุ่มใหม่</button>
-                  ${!r.isDefault
-                    ? `<button type="button" onclick="promptRenameSubRoom('${r.id}', '${escapeHtml(r.roomName)}')" class="px-2 py-1 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-lg text-[10px] font-bold cursor-pointer">แก้ชื่อ</button>
-                       <button type="button" onclick="openApproveRoomMembersModal('${r.id}', '${escapeHtml(r.roomName)}')" class="px-2 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-[10px] font-bold cursor-pointer">อนุมัติเด็ก</button>`
-                    : ''
-                  }
-                </div>
-              </div>
-            </div>
-          `).join('')}
         </div>
       </div>
 
@@ -20396,9 +20435,55 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     const roomNameById = {};
     rooms.forEach(r => { roomNameById[r.id] = r.roomName; });
 
-    const folders = [...new Set(owned.map(b => b.personalFolder).filter(Boolean))];
+    // Split into 1) Staging (waiting for Review & Edit or not assigned to any room) vs 2) Active in Rooms
+    const stagingBatches = owned.filter(b => !b.isVerified || !(Array.isArray(b.roomIds) && b.roomIds.length > 0));
+    const activeRoomBatches = owned.filter(b => b.isVerified && Array.isArray(b.roomIds) && b.roomIds.length > 0);
+
+    const stagingSection = `
+      <div class="bg-amber-50/60 dark:bg-amber-950/20 p-4 rounded-2xl border border-amber-200/90 dark:border-amber-800 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-extrabold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
+              <i data-lucide="inbox" class="w-4 h-4 text-amber-600"></i>
+              <span>คลังพักข้อสอบ — รอตรวจทานก่อนส่งเข้าห้อง (${stagingBatches.length} ชุด)</span>
+            </h3>
+            <p class="text-xs text-amber-800/80 dark:text-amber-300/80">ข้อสอบที่อัปโหลดใหม่จะมาพักที่นี่ นักเรียนจะยังไม่เห็นจนกว่าคุณจะกด Review &amp; Edit และเลือกห้องเรียน</p>
+          </div>
+          <button type="button" onclick="launchTutorUploadShortcut()" class="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold cursor-pointer shrink-0">+ อัปโหลดข้อสอบใหม่</button>
+        </div>
+        ${stagingBatches.length === 0
+          ? '<div class="text-xs text-amber-700/70 py-1">ไม่มีข้อสอบค้างรอตรวจทาน</div>'
+          : `<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              ${stagingBatches.map(b => {
+                const safeName = escapeHtml(b.batchName || 'ชุดข้อสอบ');
+                const safeCat = escapeHtml(b.batchCategory || 'ทั่วไป');
+                const hasRooms = Array.isArray(b.roomIds) && b.roomIds.length > 0;
+                return `
+                  <div class="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-amber-200 flex flex-col justify-between gap-2.5">
+                    <div>
+                      <div class="flex items-start justify-between gap-2">
+                        <div class="font-extrabold text-xs sm:text-sm text-slate-800 dark:text-slate-100">${safeName}</div>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${b.isVerified ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-amber-100 text-amber-900'} shrink-0">
+                          ${b.isVerified ? 'ตรวจแล้ว • รอเลือกห้อง' : 'รอ Review & Edit'}
+                        </span>
+                      </div>
+                      <div class="mt-1 text-[11px] text-slate-500">${safeCat} • ${b.totalQuestions} ข้อ • ${b.createdAt}</div>
+                    </div>
+                    <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-1.5">
+                      <button type="button" onclick="openReviewMode('${b.batchId}')" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-[11px] font-bold cursor-pointer">ตรวจทาน (Review &amp; Edit)</button>
+                      <button type="button" onclick="promptEditBatchRooms('${b.batchId}')" class="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-[11px] font-bold cursor-pointer">${hasRooms ? 'เปลี่ยนห้อง' : 'ส่งเข้าห้องเรียน'}</button>
+                      <button type="button" onclick="confirmDeleteMyBatch('${b.batchId}', '${safeName}')" class="ml-auto px-2 py-1.5 text-rose-600 hover:bg-rose-50 rounded-lg text-[11px] font-bold cursor-pointer">ลบ</button>
+                    </div>
+                  </div>`;
+              }).join('')}
+            </div>`
+        }
+      </div>
+    `;
+
+    const folders = [...new Set(activeRoomBatches.map(b => b.personalFolder).filter(Boolean))];
     const pinnedSet = new Set((myHome?.pinnedBatchIds) || []);
-    const filtered = owned.filter(b => {
+    const filtered = activeRoomBatches.filter(b => {
       if (_classroomActiveRoomId !== 'ALL') {
         const rIds = Array.isArray(b.roomIds) ? b.roomIds : [];
         if (!rIds.includes(_classroomActiveRoomId)) return false;
@@ -20410,10 +20495,11 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
 
     const filterBars = `
       <div class="bg-white dark:bg-slate-900 p-3 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2">
+        <div class="text-xs font-extrabold text-slate-700 dark:text-slate-200">ชุดข้อสอบที่เปิดใช้งานในห้องเรียนแล้ว (${activeRoomBatches.length} ชุด)</div>
         ${rooms.length > 0 ? `
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="text-[11px] font-extrabold text-slate-400 mr-1">ห้องเรียน:</span>
-            <button type="button" onclick="_classroomActiveRoomId='ALL'; renderClassroomPage();" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${_classroomActiveRoomId === 'ALL' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">ทุกห้อง (${owned.length})</button>
+            <button type="button" onclick="_classroomActiveRoomId='ALL'; renderClassroomPage();" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${_classroomActiveRoomId === 'ALL' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">ทุกห้อง (${activeRoomBatches.length})</button>
             ${rooms.map(r => `<button type="button" onclick="_classroomActiveRoomId='${r.id}'; renderClassroomPage();" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${_classroomActiveRoomId === r.id ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">${escapeHtml(r.roomName)}</button>`).join('')}
           </div>` : ''
         }
@@ -20426,7 +20512,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       </div>
     `;
 
-    return filterBars + `
+    return stagingSection + filterBars + `
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
         ${filtered.map(b => {
           const isPinned = pinnedSet.has(b.batchId);
@@ -20815,6 +20901,8 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
 
   window.isTutorAccountRole = isTutorAccountRole;
   window.hasActiveTutorSubscription = hasActiveTutorSubscription;
+  window.getUserWorldMode = getUserWorldMode;
+  window.openTutorTabFromNav = openTutorTabFromNav;
   window.canShowClassroomOnNavbar = canShowClassroomOnNavbar;
   window.syncClassroomNavVisibility = syncClassroomNavVisibility;
   window.setClassroomTutorTab = setClassroomTutorTab;
