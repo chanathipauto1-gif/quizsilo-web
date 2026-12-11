@@ -943,6 +943,8 @@ const AuthService = {
       if (sbClient) await sbClient.auth.signOut();
       localStorage.removeItem(CONFIG.STORAGE_KEYS.ACTIVE_PROFILE);
       localStorage.removeItem('quizsilo_auth_switching');
+      try { sessionStorage.removeItem('quizsilo_admin_view_as'); } catch {}
+      window.__realAdminProfileSnapshot = null;
     } catch (err) {
       console.error('Sign Out Error:', err);
     } finally {
@@ -1400,9 +1402,9 @@ const BatchesQuestionsService = {
           if (apiData.quotaMap) window._cachedQuotaMap = apiData.quotaMap;
           if (apiData.roleMap) window._cachedRoleMap = apiData.roleMap;
 
-          // Sync current active profile quota and role immediately
+          // Sync current active profile quota and role immediately (skip when Admin is in View-As simulation)
           const activeProf = getActiveProfile();
-          if (activeProf && activeProf.uuid) {
+          if (activeProf && activeProf.uuid && !activeProf._isSimulated) {
             let changed = false;
             if (apiData.quotaMap && apiData.quotaMap[activeProf.uuid]) {
               const q = apiData.quotaMap[activeProf.uuid];

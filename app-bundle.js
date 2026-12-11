@@ -521,6 +521,16 @@
   });
 
   function updateNavbarProfile() {
+    if (currentUserProfile && !currentUserProfile._isSimulated && currentUserProfile.role === 'admin') {
+      if (typeof captureRealAdminSnapshot === 'function') captureRealAdminSnapshot(currentUserProfile);
+      if (typeof getAdminViewAsMode === 'function' && typeof applyAdminViewAsOverlay === 'function') {
+        const savedSimMode = getAdminViewAsMode();
+        if (savedSimMode && savedSimMode !== 'real') {
+          applyAdminViewAsOverlay(savedSimMode);
+        }
+      }
+    }
+
     const btnLogin = document.getElementById('nav-btn-login');
     const userWrap = document.getElementById('nav-user-pill-wrap');
     const heroSub = document.getElementById('hero-welcome-sub');
@@ -561,9 +571,14 @@
           dropRole.textContent = '👤 ผู้เยี่ยมชม (โควต้า 0 ไฟล์ / ทดลองทำข้อสอบฟรี)';
           dropRole.className = 'text-[9px] text-slate-500 font-extrabold uppercase tracking-wider mt-0.5';
         } else if (currentUserProfile.subscription && currentUserProfile.subscription.isPaidActive) {
-          const daysStr = currentUserProfile.subscription.daysLeft ? ` (${currentUserProfile.subscription.daysLeft} วัน)` : '';
-          dropRole.textContent = `👑 สมาชิก PRO${daysStr}`;
-          dropRole.className = 'text-[9px] text-amber-600 font-extrabold uppercase tracking-wider mt-0.5';
+          const tierInfo = typeof getUserTierInfo === 'function' ? getUserTierInfo(currentUserProfile) : null;
+          dropRole.textContent = tierInfo ? tierInfo.badgeText : '👑 สมาชิก PRO';
+          dropRole.className = tierInfo && tierInfo.isTutor
+            ? 'text-[9px] text-indigo-600 font-extrabold uppercase tracking-wider mt-0.5'
+            : 'text-[9px] text-amber-600 font-extrabold uppercase tracking-wider mt-0.5';
+        } else if (currentUserProfile.tutorAccessMode === 'basic') {
+          dropRole.textContent = '🎒 นักเรียน Tutor Basic (50 ข้อ/วัน • เห็นชุดติวเตอร์)';
+          dropRole.className = 'text-[9px] text-sky-600 font-extrabold uppercase tracking-wider mt-0.5';
         } else {
           dropRole.textContent = '🎓 สมาชิกฟรี (50 ข้อ/วัน • PDF 2 ไฟล์ / 100 ข้อ)';
           dropRole.className = 'text-[9px] text-brand-600 font-extrabold uppercase tracking-wider mt-0.5';
@@ -630,6 +645,7 @@
     }
 
     updateUserTierAndQuotaUI();
+    if (typeof syncAdminViewAsUI === 'function') syncAdminViewAsUI();
 
     if (window.lucide) lucide.createIcons();
   }
@@ -1347,17 +1363,27 @@
         '3m': { label: 'Pro 3 เดือน', files: 15, questions: 1500 },
         '6m': { label: 'Pro 6 เดือน', files: 40, questions: 4000 },
         'duo_6m': { label: 'Pro คู่หู 6 เดือน', files: 40, questions: 4000 },
-        'squad5_6m': { label: 'Pro ยกแก๊ง 6 เดือน', files: 40, questions: 4000 }
+        'squad5_6m': { label: 'Pro ยกแก๊ง 6 เดือน', files: 40, questions: 4000 },
+        'tutor_basic_s': { label: 'Tutor Basic (≤30 คน)', files: 100, questions: 10000, isTutor: true, maxStudents: 30, grantsPro: false },
+        'tutor_basic_m': { label: 'Tutor Basic (≤80 คน)', files: 200, questions: 20000, isTutor: true, maxStudents: 80, grantsPro: false },
+        'tutor_basic_l': { label: 'Tutor Basic (≤200 คน)', files: 400, questions: 40000, isTutor: true, maxStudents: 200, grantsPro: false },
+        'tutor_pro_s': { label: 'Tutor Premium (≤30 คน)', files: 100, questions: 10000, isTutor: true, maxStudents: 30, grantsPro: true },
+        'tutor_pro_m': { label: 'Tutor Premium (≤80 คน)', files: 200, questions: 20000, isTutor: true, maxStudents: 80, grantsPro: true },
+        'tutor_pro_l': { label: 'Tutor Premium (≤200 คน)', files: 400, questions: 40000, isTutor: true, maxStudents: 200, grantsPro: true },
+        'tutor_student_pro': { label: 'นักเรียน Tutor Premium', files: 40, questions: 4000, isTutorStudentPro: true }
       };
       const pDef = PLAN_QUOTA_DEFAULTS[planCode] || PLAN_QUOTA_DEFAULTS['6m'];
       const daysLeft = Number(sub.daysLeft || 0);
       const maxFiles = Math.max(pDef.files, Number(sub.maxPdfFiles || 0)) + bonusFiles;
       const maxQuestions = Math.max(pDef.questions, Number(sub.maxPdfQuestions || 0)) + bonusQuestions;
+      const badgeIcon = pDef.isTutor ? (pDef.grantsPro ? '🏫' : '📚') : (pDef.isTutorStudentPro ? '🌟' : '👑');
       return {
         tierId: 'paid_' + planCode,
         name: pDef.label,
-        badgeText: daysLeft > 0 ? `👑 ${pDef.label} (${daysLeft} วัน)` : `👑 ${pDef.label}`,
-        badgeCls: 'bg-amber-100 text-amber-900 border-amber-300',
+        badgeText: daysLeft > 0 ? `${badgeIcon} ${pDef.label} (${daysLeft} วัน)` : `${badgeIcon} ${pDef.label}`,
+        badgeCls: pDef.isTutor
+          ? 'bg-indigo-100 text-indigo-900 border-indigo-300'
+          : 'bg-amber-100 text-amber-900 border-amber-300',
         maxFiles,
         maxQuestions,
         bonusFiles,
@@ -1367,15 +1393,24 @@
         daysLeft,
         expiresAt: sub.expiresAt || null,
         isPaidActive: true,
-        isUnlimited: false
+        isUnlimited: false,
+        isTutor: Boolean(pDef.isTutor || sub.tutorMaxStudents),
+        tutorMaxStudents: Number(sub.tutorMaxStudents || pDef.maxStudents || 0),
+        tutorGrantsPro: Boolean(sub.tutorGrantsPro ?? pDef.grantsPro),
+        tutorAccessMode: userProfile?.tutorAccessMode || (pDef.isTutorStudentPro ? 'pro' : null)
       };
     }
 
+    const isStudentTutorBasic = userProfile?.tutorAccessMode === 'basic';
     return {
-      tierId: 'member',
-      name: 'สมาชิกฟรี',
-      badgeText: bonusFiles > 0 ? `🎓 สมาชิกฟรี (+${bonusFiles} ไฟล์)` : '🎓 สมาชิกฟรี',
-      badgeCls: 'bg-brand-50 text-brand-700 border-brand-200',
+      tierId: isStudentTutorBasic ? 'student_tutor_basic' : 'member',
+      name: isStudentTutorBasic ? 'นักเรียน Tutor Basic' : 'สมาชิกฟรี',
+      badgeText: isStudentTutorBasic
+        ? '🎒 นักเรียน Tutor Basic (Free)'
+        : (bonusFiles > 0 ? `🎓 สมาชิกฟรี (+${bonusFiles} ไฟล์)` : '🎓 สมาชิกฟรี'),
+      badgeCls: isStudentTutorBasic
+        ? 'bg-sky-50 text-sky-800 border-sky-200'
+        : 'bg-brand-50 text-brand-700 border-brand-200',
       maxFiles: 2 + bonusFiles,
       maxQuestions: 100 + bonusQuestions,
       bonusFiles: bonusFiles,
@@ -1383,9 +1418,309 @@
       dailyQuestionLimit: 50,
       dailyAiLimit: 30,
       isPaidActive: false,
-      isUnlimited: false
+      isUnlimited: false,
+      isTutor: false,
+      tutorMaxStudents: 0,
+      tutorGrantsPro: false,
+      tutorAccessMode: isStudentTutorBasic ? 'basic' : null
     };
   }
+
+  // ==========================================
+  // Admin "View-As" Package Impersonation Engine
+  // ==========================================
+  const ADMIN_VIEW_AS_STORAGE_KEY = 'quizsilo_admin_view_as';
+  const ADMIN_VIEW_AS_PRESETS = [
+    { id: 'real', icon: '👑', label: 'Super Admin (สิทธิ์จริง)', shortLabel: '👑 Super Admin', desc: 'สิทธิ์เต็มทุกฟีเจอร์' },
+    { id: 'guest', icon: '👤', label: 'ผู้เยี่ยมชม (Guest)', shortLabel: '👤 Guest', desc: 'ยังไม่ล็อกอิน • 50 ข้อ/วัน' },
+    { id: 'free', icon: '🎓', label: 'สมาชิกฟรี (Free)', shortLabel: '🎓 Free', desc: '50 ข้อ/วัน • AI 30/วัน • 2 PDF' },
+    { id: 'paid_1m', icon: '⚡', label: 'PRO 1 เดือน', shortLabel: '⚡ PRO 1M', desc: 'ไม่จำกัดข้อ/AI • 5 PDF' },
+    { id: 'paid_6m', icon: '💎', label: 'PRO 6 เดือน', shortLabel: '💎 PRO 6M', desc: 'ไม่จำกัดข้อ/AI • 40 PDF' },
+    { id: 'tutor_basic', icon: '📚', label: 'Tutor Basic (≤30 คน)', shortLabel: '📚 Tutor Basic', desc: 'เจ้าของห้อง • เด็กเป็น Free' },
+    { id: 'tutor_pro', icon: '🏫', label: 'Tutor Premium (≤30 คน)', shortLabel: '🏫 Tutor Premium', desc: 'เจ้าของห้อง • เด็กได้ PRO' },
+    { id: 'student_tutor_basic', icon: '🎒', label: 'นักเรียนของ Tutor Basic', shortLabel: '🎒 เด็ก Tutor Basic', desc: 'โควตา Free + เห็นชุดติวเตอร์' },
+    { id: 'student_tutor_pro', icon: '🌟', label: 'นักเรียนของ Tutor Premium', shortLabel: '🌟 เด็ก Tutor PRO', desc: 'ได้สิทธิ์ PRO จากติวเตอร์' }
+  ];
+
+  function isRealAdmin() {
+    if (window.__realAdminProfileSnapshot && window.__realAdminProfileSnapshot.role === 'admin') {
+      return true;
+    }
+    return Boolean(
+      typeof currentUserProfile !== 'undefined' &&
+      currentUserProfile &&
+      !currentUserProfile._isSimulated &&
+      currentUserProfile.role === 'admin'
+    );
+  }
+
+  function getAdminViewAsMode() {
+    if (!isRealAdmin()) return 'real';
+    try {
+      const saved = sessionStorage.getItem(ADMIN_VIEW_AS_STORAGE_KEY) || 'real';
+      const valid = ADMIN_VIEW_AS_PRESETS.some(p => p.id === saved);
+      return valid ? saved : 'real';
+    } catch {
+      return 'real';
+    }
+  }
+
+  function captureRealAdminSnapshot(prof) {
+    if (!prof || prof._isSimulated || prof.role !== 'admin') return;
+    try {
+      window.__realAdminProfileSnapshot = JSON.parse(JSON.stringify(prof));
+    } catch {
+      window.__realAdminProfileSnapshot = { ...prof };
+    }
+  }
+
+  function buildSimulatedProfile(baseAdmin, mode) {
+    const base = JSON.parse(JSON.stringify(baseAdmin));
+    if (!mode || mode === 'real') {
+      delete base._isSimulated;
+      delete base._simulatedMode;
+      delete base._realRole;
+      delete base.tutorAccessMode;
+      return base;
+    }
+
+    const commonSim = {
+      ...base,
+      _isSimulated: true,
+      _simulatedMode: mode,
+      _realRole: 'admin',
+      bonusFiles: 0,
+      bonusQuestions: 0,
+      tutorAccessMode: null
+    };
+
+    if (mode === 'guest') {
+      return {
+        ...commonSim,
+        role: 'guest',
+        isGuest: true,
+        subscription: null
+      };
+    }
+    if (mode === 'free') {
+      return {
+        ...commonSim,
+        role: 'student',
+        isGuest: false,
+        subscription: null
+      };
+    }
+    if (mode === 'paid_1m') {
+      return {
+        ...commonSim,
+        role: 'student',
+        isGuest: false,
+        subscription: {
+          planCode: '1m',
+          status: 'active',
+          isPaidActive: true,
+          daysLeft: 30,
+          maxPdfFiles: 5,
+          maxPdfQuestions: 500,
+          expiresAt: new Date(Date.now() + 30 * 86400000).toISOString()
+        }
+      };
+    }
+    if (mode === 'paid_6m') {
+      return {
+        ...commonSim,
+        role: 'student',
+        isGuest: false,
+        subscription: {
+          planCode: '6m',
+          status: 'active',
+          isPaidActive: true,
+          daysLeft: 180,
+          maxPdfFiles: 40,
+          maxPdfQuestions: 4000,
+          expiresAt: new Date(Date.now() + 180 * 86400000).toISOString()
+        }
+      };
+    }
+    if (mode === 'tutor_basic') {
+      return {
+        ...commonSim,
+        role: 'tutor',
+        isGuest: false,
+        subscription: {
+          planCode: 'tutor_basic_s',
+          status: 'active',
+          isPaidActive: true,
+          daysLeft: 180,
+          maxPdfFiles: 100,
+          maxPdfQuestions: 10000,
+          tutorMaxStudents: 30,
+          tutorGrantsPro: false,
+          expiresAt: new Date(Date.now() + 180 * 86400000).toISOString()
+        }
+      };
+    }
+    if (mode === 'tutor_pro') {
+      return {
+        ...commonSim,
+        role: 'tutor',
+        isGuest: false,
+        subscription: {
+          planCode: 'tutor_pro_s',
+          status: 'active',
+          isPaidActive: true,
+          daysLeft: 180,
+          maxPdfFiles: 100,
+          maxPdfQuestions: 10000,
+          tutorMaxStudents: 30,
+          tutorGrantsPro: true,
+          expiresAt: new Date(Date.now() + 180 * 86400000).toISOString()
+        }
+      };
+    }
+    if (mode === 'student_tutor_basic') {
+      return {
+        ...commonSim,
+        role: 'student',
+        isGuest: false,
+        subscription: null,
+        tutorAccessMode: 'basic'
+      };
+    }
+    if (mode === 'student_tutor_pro') {
+      return {
+        ...commonSim,
+        role: 'student',
+        isGuest: false,
+        tutorAccessMode: 'pro',
+        subscription: {
+          planCode: 'tutor_student_pro',
+          status: 'active',
+          isPaidActive: true,
+          daysLeft: 180,
+          maxPdfFiles: 40,
+          maxPdfQuestions: 4000,
+          grantedByTutor: true,
+          expiresAt: new Date(Date.now() + 180 * 86400000).toISOString()
+        }
+      };
+    }
+    return base;
+  }
+
+  function applyAdminViewAsOverlay(mode) {
+    if (!isRealAdmin()) return false;
+    if (!window.__realAdminProfileSnapshot && typeof currentUserProfile !== 'undefined' && currentUserProfile?.role === 'admin') {
+      captureRealAdminSnapshot(currentUserProfile);
+    }
+    if (!window.__realAdminProfileSnapshot) return false;
+    const nextProf = buildSimulatedProfile(window.__realAdminProfileSnapshot, mode);
+    currentUserProfile = nextProf;
+    window.currentUserProfile = nextProf;
+    return true;
+  }
+
+  function syncAdminViewAsUI() {
+    const realAdmin = isRealAdmin();
+    const activeMode = realAdmin ? getAdminViewAsMode() : 'real';
+    const sectionEl = document.getElementById('admin-view-as-section');
+    const listEl = document.getElementById('admin-view-as-list');
+    const resetMiniEl = document.getElementById('btn-admin-view-as-reset-mini');
+    const bannerEl = document.getElementById('admin-view-as-banner');
+    const selectEl = document.getElementById('admin-view-as-floating-select');
+
+    if (!realAdmin) {
+      if (sectionEl) sectionEl.classList.add('hidden');
+      if (bannerEl) bannerEl.classList.add('hidden');
+      return;
+    }
+
+    if (sectionEl) sectionEl.classList.remove('hidden');
+    if (resetMiniEl) resetMiniEl.classList.toggle('hidden', activeMode === 'real');
+
+    if (listEl) {
+      listEl.innerHTML = ADMIN_VIEW_AS_PRESETS.map(p => {
+        const isActive = p.id === activeMode;
+        const btnCls = isActive
+          ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700'
+          : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 border border-transparent';
+        return `<button type="button" onclick="setAdminViewAs('${p.id}'); closeProfileDropdown();" class="w-full text-left px-2 py-1.5 rounded-lg text-[11px] flex items-center justify-between gap-1.5 transition-colors cursor-pointer ${btnCls}">
+          <span class="truncate font-bold">${p.icon} ${p.label}</span>
+          ${isActive ? '<span class="text-[10px] font-black text-amber-600 dark:text-amber-300 shrink-0">✓</span>' : ''}
+        </button>`;
+      }).join('');
+    }
+
+    if (bannerEl) {
+      bannerEl.classList.toggle('hidden', activeMode === 'real');
+    }
+    if (selectEl) {
+      if (selectEl.options.length !== ADMIN_VIEW_AS_PRESETS.length) {
+        selectEl.innerHTML = ADMIN_VIEW_AS_PRESETS.map(p =>
+          `<option value="${p.id}">${p.shortLabel}</option>`
+        ).join('');
+      }
+      selectEl.value = activeMode;
+    }
+  }
+
+  function setAdminViewAs(mode) {
+    if (!isRealAdmin()) return;
+    const valid = ADMIN_VIEW_AS_PRESETS.some(p => p.id === mode);
+    const targetMode = valid ? mode : 'real';
+
+    try {
+      if (targetMode === 'real') sessionStorage.removeItem(ADMIN_VIEW_AS_STORAGE_KEY);
+      else sessionStorage.setItem(ADMIN_VIEW_AS_STORAGE_KEY, targetMode);
+    } catch {}
+
+    applyAdminViewAsOverlay(targetMode);
+
+    // Refresh navbar, tier badges, sidebar, library, exam, pricing
+    if (typeof updateNavbarProfile === 'function') updateNavbarProfile();
+    if (typeof updateUserTierAndQuotaUI === 'function') updateUserTierAndQuotaUI();
+    syncAdminViewAsUI();
+
+    // If Admin was on Admin Console and switches to non-admin view, redirect to Library
+    const adminPage = document.getElementById('page-admin');
+    if (targetMode !== 'real' && adminPage && !adminPage.classList.contains('hidden')) {
+      if (typeof switchPage === 'function') switchPage('library');
+    }
+
+    // Re-render current visible page cleanly
+    const libPage = document.getElementById('page-library');
+    if (libPage && !libPage.classList.contains('hidden') && typeof filterBatches === 'function') {
+      try { filterBatches(); } catch {}
+    }
+    const examPage = document.getElementById('page-exam');
+    if (examPage && !examPage.classList.contains('hidden') && typeof renderExamQuestion === 'function') {
+      try { renderExamQuestion(); } catch {}
+    }
+
+    const preset = ADMIN_VIEW_AS_PRESETS.find(p => p.id === targetMode);
+    if (typeof showToast === 'function' && preset) {
+      showToast(
+        'info',
+        targetMode === 'real'
+          ? 'กลับสู่สิทธิ์ Super Admin จริงแล้ว'
+          : `กำลังจำลองมุมมอง: ${preset.icon} ${preset.label}`
+      );
+    }
+  }
+
+  function resetAdminViewAs() {
+    try { sessionStorage.removeItem(ADMIN_VIEW_AS_STORAGE_KEY); } catch {}
+    window.__realAdminProfileSnapshot = null;
+    syncAdminViewAsUI();
+  }
+
+  window.isRealAdmin = isRealAdmin;
+  window.getAdminViewAsMode = getAdminViewAsMode;
+  window.captureRealAdminSnapshot = captureRealAdminSnapshot;
+  window.applyAdminViewAsOverlay = applyAdminViewAsOverlay;
+  window.setAdminViewAs = setAdminViewAs;
+  window.syncAdminViewAsUI = syncAdminViewAsUI;
+  window.resetAdminViewAs = resetAdminViewAs;
 
   function getUserLifetimeUsage(userProfile) {
     if (!userProfile) return { files: 0, questions: 0 };
@@ -1826,7 +2161,7 @@
   async function _refreshSubscriptionStateAfterBilling() {
     try {
       const prof = (typeof currentUserProfile !== 'undefined') ? currentUserProfile : null;
-      if (!prof || prof.isGuest || !prof.uuid) return;
+      if (!prof || prof.isGuest || !prof.uuid || prof._isSimulated) return;
       if (typeof AuthService !== 'undefined' && typeof AuthService.resolveSubscriptionAndUsage === 'function') {
         const res = await AuthService.resolveSubscriptionAndUsage(prof.uuid);
         if (res?.subscription) prof.subscription = res.subscription;
@@ -14105,7 +14440,9 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     if (major) {
       try { localStorage.setItem('quizsilo_preferred_major', major); } catch (_) {}
     }
-    localStorage.setItem('quizsilo_active_profile', JSON.stringify(currentUserProfile));
+    if (!currentUserProfile._isSimulated) {
+      localStorage.setItem('quizsilo_active_profile', JSON.stringify(currentUserProfile));
+    }
     updateNavbarProfile();
 
     const encodedTarget = typeof formatTargetExamWithMajor === 'function'
@@ -14148,7 +14485,9 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
 
     if (typeof currentUserProfile !== 'undefined' && currentUserProfile) {
       currentUserProfile.preferred_major = cleanMajor;
-      try { localStorage.setItem('quizsilo_active_profile', JSON.stringify(currentUserProfile)); } catch (_) {}
+      if (!currentUserProfile._isSimulated) {
+        try { localStorage.setItem('quizsilo_active_profile', JSON.stringify(currentUserProfile)); } catch (_) {}
+      }
 
       if (window.sbClient && currentUserProfile.uuid && !currentUserProfile.isGuest) {
         const cleanGoal = typeof parseTargetExamAndMajor === 'function'
