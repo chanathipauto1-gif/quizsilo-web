@@ -1729,6 +1729,17 @@
 
   function getUserLifetimeUsage(userProfile) {
     if (!userProfile) return { files: 0, questions: 0 };
+    if (userProfile._isSimulated) {
+      const simKey = 'quizsilo_sim_lifetime_usage_' + (userProfile._simulatedMode || 'sim');
+      try {
+        const rawSim = sessionStorage.getItem(simKey);
+        if (rawSim) {
+          const parsedSim = JSON.parse(rawSim);
+          return { files: Number(parsedSim.files || 0), questions: Number(parsedSim.questions || 0) };
+        }
+      } catch {}
+      return { files: 0, questions: 0 };
+    }
     const storageKey = userProfile.isGuest ? 'QUIZSILO_GUEST_LIFETIME_USAGE' : ('QUIZSILO_LIFETIME_USAGE_' + (userProfile.uuid || 'user'));
     let usage = { files: 0, questions: 0 };
     const resetTime = userProfile.resetAt ? new Date(userProfile.resetAt).getTime() : 0;
@@ -1763,6 +1774,16 @@
 
   function recordUserUploadUsage(fileCount, questionCount, userProfile) {
     if (!userProfile) return;
+    if (userProfile._isSimulated) {
+      const simKey = 'quizsilo_sim_lifetime_usage_' + (userProfile._simulatedMode || 'sim');
+      const simUsage = getUserLifetimeUsage(userProfile);
+      simUsage.files += (fileCount || 0);
+      simUsage.questions += (questionCount || 0);
+      simUsage.savedAt = Date.now();
+      try { sessionStorage.setItem(simKey, JSON.stringify(simUsage)); } catch {}
+      updateUserTierAndQuotaUI();
+      return;
+    }
     const storageKey = userProfile.isGuest ? 'QUIZSILO_GUEST_LIFETIME_USAGE' : ('QUIZSILO_LIFETIME_USAGE_' + (userProfile.uuid || 'user'));
     const usage = getUserLifetimeUsage(userProfile);
     usage.files += (fileCount || 0);
@@ -1773,6 +1794,16 @@
     } catch (e) {}
     updateUserTierAndQuotaUI();
   }
+
+  function resetSimulatedUploadQuota() {
+    const prof = typeof currentUserProfile !== 'undefined' ? currentUserProfile : null;
+    if (!prof || !prof._isSimulated) return;
+    const simKey = 'quizsilo_sim_lifetime_usage_' + (prof._simulatedMode || 'sim');
+    try { sessionStorage.removeItem(simKey); } catch {}
+    updateUserTierAndQuotaUI();
+    if (typeof showToast === 'function') showToast('info', 'รีเซ็ตโควตาอัปโหลดจำลองเป็น 0 แล้ว');
+  }
+  window.resetSimulatedUploadQuota = resetSimulatedUploadQuota;
 
   function updateUserTierAndQuotaUI() {
     const prof = currentUserProfile;
@@ -2137,8 +2168,85 @@
       promoNote: 'เฉลี่ยคนละ ฿199 (ประหยัดคนละ ฿100 / -33%) • รับโค้ดทีม 5 ที่นั่ง',
       isTeam: true,
       seats: 5
+    },
+    'tutor_basic_s': {
+      id: 'tutor_basic_s',
+      name: 'Tutor Basic ห้องเล็ก (≤ 30 คน)',
+      duration: '180 วัน • 100 ไฟล์ / 10,000 ข้อ',
+      priceText: '฿790',
+      promoNote: 'สร้างข้อสอบส่วนตัว & แชร์รหัสให้นักเรียนได้สูงสุด 30 คน (นักเรียนใช้โควตา Free)',
+      isTutor: true,
+      maxStudents: 30,
+      grantsPro: false
+    },
+    'tutor_basic_m': {
+      id: 'tutor_basic_m',
+      name: 'Tutor Basic ห้องกลาง (≤ 80 คน)',
+      duration: '180 วัน • 200 ไฟล์ / 20,000 ข้อ',
+      priceText: '฿1,490',
+      promoNote: 'สร้างข้อสอบส่วนตัว & แชร์รหัสให้นักเรียนได้สูงสุด 80 คน (นักเรียนใช้โควตา Free)',
+      isTutor: true,
+      maxStudents: 80,
+      grantsPro: false
+    },
+    'tutor_basic_l': {
+      id: 'tutor_basic_l',
+      name: 'Tutor Basic ห้องใหญ่ (≤ 200 คน)',
+      duration: '180 วัน • 400 ไฟล์ / 40,000 ข้อ',
+      priceText: '฿2,490',
+      promoNote: 'สร้างข้อสอบส่วนตัว & แชร์รหัสให้นักเรียนได้สูงสุด 200 คน (นักเรียนใช้โควตา Free)',
+      isTutor: true,
+      maxStudents: 200,
+      grantsPro: false
+    },
+    'tutor_pro_s': {
+      id: 'tutor_pro_s',
+      name: 'Tutor Premium ห้องเล็ก (≤ 30 คน)',
+      duration: '180 วัน • 100 ไฟล์ / 10,000 ข้อ',
+      priceText: '฿3,990',
+      promoNote: 'นักเรียนทุกคนที่กรอกรหัสได้รับสิทธิ์ PRO 6 เดือนเต็ม (เฉลี่ย ~฿133/คน)',
+      isTutor: true,
+      maxStudents: 30,
+      grantsPro: true
+    },
+    'tutor_pro_m': {
+      id: 'tutor_pro_m',
+      name: 'Tutor Premium ห้องกลาง (≤ 80 คน)',
+      duration: '180 วัน • 200 ไฟล์ / 20,000 ข้อ',
+      priceText: '฿8,990',
+      promoNote: 'นักเรียนทุกคนที่กรอกรหัสได้รับสิทธิ์ PRO 6 เดือนเต็ม (เฉลี่ย ~฿112/คน)',
+      isTutor: true,
+      maxStudents: 80,
+      grantsPro: true
+    },
+    'tutor_pro_l': {
+      id: 'tutor_pro_l',
+      name: 'Tutor Premium ห้องใหญ่ (≤ 200 คน)',
+      duration: '180 วัน • 400 ไฟล์ / 40,000 ข้อ',
+      priceText: '฿17,900',
+      promoNote: 'นักเรียนทุกคนที่กรอกรหัสได้รับสิทธิ์ PRO 6 เดือนเต็ม (เฉลี่ย ~฿89/คน)',
+      isTutor: true,
+      maxStudents: 200,
+      grantsPro: true
     }
   };
+
+  function updateTutorPricingCard(kind) {
+    const sel = document.getElementById(kind === 'pro' ? 'pricing-tutor-pro-select' : 'pricing-tutor-basic-select');
+    if (!sel) return;
+    const opt = sel.options[sel.selectedIndex];
+    if (!opt) return;
+    const prefix = kind === 'pro' ? 'pricing-tutor-pro' : 'pricing-tutor-basic';
+    const priceEl = document.getElementById(prefix + '-price');
+    const filesEl = document.getElementById(prefix + '-files');
+    const seatsEl = document.getElementById(prefix + '-seats');
+    const avgEl = document.getElementById(prefix + '-avg');
+    if (priceEl) priceEl.textContent = opt.dataset.price || '';
+    if (filesEl) filesEl.textContent = opt.dataset.files || '';
+    if (seatsEl) seatsEl.textContent = opt.dataset.seats || '';
+    if (avgEl && opt.dataset.avg) avgEl.textContent = 'เฉลี่ย ' + opt.dataset.avg;
+  }
+  window.updateTutorPricingCard = updateTutorPricingCard;
 
   function _escapePricingHtml(str) {
     return String(str || '').replace(/[&<>"']/g, function(ch) {
@@ -18759,9 +18867,21 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
             <div>
               <label class="block font-bold text-slate-700 mb-1">ระดับแพ็กเกจ</label>
               <select id="admin-grant-plan" class="w-full px-3 py-2 border border-slate-200 rounded-xl font-bold text-slate-800">
-                <option value="6m">6 เดือน (PDF 40 ไฟล์)</option>
-                <option value="3m">3 เดือน (PDF 15 ไฟล์)</option>
-                <option value="1m">1 เดือน (PDF 5 ไฟล์)</option>
+                <optgroup label="── สมาชิกทั่วไป (PRO) ──">
+                  <option value="6m">PRO 6 เดือน (PDF 40 ไฟล์)</option>
+                  <option value="3m">PRO 3 เดือน (PDF 15 ไฟล์)</option>
+                  <option value="1m">PRO 1 เดือน (PDF 5 ไฟล์)</option>
+                </optgroup>
+                <optgroup label="── 📚 Tutor Basic (เด็กใช้ Free) ──">
+                  <option value="tutor_basic_s">Tutor Basic ห้องเล็ก ≤30 คน (฿790)</option>
+                  <option value="tutor_basic_m">Tutor Basic ห้องกลาง ≤80 คน (฿1,490)</option>
+                  <option value="tutor_basic_l">Tutor Basic ห้องใหญ่ ≤200 คน (฿2,490)</option>
+                </optgroup>
+                <optgroup label="── 🏫 Tutor Premium (เด็กได้ PRO) ──">
+                  <option value="tutor_pro_s">Tutor Premium ห้องเล็ก ≤30 คน (฿3,990)</option>
+                  <option value="tutor_pro_m">Tutor Premium ห้องกลาง ≤80 คน (฿8,990)</option>
+                  <option value="tutor_pro_l">Tutor Premium ห้องใหญ่ ≤200 คน (฿17,900)</option>
+                </optgroup>
               </select>
             </div>
             <div>

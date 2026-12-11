@@ -19,7 +19,13 @@ const ADMIN_PLANS = Object.freeze({
   '3m': { code: '3m', name: '3 เดือน (฿219)', days: 90, maxFiles: 15, maxQuestions: 1500, isTeam: false, seats: 1 },
   '6m': { code: '6m', name: '6 เดือน (฿299)', days: 180, maxFiles: 40, maxQuestions: 4000, isTeam: false, seats: 1 },
   'duo_6m': { code: 'duo_6m', name: 'คู่หู 2 คน (฿498)', days: 180, maxFiles: 40, maxQuestions: 4000, isTeam: true, seats: 2 },
-  'squad5_6m': { code: 'squad5_6m', name: 'ยกแก๊ง 5 คน (฿995)', days: 180, maxFiles: 40, maxQuestions: 4000, isTeam: true, seats: 5 }
+  'squad5_6m': { code: 'squad5_6m', name: 'ยกแก๊ง 5 คน (฿995)', days: 180, maxFiles: 40, maxQuestions: 4000, isTeam: true, seats: 5 },
+  'tutor_basic_s': { code: 'tutor_basic_s', name: 'Tutor Basic ≤30 คน (฿790)', days: 180, maxFiles: 100, maxQuestions: 10000, isTeam: false, seats: 1, isTutor: true, maxStudents: 30, grantsPro: false },
+  'tutor_basic_m': { code: 'tutor_basic_m', name: 'Tutor Basic ≤80 คน (฿1,490)', days: 180, maxFiles: 200, maxQuestions: 20000, isTeam: false, seats: 1, isTutor: true, maxStudents: 80, grantsPro: false },
+  'tutor_basic_l': { code: 'tutor_basic_l', name: 'Tutor Basic ≤200 คน (฿2,490)', days: 180, maxFiles: 400, maxQuestions: 40000, isTeam: false, seats: 1, isTutor: true, maxStudents: 200, grantsPro: false },
+  'tutor_pro_s': { code: 'tutor_pro_s', name: 'Tutor Premium ≤30 คน (฿3,990)', days: 180, maxFiles: 100, maxQuestions: 10000, isTeam: false, seats: 1, isTutor: true, maxStudents: 30, grantsPro: true },
+  'tutor_pro_m': { code: 'tutor_pro_m', name: 'Tutor Premium ≤80 คน (฿8,990)', days: 180, maxFiles: 200, maxQuestions: 20000, isTeam: false, seats: 1, isTutor: true, maxStudents: 80, grantsPro: true },
+  'tutor_pro_l': { code: 'tutor_pro_l', name: 'Tutor Premium ≤200 คน (฿17,900)', days: 180, maxFiles: 400, maxQuestions: 40000, isTeam: false, seats: 1, isTutor: true, maxStudents: 200, grantsPro: true }
 });
 
 function getHeaders(extra = {}) {
@@ -819,22 +825,37 @@ async function activateSubscriptionForUser(userId, plan, opts = {}) {
 
   const expiresAt = new Date(baseMs + customDays * 86400000).toISOString();
 
-  await fetch(`${SUPABASE_URL}/rest/v1/user_subscriptions?on_conflict=user_id`, {
+  const subPayload = {
+    user_id: userId,
+    plan_code: plan.code,
+    status: 'active',
+    starts_at: nowIso,
+    expires_at: expiresAt,
+    max_pdf_files: plan.maxFiles,
+    max_pdf_questions: plan.maxQuestions,
+    source_order_id: opts.orderId || null,
+    team_code_id: opts.teamCodeId || null,
+    tutor_max_students: Number(plan.maxStudents || 0),
+    tutor_grants_pro: Boolean(plan.grantsPro),
+    updated_at: nowIso
+  };
+
+  let subRes = await fetch(`${SUPABASE_URL}/rest/v1/user_subscriptions?on_conflict=user_id`, {
     method: 'POST',
     headers,
-    body: JSON.stringify({
-      user_id: userId,
-      plan_code: plan.code,
-      status: 'active',
-      starts_at: nowIso,
-      expires_at: expiresAt,
-      max_pdf_files: plan.maxFiles,
-      max_pdf_questions: plan.maxQuestions,
-      source_order_id: opts.orderId || null,
-      team_code_id: opts.teamCodeId || null,
-      updated_at: nowIso
-    })
+    body: JSON.stringify(subPayload)
   });
+  if (!subRes.ok) {
+    const errTxt = await subRes.text().catch(() => '');
+    if (errTxt.includes('tutor_max_students') || errTxt.includes('tutor_grants_pro')) {
+      const { tutor_max_students, tutor_grants_pro, ...legacyPayload } = subPayload;
+      await fetch(`${SUPABASE_URL}/rest/v1/user_subscriptions?on_conflict=user_id`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(legacyPayload)
+      });
+    }
+  }
 
   return { nowIso, expiresAt };
 }

@@ -23,7 +23,13 @@ const PLANS = Object.freeze({
   '3m': { code: '3m', name: 'แพ็กเกจติวเข้ม 3 เดือน', baseAmount: 219, days: 90, maxFiles: 15, maxQuestions: 1500, isTeam: false, seats: 1 },
   '6m': { code: '6m', name: 'แพ็กเกจสอบรอบนี้ 6 เดือน (โปรฯ)', baseAmount: 299, days: 180, maxFiles: 40, maxQuestions: 4000, isTeam: false, seats: 1 },
   'duo_6m': { code: 'duo_6m', name: 'แพ็กเกจคู่หู 2 คน (6 เดือน)', baseAmount: 498, days: 180, maxFiles: 40, maxQuestions: 4000, isTeam: true, seats: 2 },
-  'squad5_6m': { code: 'squad5_6m', name: 'แพ็กเกจยกแก๊ง 5 คน (6 เดือน)', baseAmount: 995, days: 180, maxFiles: 40, maxQuestions: 4000, isTeam: true, seats: 5 }
+  'squad5_6m': { code: 'squad5_6m', name: 'แพ็กเกจยกแก๊ง 5 คน (6 เดือน)', baseAmount: 995, days: 180, maxFiles: 40, maxQuestions: 4000, isTeam: true, seats: 5 },
+  'tutor_basic_s': { code: 'tutor_basic_s', name: 'Tutor Basic ห้องเล็ก (≤30 คน / 6 เดือน)', baseAmount: 790, days: 180, maxFiles: 100, maxQuestions: 10000, isTeam: false, seats: 1, isTutor: true, maxStudents: 30, grantsPro: false },
+  'tutor_basic_m': { code: 'tutor_basic_m', name: 'Tutor Basic ห้องกลาง (≤80 คน / 6 เดือน)', baseAmount: 1490, days: 180, maxFiles: 200, maxQuestions: 20000, isTeam: false, seats: 1, isTutor: true, maxStudents: 80, grantsPro: false },
+  'tutor_basic_l': { code: 'tutor_basic_l', name: 'Tutor Basic ห้องใหญ่ (≤200 คน / 6 เดือน)', baseAmount: 2490, days: 180, maxFiles: 400, maxQuestions: 40000, isTeam: false, seats: 1, isTutor: true, maxStudents: 200, grantsPro: false },
+  'tutor_pro_s': { code: 'tutor_pro_s', name: 'Tutor Premium ห้องเล็ก (≤30 คน / 6 เดือน)', baseAmount: 3990, days: 180, maxFiles: 100, maxQuestions: 10000, isTeam: false, seats: 1, isTutor: true, maxStudents: 30, grantsPro: true },
+  'tutor_pro_m': { code: 'tutor_pro_m', name: 'Tutor Premium ห้องกลาง (≤80 คน / 6 เดือน)', baseAmount: 8990, days: 180, maxFiles: 200, maxQuestions: 20000, isTeam: false, seats: 1, isTutor: true, maxStudents: 80, grantsPro: true },
+  'tutor_pro_l': { code: 'tutor_pro_l', name: 'Tutor Premium ห้องใหญ่ (≤200 คน / 6 เดือน)', baseAmount: 17900, days: 180, maxFiles: 400, maxQuestions: 40000, isTeam: false, seats: 1, isTutor: true, maxStudents: 200, grantsPro: true }
 });
 
 function sbHeaders(extra = {}) {
@@ -411,14 +417,17 @@ async function handleVerifySlip(req, res, body, authUser) {
   const senderOk = Boolean(aiResult && checkSenderMatch(order.payer_name, aiResult.sender_name));
 
   // Read auto-approve toggle from app_settings (default true)
-  let autoApprove = true;
-  try {
-    const cfgRes = await fetch(`${SUPABASE_URL}/rest/v1/app_settings?key=eq.billing_auto_approve&select=value&limit=1`, { headers });
-    const cfgRows = cfgRes.ok ? await cfgRes.json().catch(() => []) : [];
-    if (cfgRows?.[0]?.value && cfgRows[0].value.enabled !== undefined) {
-      autoApprove = Boolean(cfgRows[0].value.enabled);
-    }
-  } catch {}
+  // High-value Tutor B2B orders always require manual Admin approval (autoApprove = false)
+  let autoApprove = !plan.isTutor;
+  if (autoApprove) {
+    try {
+      const cfgRes = await fetch(`${SUPABASE_URL}/rest/v1/app_settings?key=eq.billing_auto_approve&select=value&limit=1`, { headers });
+      const cfgRows = cfgRes.ok ? await cfgRes.json().catch(() => []) : [];
+      if (cfgRows?.[0]?.value && cfgRows[0].value.enabled !== undefined) {
+        autoApprove = Boolean(cfgRows[0].value.enabled);
+      }
+    } catch {}
+  }
 
   const auditPayload = {
     ...(aiResult || {}),
