@@ -2006,6 +2006,411 @@ async function handleStudentFolderStats(req, res) {
   }
 }
 
+async function handleTutorRoomAnalytics(req, res) {
+  const headers = getHeaders(false);
+  res.setHeader('Cache-Control', 'private, no-store');
+
+  let userId = '';
+  let roomId = '';
+  if (req.query) {
+    userId = String(req.query.userId || '').trim();
+    roomId = String(req.query.roomId || '').trim();
+  }
+  if ((!userId || !roomId) && req.url && req.url.includes('?')) {
+    try {
+      const u = new URL(req.url, 'http://localhost');
+      if (!userId) userId = String(u.searchParams.get('userId') || '').trim();
+      if (!roomId) roomId = String(u.searchParams.get('roomId') || '').trim();
+    } catch {}
+  }
+
+  if (!userId || !roomId) {
+    return res.status(400).json({ success: false, error: 'Missing userId or roomId' });
+  }
+
+  try {
+    const [rRes, callerRole] = await Promise.all([
+      fetch(`${SUPABASE_URL}/rest/v1/tutor_rooms?id=eq.${encodeURIComponent(roomId)}&select=id,tutor_user_id,room_name,room_code,is_default&limit=1`, { headers }),
+      resolveUserRoleServer(userId, headers)
+    ]);
+    const rList = rRes.ok ? await rRes.json() : [];
+    const room = Array.isArray(rList) && rList[0] ? rList[0] : null;
+    if (!room) return res.status(404).json({ success: false, error: 'ไม่พบห้องเรียนนี้' });
+
+    const isPrivileged = callerRole === 'admin' || callerRole === 'assistant_admin';
+    if (room.tutor_user_id !== userId && !isPrivileged) {
+      return res.status(403).json({ success: false, error: 'ไม่มีสิทธิ์เข้าถึงสถิติห้องเรียนนี้' });
+    }
+
+    const csFilter = `{${roomId}}`;
+    const [memRes, bRes] = await Promise.all([
+      fetch(`${SUPABASE_URL}/rest/v1/tutor_room_members?room_id=eq.${encodeURIComponent(roomId)}&select=student_user_id,joined_at`, { headers }),
+      fetch(`${SUPABASE_URL}/rest/v1/batches?room_ids=cs.${encodeURIComponent(csFilter)}&visibility=neq.public&select=id,batch_name,personal_folder,total_questions,is_verified,created_at&order=created_at.desc`, { headers })
+    ]);
+
+    const memRows = memRes.ok ? await memRes.json() : [];
+    const batches = bRes.ok ? await bRes.json() : [];
+    const memberIds = new Set((Array.isArray(memRows) ? memRows : []).map(m => m.student_user_id).filter(Boolean));
+    const batchList = Array.isArray(batches) ? batches : [];
+
+    if (batchList.length === 0) {
+      return res.status(200).json({
+        success: true,
+        summary: {
+          roomId: room.id,
+          roomName: room.room_name,
+          totalMembers: memberIds.size,
+          activeMembers: 0,
+          totalBatches: 0,
+          totalQuestions: 0,
+          totalAttempts: 0,
+          avgPercent: 0
+        },
+        folders: [],
+        batches: []
+      });
+    }
+
+    const batchIds = batchList.map(b => b.id).filter(Boolean);
+    const bIdFilter = batchIds.map(id => encodeURIComponent(id)).join(',');
+    const [qRes, attRes] = await Promise.all([
+      fetch(`${SUPABASE_URL}/rest/v1/questions?batch_id=in.(${bIdFilter})&select=id,batch_id,question_no,question_text,sub_category`, { headers }),
+      fetch(`${SUPABASE_URL}/rest/v1/exam_attempts?batch_id=in.(${bIdFilter})&select=batch_id,user_id,score,total_questions,percent,answers_json,created_at&order=created_at.desc&limit=1000`, { headers })
+    ]);
+
+    const qRows = qRes.ok ? await qRes.json() : [];
+    const rawAttempts = attRes.ok ? await attRes.json() : [];
+    // Strictly isolate attempts to members of this room (or fallback if tutor tested own room)
+    const attempts = (Array.isArray(rawAttempts) ? rawAttempts : []).filter(a => memberIds.has(a.user_id));
+
+    const qById = new Map();
+    const qByBatchNo = new Map();
+    (Array.isArray(qRows) ? qRows : []).forEach(q => {
+      if (q.id) qById.set(q.id, q);
+      if (q.batch_id && q.question_no != null) qByBatchNo.set(`${q.batch_id}#${q.question_no}`, q);
+    });
+
+    const activeMemberSet = new Set();
+    let totalPctSum = 0;
+    const folderMap = new Map();
+    const batchAggMap = new Map();
+
+    batchList.forEach(b => {
+      const fName = String(b.personal_folder || '').trim() || 'ชุดข้อสอบทั่วไป (ไม่มีโฟลเดอร์)';
+      if (!folderMap.has(fName)) {
+        folderMap.set(fName, {
+          folderName: fName,
+          batchCount: 0,
+          totalQuestions: 0,
+          attemptCount: 0,
+          pctSum: 0,
+          studentSet: new Set(),
+          subMap: new Map(),
+          qMissMap: new Map()
+        });
+      }
+      const f = folderMap.get(fName);
+      f.batchCount += 1;
+      f.totalQuestions += Number(b.total_questions || 0);
+
+      batchAggMap.set(b.id, {
+        batchId: b.id,
+        batchName: b.batch_name,
+        personalFolder: fName,
+        totalQuestions: Number(b.total_questions || 0),
+        isVerified: Boolean(b.is_verified),
+        attemptCount: 0,
+        pctSum: 0,
+        maxPercent: 0,
+        minPercent: 100,
+        studentSet: new Set()
+      });
+    });
+
+    attempts.forEach(a => {
+      const bAgg = batchAggMap.get(a.batch_id);
+      if (!bAgg) return;
+      const pct = Number(a.percent || 0);
+      activeMemberSet.add(a.user_id);
+      totalPctSum += pct;
+
+      bAgg.attemptCount += 1;
+      bAgg.pctSum += pct;
+      bAgg.studentSet.add(a.user_id);
+      if (pct > bAgg.maxPercent) bAgg.maxPercent = pct;
+      if (pct < bAgg.minPercent) bAgg.minPercent = pct;
+
+      const f = folderMap.get(bAgg.personalFolder);
+      if (f) {
+        f.attemptCount += 1;
+        f.pctSum += pct;
+        f.studentSet.add(a.user_id);
+
+        let arr = a.answers_json;
+        if (typeof arr === 'string') {
+          try { arr = JSON.parse(arr); } catch { arr = []; }
+        }
+        if (Array.isArray(arr)) {
+          arr.forEach(it => {
+            if (!it) return;
+            const qObj = (it.questionId && qById.get(it.questionId)) || (it.row != null && qByBatchNo.get(`${a.batch_id}#${it.row}`)) || null;
+            const subCat = String(it.subCategory || qObj?.sub_category || 'ทั่วไป').trim() || 'ทั่วไป';
+            const sAgg = f.subMap.get(subCat) || { subCategory: subCat, total: 0, wrong: 0 };
+            sAgg.total += 1;
+            if (!it.isCorrect) {
+              sAgg.wrong += 1;
+              const qKey = qObj?.id || `${a.batch_id}#${it.row || '?'}`;
+              const qm = f.qMissMap.get(qKey) || {
+                batchId: a.batch_id,
+                batchName: bAgg.batchName,
+                questionNo: qObj?.question_no || it.row || 0,
+                questionText: String(qObj?.question_text || '').slice(0, 140),
+                subCategory: subCat,
+                wrongCount: 0,
+                totalCount: 0
+              };
+              qm.wrongCount += 1;
+              qm.totalCount += 1;
+              f.qMissMap.set(qKey, qm);
+            } else {
+              const qKey = qObj?.id || `${a.batch_id}#${it.row || '?'}`;
+              if (f.qMissMap.has(qKey)) {
+                f.qMissMap.get(qKey).totalCount += 1;
+              }
+            }
+            f.subMap.set(subCat, sAgg);
+          });
+        }
+      }
+    });
+
+    const folders = [...folderMap.values()].map(f => ({
+      folderName: f.folderName,
+      batchCount: f.batchCount,
+      totalQuestions: f.totalQuestions,
+      attemptCount: f.attemptCount,
+      uniqueStudents: f.studentSet.size,
+      avgPercent: f.attemptCount > 0 ? Math.round((f.pctSum / f.attemptCount) * 10) / 10 : 0,
+      subCategoryStats: [...f.subMap.values()]
+        .map(s => ({
+          ...s,
+          accuracyPct: s.total > 0 ? Math.round(((s.total - s.wrong) / s.total) * 100) : 0
+        }))
+        .sort((a, b) => a.accuracyPct - b.accuracyPct),
+      hardestQuestions: [...f.qMissMap.values()]
+        .sort((a, b) => b.wrongCount - a.wrongCount)
+        .slice(0, 5)
+    }));
+
+    const batchStats = [...batchAggMap.values()].map(b => ({
+      batchId: b.batchId,
+      batchName: b.batchName,
+      personalFolder: b.personalFolder,
+      totalQuestions: b.totalQuestions,
+      isVerified: b.isVerified,
+      attemptCount: b.attemptCount,
+      uniqueStudents: b.studentSet.size,
+      avgPercent: b.attemptCount > 0 ? Math.round((b.pctSum / b.attemptCount) * 10) / 10 : 0,
+      maxPercent: b.attemptCount > 0 ? Math.round(b.maxPercent * 10) / 10 : 0,
+      minPercent: b.attemptCount > 0 ? Math.round(b.minPercent * 10) / 10 : 0
+    }));
+
+    return res.status(200).json({
+      success: true,
+      summary: {
+        roomId: room.id,
+        roomName: room.room_name,
+        totalMembers: memberIds.size,
+        activeMembers: activeMemberSet.size,
+        totalBatches: batchList.length,
+        totalQuestions: batchList.reduce((acc, b) => acc + Number(b.total_questions || 0), 0),
+        totalAttempts: attempts.length,
+        avgPercent: attempts.length > 0 ? Math.round((totalPctSum / attempts.length) * 10) / 10 : 0
+      },
+      folders,
+      batches: batchStats
+    });
+  } catch (err) {
+    console.error('tutor_room_analytics error:', err);
+    return res.status(500).json({ success: false, error: err.message });
+  }
+}
+
+async function handleTutorPanelMembers(req, res) {
+  const headers = getHeaders(false);
+  res.setHeader('Cache-Control', 'private, no-store');
+
+  let userId = '';
+  if (req.query && req.query.userId) userId = String(req.query.userId).trim();
+  else if (req.url && req.url.includes('?')) {
+    try {
+      const u = new URL(req.url, 'http://localhost');
+      userId = String(u.searchParams.get('userId') || '').trim();
+    } catch {}
+  }
+  if (!userId) return res.status(400).json({ success: false, error: 'Missing userId' });
+
+  try {
+    const [roomsRes, memRes, ownBRes] = await Promise.all([
+      fetch(`${SUPABASE_URL}/rest/v1/tutor_rooms?tutor_user_id=eq.${encodeURIComponent(userId)}&select=id,room_name,room_code,is_default&order=is_default.desc,created_at.asc`, { headers }),
+      fetch(`${SUPABASE_URL}/rest/v1/tutor_room_members?tutor_user_id=eq.${encodeURIComponent(userId)}&select=room_id,student_user_id,joined_at`, { headers }),
+      fetch(`${SUPABASE_URL}/rest/v1/batches?user_id=eq.${encodeURIComponent(userId)}&visibility=neq.public&select=id`, { headers })
+    ]);
+
+    const rooms = roomsRes.ok ? await roomsRes.json() : [];
+    const memRows = memRes.ok ? await memRes.json() : [];
+    const ownBatches = ownBRes.ok ? await ownBRes.json() : [];
+    const studentIds = [...new Set((Array.isArray(memRows) ? memRows : []).map(m => m.student_user_id).filter(Boolean))];
+
+    if (studentIds.length === 0) {
+      return res.status(200).json({ success: true, rooms: Array.isArray(rooms) ? rooms : [], members: [] });
+    }
+
+    const stFilter = studentIds.map(id => encodeURIComponent(id)).join(',');
+    const batchIds = (Array.isArray(ownBatches) ? ownBatches : []).map(b => b.id).filter(Boolean);
+    const attPromise = batchIds.length > 0
+      ? fetch(`${SUPABASE_URL}/rest/v1/exam_attempts?user_id=in.(${stFilter})&batch_id=in.(${batchIds.map(id => encodeURIComponent(id)).join(',')})&select=user_id,percent,created_at&order=created_at.desc&limit=1000`, { headers })
+      : Promise.resolve({ ok: true, json: async () => [] });
+
+    const [profRes, attRes] = await Promise.all([
+      fetch(`${SUPABASE_URL}/rest/v1/user_profiles?id=in.(${stFilter})&select=id,display_name,email,avatar_url,last_active_at`, { headers }),
+      attPromise
+    ]);
+
+    const profRows = profRes.ok ? await profRes.json() : [];
+    const attRows = attRes.ok ? await attRes.json() : [];
+
+    const profMap = new Map();
+    (Array.isArray(profRows) ? profRows : []).forEach(p => profMap.set(p.id, p));
+
+    const attStatsMap = new Map();
+    (Array.isArray(attRows) ? attRows : []).forEach(a => {
+      const cur = attStatsMap.get(a.user_id) || { count: 0, pctSum: 0, lastAttemptAt: null };
+      cur.count += 1;
+      cur.pctSum += Number(a.percent || 0);
+      if (!cur.lastAttemptAt && a.created_at) cur.lastAttemptAt = a.created_at;
+      attStatsMap.set(a.user_id, cur);
+    });
+
+    const memberMap = new Map();
+    (Array.isArray(memRows) ? memRows : []).forEach(m => {
+      const cur = memberMap.get(m.student_user_id) || {
+        userId: m.student_user_id,
+        roomIds: [],
+        joinedAt: m.joined_at || null
+      };
+      if (m.room_id && !cur.roomIds.includes(m.room_id)) cur.roomIds.push(m.room_id);
+      if (m.joined_at && (!cur.joinedAt || m.joined_at < cur.joinedAt)) cur.joinedAt = m.joined_at;
+      memberMap.set(m.student_user_id, cur);
+    });
+
+    const members = [...memberMap.values()].map(m => {
+      const p = profMap.get(m.userId) || {};
+      const st = attStatsMap.get(m.userId) || { count: 0, pctSum: 0, lastAttemptAt: null };
+      return {
+        userId: m.userId,
+        displayName: p.display_name || p.email || 'นักเรียน',
+        email: p.email || '',
+        avatarUrl: p.avatar_url || '',
+        joinedAt: m.joinedAt,
+        lastActiveAt: p.last_active_at || st.lastAttemptAt || m.joinedAt,
+        roomIds: m.roomIds,
+        attemptCount: st.count,
+        avgPercent: st.count > 0 ? Math.round((st.pctSum / st.count) * 10) / 10 : 0
+      };
+    }).sort((a, b) => String(b.joinedAt || '').localeCompare(String(a.joinedAt || '')));
+
+    return res.status(200).json({
+      success: true,
+      rooms: Array.isArray(rooms) ? rooms : [],
+      members
+    });
+  } catch (err) {
+    console.error('tutor_panel_members error:', err);
+    return res.status(500).json({ success: false, error: err.message });
+  }
+}
+
+async function handleSetTutorMemberRooms(req, res, body) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
+  const headers = getHeaders(true);
+  const readHeaders = getHeaders(false);
+  const userId = String(body.userId || '').trim();
+  const studentUserId = String(body.studentUserId || '').trim();
+  const roomIds = Array.isArray(body.roomIds) ? [...new Set(body.roomIds.map(r => String(r).trim()).filter(Boolean))] : [];
+
+  if (!userId || !studentUserId) {
+    return res.status(400).json({ success: false, error: 'Missing userId or studentUserId' });
+  }
+
+  try {
+    const roomsRes = await fetch(`${SUPABASE_URL}/rest/v1/tutor_rooms?tutor_user_id=eq.${encodeURIComponent(userId)}&select=id`, { headers: readHeaders });
+    const ownedRooms = roomsRes.ok ? await roomsRes.json() : [];
+    const ownedIds = new Set((Array.isArray(ownedRooms) ? ownedRooms : []).map(r => r.id));
+    const validRoomIds = roomIds.filter(id => ownedIds.has(id));
+
+    await fetch(
+      `${SUPABASE_URL}/rest/v1/tutor_room_members?tutor_user_id=eq.${encodeURIComponent(userId)}&student_user_id=eq.${encodeURIComponent(studentUserId)}`,
+      { method: 'DELETE', headers }
+    );
+
+    if (validRoomIds.length > 0) {
+      const payload = validRoomIds.map(rid => ({
+        room_id: rid,
+        tutor_user_id: userId,
+        student_user_id: studentUserId,
+        joined_via: 'tutor_panel'
+      }));
+      const insRes = await fetch(`${SUPABASE_URL}/rest/v1/tutor_room_members`, {
+        method: 'POST',
+        headers: { ...headers, 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify(payload)
+      });
+      if (!insRes.ok) return res.status(500).json({ success: false, error: await insRes.text() });
+    }
+
+    return res.status(200).json({ success: true, studentUserId, roomIds: validRoomIds });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+}
+
+async function handleRemoveTutorMember(req, res, body) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
+  const headers = getHeaders(true);
+  const userId = String(body.userId || '').trim();
+  const studentUserId = String(body.studentUserId || '').trim();
+  const scope = body.scope === 'room' ? 'room' : 'all';
+  const roomId = String(body.roomId || '').trim();
+
+  if (!userId || !studentUserId) {
+    return res.status(400).json({ success: false, error: 'Missing userId or studentUserId' });
+  }
+
+  try {
+    if (scope === 'room' && roomId) {
+      await fetch(
+        `${SUPABASE_URL}/rest/v1/tutor_room_members?tutor_user_id=eq.${encodeURIComponent(userId)}&room_id=eq.${encodeURIComponent(roomId)}&student_user_id=eq.${encodeURIComponent(studentUserId)}`,
+        { method: 'DELETE', headers }
+      );
+    } else {
+      await Promise.all([
+        fetch(
+          `${SUPABASE_URL}/rest/v1/tutor_room_members?tutor_user_id=eq.${encodeURIComponent(userId)}&student_user_id=eq.${encodeURIComponent(studentUserId)}`,
+          { method: 'DELETE', headers }
+        ),
+        fetch(
+          `${SUPABASE_URL}/rest/v1/tutor_batch_access?tutor_user_id=eq.${encodeURIComponent(userId)}&student_user_id=eq.${encodeURIComponent(studentUserId)}`,
+          { method: 'DELETE', headers }
+        )
+      ]);
+    }
+    return res.status(200).json({ success: true, studentUserId, scope });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+}
+
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -2034,6 +2439,10 @@ module.exports = async function handler(req, res) {
   if (op === 'approve_room_members') return handleApproveRoomMembers(req, res, body);
   if (op === 'update_batch_rooms') return handleUpdateBatchRooms(req, res, body);
   if (op === 'student_folder_stats') return handleStudentFolderStats(req, res);
+  if (op === 'tutor_room_analytics') return handleTutorRoomAnalytics(req, res);
+  if (op === 'tutor_panel_members') return handleTutorPanelMembers(req, res);
+  if (op === 'set_tutor_member_rooms') return handleSetTutorMemberRooms(req, res, body);
+  if (op === 'remove_tutor_member') return handleRemoveTutorMember(req, res, body);
 
   return res.status(400).json({ success: false, error: `Invalid or missing op parameter: "${op}"` });
 };

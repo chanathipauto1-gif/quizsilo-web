@@ -2565,6 +2565,68 @@ const BatchesQuestionsService = {
       console.error('getStudentFolderStats error:', err);
       return notifyFailure(this, err);
     }
+  },
+
+  async getTutorRoomAnalytics(roomId, userProfile) {
+    try {
+      const activeProfile = getActiveProfile(userProfile);
+      const userId = resolveUserId(activeProfile) || currentSupabaseUser?.id;
+      if (!userId || !roomId) throw new Error('Missing userId or roomId');
+      const apiRes = await fetchJsonApi(`/api/batches?op=tutor_room_analytics&userId=${encodeURIComponent(userId)}&roomId=${encodeURIComponent(roomId)}`);
+      if (apiRes?.success) return notifySuccess(this, apiRes);
+      throw new Error(apiRes?.error || 'ไม่สามารถโหลดสถิติห้องเรียนได้');
+    } catch (err) {
+      console.error('getTutorRoomAnalytics error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  async getTutorPanelMembers(userProfile) {
+    try {
+      const activeProfile = getActiveProfile(userProfile);
+      const userId = resolveUserId(activeProfile) || currentSupabaseUser?.id;
+      if (!userId) throw new Error('User not authenticated');
+      const apiRes = await fetchJsonApi(`/api/batches?op=tutor_panel_members&userId=${encodeURIComponent(userId)}`);
+      if (apiRes?.success) return notifySuccess(this, apiRes);
+      throw new Error(apiRes?.error || 'ไม่สามารถโหลดรายชื่อนักเรียนได้');
+    } catch (err) {
+      console.error('getTutorPanelMembers error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  async setTutorMemberRooms(studentUserId, roomIds, userProfile) {
+    try {
+      const activeProfile = getActiveProfile(userProfile);
+      const userId = resolveUserId(activeProfile) || currentSupabaseUser?.id;
+      if (!userId) throw new Error('User not authenticated');
+      const apiRes = await fetchJsonApi('/api/batches?op=set_tutor_member_rooms', {
+        method: 'POST',
+        body: { userId, studentUserId, roomIds }
+      });
+      if (apiRes?.success) return notifySuccess(this, apiRes);
+      throw new Error(apiRes?.error || 'ไม่สามารถอัปเดตห้องของนักเรียนได้');
+    } catch (err) {
+      console.error('setTutorMemberRooms error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  async removeTutorMember(studentUserId, scope, roomId, userProfile) {
+    try {
+      const activeProfile = getActiveProfile(userProfile);
+      const userId = resolveUserId(activeProfile) || currentSupabaseUser?.id;
+      if (!userId) throw new Error('User not authenticated');
+      const apiRes = await fetchJsonApi('/api/batches?op=remove_tutor_member', {
+        method: 'POST',
+        body: { userId, studentUserId, scope: scope || 'all', roomId: roomId || '' }
+      });
+      if (apiRes?.success) return notifySuccess(this, apiRes);
+      throw new Error(apiRes?.error || 'ไม่สามารถเชิญนักเรียนออกจากทีมได้');
+    } catch (err) {
+      console.error('removeTutorMember error:', err);
+      return notifyFailure(this, err);
+    }
   }
 };
 
@@ -5345,6 +5407,10 @@ const adapterImpl = {
   approveRoomMembers: BatchesQuestionsService.approveRoomMembers,
   updateBatchRooms: BatchesQuestionsService.updateBatchRooms,
   getStudentFolderStats: BatchesQuestionsService.getStudentFolderStats,
+  getTutorRoomAnalytics: BatchesQuestionsService.getTutorRoomAnalytics,
+  getTutorPanelMembers: BatchesQuestionsService.getTutorPanelMembers,
+  setTutorMemberRooms: BatchesQuestionsService.setTutorMemberRooms,
+  removeTutorMember: BatchesQuestionsService.removeTutorMember,
 
   // Exam, Custom Quiz & Stats
   recordExamAttempt: ExamStatsService.recordExamAttempt,
