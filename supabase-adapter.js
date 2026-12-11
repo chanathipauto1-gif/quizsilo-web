@@ -1574,6 +1574,8 @@ const BatchesQuestionsService = {
           flagCount: flagCount,
           ratingAvg: ratingAvg,
           ratingCount: ratingCount,
+          visibility: b.visibility || 'public',
+          shareCode: b.share_code || null,
           uploader: {
             avatar: uploader?.avatar?.startsWith('http') ? uploader.avatar : uploader?.avatar || '👤',
             name: uploader?.nickname || uploader?.display_name || 'ระบบส่วนกลาง'
@@ -2280,6 +2282,103 @@ const BatchesQuestionsService = {
       throw new Error(apiRes?.error || 'Failed to bulk delete attempts');
     } catch (err) {
       console.error('bulkDeleteUserAttempts error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  async getPrivateAndTutorBatches(userProfile) {
+    try {
+      const activeProfile = getActiveProfile(userProfile);
+      const userId = resolveUserId(activeProfile) || currentSupabaseUser?.id;
+      if (!userId || String(userId).startsWith('guest_')) {
+        return notifySuccess(this, {
+          success: true,
+          ownedBatches: [],
+          unlockedBatches: [],
+          studentCounts: {},
+          totalDistinctStudents: 0,
+          profileMap: {}
+        });
+      }
+      const apiRes = await fetchJsonApi(`/api/batches?op=private_list&userId=${encodeURIComponent(userId)}`);
+      if (!apiRes?.success) throw new Error(apiRes?.error || 'Failed to load private batches');
+
+      const mapRow = (b, isUnlocked = false) => {
+        const uploader = apiRes.profileMap?.[b.user_id];
+        return {
+          batchId: b.id,
+          userId: b.user_id,
+          batchName: b.batch_name,
+          createdAt: b.created_at ? new Date(b.created_at).toLocaleDateString('th-TH') : '-',
+          rawCreatedAt: b.created_at,
+          totalQuestions: Number(b.total_questions || 0),
+          batchCategory: b.batch_category || 'ทั่วไป',
+          fileType: b.file_type || 'DOCUMENT',
+          isVerified: Boolean(b.is_verified),
+          visibility: b.visibility || 'private',
+          shareCode: isUnlocked ? null : (b.share_code || null),
+          studentCount: Number(b._studentCount || apiRes.studentCounts?.[b.id] || 0),
+          unlockedViaTutorCode: isUnlocked,
+          grantedPro: Boolean(b._grantedPro),
+          uploader: {
+            name: uploader?.nickname || uploader?.display_name || 'ผู้สร้างชุดข้อสอบ',
+            avatar: uploader?.avatar || '👤',
+            role: uploader?.role || 'student'
+          }
+        };
+      };
+
+      return notifySuccess(this, {
+        success: true,
+        migrationPending: Boolean(apiRes.migrationPending),
+        ownedBatches: (apiRes.ownedBatches || []).map(b => mapRow(b, false)),
+        unlockedBatches: (apiRes.unlockedBatches || []).map(b => mapRow(b, true)),
+        studentCounts: apiRes.studentCounts || {},
+        totalDistinctStudents: Number(apiRes.totalDistinctStudents || 0)
+      });
+    } catch (err) {
+      console.error('getPrivateAndTutorBatches error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  async redeemTutorBatchCode(shareCode, userProfile) {
+    try {
+      const activeProfile = getActiveProfile(userProfile);
+      const userId = resolveUserId(activeProfile) || currentSupabaseUser?.id;
+      if (!userId || String(userId).startsWith('guest_')) {
+        throw new Error('กรุณาเข้าสู่ระบบด้วย Google ก่อนกรอกรหัสชุดข้อสอบ');
+      }
+      const apiRes = await fetchJsonApi('/api/batches?op=redeem_batch_code', {
+        method: 'POST',
+        body: { userId, shareCode }
+      });
+      if (apiRes?.success) return notifySuccess(this, apiRes);
+      throw new Error(apiRes?.error || 'ไม่สามารถใช้รหัสชุดข้อสอบได้');
+    } catch (err) {
+      console.error('redeemTutorBatchCode error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  async updateBatchVisibility(batchId, visibility, regenerateCode, userProfile) {
+    try {
+      const activeProfile = getActiveProfile(userProfile);
+      const userId = resolveUserId(activeProfile) || currentSupabaseUser?.id;
+      if (!userId) throw new Error('User not authenticated');
+      const apiRes = await fetchJsonApi('/api/batches?op=update_visibility', {
+        method: 'POST',
+        body: {
+          batchId,
+          userId,
+          visibility,
+          regenerateCode: Boolean(regenerateCode)
+        }
+      });
+      if (apiRes?.success) return notifySuccess(this, apiRes);
+      throw new Error(apiRes?.error || 'ไม่สามารถอัปเดตสิทธิ์การเข้าถึงได้');
+    } catch (err) {
+      console.error('updateBatchVisibility error:', err);
       return notifyFailure(this, err);
     }
   }
@@ -3823,7 +3922,17 @@ const ExamStatsService = {
 // ==============================================================================
 // 6. AI UPLOAD QUEUE SERVICE
 // ==============================================================================
-function buildExtractionPrompt(majorHint = '') {
+function isCustomSubjectCategory(selectedCategory) {
+  const clean = String(selectedCategory || '').trim();
+  if (!clean || clean === 'AUTO_AI' || clean === 'ข้อสอบรวมหลายหมวด') return false;
+  if (typeof MAIN_CATEGORIES_LIST !== 'undefined' && Array.isArray(MAIN_CATEGORIES_LIST) && MAIN_CATEGORIES_LIST.includes(clean)) {
+    return false;
+  }
+  return true;
+}
+
+function buildExtractionPrompt(majorHint = '', customSubjectName = '') {
+  const safeCustomSubject = String(customSubjectName || '').trim();
   const safeMajorHint = majorHint && MAJOR_SUB_CATEGORIES_MAP[majorHint] ? majorHint : '';
   const majorSubPromptLine = safeMajorHint
     ? `4: มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก) [ระบุวิชาเอก: ${safeMajorHint}] -> ${JSON.stringify(MAJOR_SUB_CATEGORIES_MAP[safeMajorHint])}`
@@ -3831,6 +3940,21 @@ function buildExtractionPrompt(majorHint = '') {
       Object.entries(MAJOR_SUB_CATEGORIES_MAP)
         .map(([m, subs]) => `        * วิชาเอก${m}: ${JSON.stringify(subs)}`)
         .join('\n');
+
+  const categorySectionPrompt = safeCustomSubject
+    ? `3. การจำแนกหมวดหมู่วิชา (cat) และหัวข้อย่อย (sub_cat) [โหมดวิชาอิสระ: "${safeCustomSubject}"]:
+   - ข้อสอบชุดนี้เป็นวิชาอิสระ/คอร์สติว ("${safeCustomSubject}") ไม่ใช่ข้อสอบสายครูผู้ช่วย 6 หมวดมาตรฐาน
+   - ให้กำหนด "cat": 0 เสมอ
+   - ให้กำหนด "sub_cat" เป็น **ชื่อบทเรียนหรือหัวข้อย่อยสั้นๆ ตามเนื้อหาจริงของข้อสอบข้อนั้น** (เช่น "อนุกรม", "เงื่อนไขสัญลักษณ์", "Grammar: Tense", "พันธุศาสตร์", "กฎหมายปกครอง") เพื่อให้ระบบวิเคราะห์จุดอ่อนรายบทได้อย่างแม่นยำ`
+    : `3. การจำแนกหมวดหมู่วิชา (cat) และหัวข้อย่อย (sub_cat):
+   - ระบุ "cat" เป็นดัชนีตัวเลข 0 ถึง 5 ตาม 6 หมวดหลัก และเลือก "sub_cat" ให้ **ตรงตัวอักษรทุกตัว** จากรายการในหมวดนั้นเท่านั้น (ห้ามย่อ ห้ามดัดแปลง หรือตั้งชื่อใหม่เอง):
+     0: ความสามารถในการคิดวิเคราะห์ -> ["การคิดวิเคราะห์เชิงภาษา", "การคิดวิเคราะห์เชิงนามธรรม", "การคิดวิเคราะห์เชิงปริมาณ"]
+     1: ทักษะภาษาอังกฤษ -> ["Conversation", "Grammar and Structure", "Vocabulary", "Reading"]
+     2: ความรู้และลักษณะการเป็นข้าราชการที่ดี -> ["พ.ร.บ.ระเบียบบริหารราชการแผ่นดิน", "พ.ร.ฎ.ว่าด้วยหลักเกณฑ์และวิธีการการบริหารกิจการบ้านเมืองที่ดี", "พ.ร.บ.วิธีปฏิบัติราชการทางปกครอง", "พ.ร.บ.มาตรฐานทางจริยธรรม", "พ.ร.บ.ความรับผิดละเมิดของเจ้าหน้าที่", "ป.อาญา พ.ศ. 2499 ในส่วนของความผิดต่อตำแหน่งหน้าที่ราชการ"]
+     3: มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน -> ["การเปลี่ยนแปลงบริบทของโลก สังคม และเศรษฐกิจพอเพียง", "จิตวิทยาพัฒนาการ จิตวิทยาการศึกษา และจิตวิทยาให้คำปรึกษา", "หลักสูตร ศาสตร์การสอน และเทคโนโลยีดิจิทัล", "การวัดและประเมินผล และการวิจัยในชั้นเรียน", "งานประกันคุณภาพการศึกษา"]
+     ${majorSubPromptLine}
+     5: ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา -> ["กฎหมายที่เกี่ยวข้องกับการการศึกษาและบุคลากร", "แนวทางการปฏิรูปการศึกษา", "ยุทธศาสตร์ชาติ แผนการศึกษาแห่งชาติ นโยบายและจุดเน้นกระทรวงศึกษาธิการ"]
+   - สำคัญ: ห้ามใส่ "sub_cat" นอกเหนือจากข้อความใน "..." ด้านบนเด็ดขาด และสำหรับหมวด 4 (วิชาเอก) ต้องใส่คำนำหน้าวิชาเอกตามรูปแบบ "วิชาเอก : สาระย่อย" เสมอ (หากเป็นวิชาเอกอื่นที่ไม่อยู่ในรายการให้ใส่ "อื่นๆ : วิชาเอกอื่นๆ")`;
 
   return `คุณคือผู้เชี่ยวชาญการคัดลอกข้อสอบจากเอกสาร
 หน้าที่ของคุณในขั้นตอนนี้: สกัดเฉพาะ "โจทย์ ตัวเลือกทั้งหมด และเฉลยตามที่ตาเห็น" จากเอกสารอย่างเที่ยงตรง 100% ถ่ายทอดตามที่ปรากฏจริง
@@ -3844,15 +3968,7 @@ function buildExtractionPrompt(majorHint = '') {
    - หรือหากในตัวเลือก (ก ถึง ซ) มีตัวเลือกใดที่พิมพ์ด้วย **ตัวหนา (Bold Text)**, ขีดเส้นใต้ (Underline), มีเครื่องหมายวงกลม, ดอกจัน (*), หรือเครื่องหมายถูก ให้ถือว่าตัวเลือกนั้นคือเฉลยที่ระบุในเอกสาร ให้นำตัวอักษรนั้น (เช่น "ข" หรือ "ค") ใส่ในฟิลด์ "ans" ของข้อนั้น
    - หรือหากมีตารางเฉลย/รายการเฉลยท้ายเอกสาร ให้จับคู่เฉลยกับเลขข้อแล้วใส่ใน "ans"
    - สำคัญมาก: หากไม่มีเฉลยระบุไว้ในเอกสารไม่ว่าจะรูปแบบใด ให้กำหนดค่า "ans": "" (เป็นข้อความว่างเปล่า) ห้ามเดาหรือคิดคำตอบขึ้นมาเองเด็ดขาด
-3. การจำแนกหมวดหมู่วิชา (cat) และหัวข้อย่อย (sub_cat):
-   - ระบุ "cat" เป็นดัชนีตัวเลข 0 ถึง 5 ตาม 6 หมวดหลัก และเลือก "sub_cat" ให้ **ตรงตัวอักษรทุกตัว** จากรายการในหมวดนั้นเท่านั้น (ห้ามย่อ ห้ามดัดแปลง หรือตั้งชื่อใหม่เอง):
-     0: ความสามารถในการคิดวิเคราะห์ -> ["การคิดวิเคราะห์เชิงภาษา", "การคิดวิเคราะห์เชิงนามธรรม", "การคิดวิเคราะห์เชิงปริมาณ"]
-     1: ทักษะภาษาอังกฤษ -> ["Conversation", "Grammar and Structure", "Vocabulary", "Reading"]
-     2: ความรู้และลักษณะการเป็นข้าราชการที่ดี -> ["พ.ร.บ.ระเบียบบริหารราชการแผ่นดิน", "พ.ร.ฎ.ว่าด้วยหลักเกณฑ์และวิธีการการบริหารกิจการบ้านเมืองที่ดี", "พ.ร.บ.วิธีปฏิบัติราชการทางปกครอง", "พ.ร.บ.มาตรฐานทางจริยธรรม", "พ.ร.บ.ความรับผิดละเมิดของเจ้าหน้าที่", "ป.อาญา พ.ศ. 2499 ในส่วนของความผิดต่อตำแหน่งหน้าที่ราชการ"]
-     3: มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน -> ["การเปลี่ยนแปลงบริบทของโลก สังคม และเศรษฐกิจพอเพียง", "จิตวิทยาพัฒนาการ จิตวิทยาการศึกษา และจิตวิทยาให้คำปรึกษา", "หลักสูตร ศาสตร์การสอน และเทคโนโลยีดิจิทัล", "การวัดและประเมินผล และการวิจัยในชั้นเรียน", "งานประกันคุณภาพการศึกษา"]
-     ${majorSubPromptLine}
-     5: ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา -> ["กฎหมายที่เกี่ยวข้องกับการการศึกษาและบุคลากร", "แนวทางการปฏิรูปการศึกษา", "ยุทธศาสตร์ชาติ แผนการศึกษาแห่งชาติ นโยบายและจุดเน้นกระทรวงศึกษาธิการ"]
-   - สำคัญ: ห้ามใส่ "sub_cat" นอกเหนือจากข้อความใน "..." ด้านบนเด็ดขาด และสำหรับหมวด 4 (วิชาเอก) ต้องใส่คำนำหน้าวิชาเอกตามรูปแบบ "วิชาเอก : สาระย่อย" เสมอ (หากเป็นวิชาเอกอื่นที่ไม่อยู่ในรายการให้ใส่ "อื่นๆ : วิชาเอกอื่นๆ")
+${categorySectionPrompt}
 4. ข้อสอบที่ใช้บทความ บทสนทนา ตาราง หรือข้อมูลร่วมกันหลายข้อ (Cloze Test / Reading Passage):
    - หากมีบทสนทนา บทความ ตาราง หรือข้อความอ้างอิงที่ใช้ตอบหลายข้อ (เช่น "ใช้บทสนทนาข้างล่างนี้ตอบข้อ 21-26" หรือ "Read the passage and answer questions 1-5")
    - จงคัดลอกบทสนทนา/บทความนั้นแบบเต็ม (คงเลขช่องว่าง เช่น ___21___ ไว้ครบถ้วน) ใส่ลงในฟิลด์ "t" ของ **ทุกข้อในช่วงนั้น** โดยคั่นด้วย "---" ดังนี้:
@@ -4055,9 +4171,16 @@ function reconcileExtractedQuestions(rawQuestions, aiAnswersArr, batchId, isAuto
       rawCat = selectedCategory || CONFIG.DEFAULT_CATEGORY;
     }
 
-    const norm = normalizeQuestionCategoryAndSub(rawCat, rawSub, q.t || '', selectedMajor);
-    const qCat = norm.category;
-    const qSubCat = norm.subCategory;
+    let qCat = rawCat;
+    let qSubCat = rawSub || 'ทั่วไป';
+    if (!isCustomSubjectCategory(selectedCategory)) {
+      const norm = normalizeQuestionCategoryAndSub(rawCat, rawSub, q.t || '', selectedMajor);
+      qCat = norm.category;
+      qSubCat = norm.subCategory;
+    } else {
+      qCat = String(selectedCategory).trim();
+      qSubCat = String(rawSub || '').trim() || 'ทั่วไป';
+    }
 
     catCounts[qCat] = (catCounts[qCat] || 0) + 1;
 
@@ -4187,7 +4310,7 @@ function flagVisualQuestionsForManualCrop(rawQuestions) {
 }
 
 const UploadQueueService = {
-  async enqueueUploadJob(filesArray, customBatchName, selectedCategory, userProfile, selectedMajor = '') {
+  async enqueueUploadJob(filesArray, customBatchName, selectedCategory, userProfile, selectedMajor = '', selectedVisibility = '') {
     try {
       if (!Array.isArray(filesArray) || filesArray.length === 0) {
         throw new Error('ไม่พบไฟล์ที่เลือกสำหรับสกัดข้อสอบ');
@@ -4253,6 +4376,11 @@ const UploadQueueService = {
         }
       };
 
+      const isPrivileged = activeProfile && (activeProfile.role === 'admin' || activeProfile.role === 'assistant_admin');
+      const resolvedVisibility = selectedVisibility && ['public', 'private', 'tutor_code'].includes(selectedVisibility)
+        ? (selectedVisibility === 'public' && !isPrivileged ? 'private' : selectedVisibility)
+        : (isPrivileged ? 'public' : 'private');
+
       activeQueueJobs.unshift(queueJob);
       pendingExtractionTasks.push({
         queueJob,
@@ -4261,6 +4389,7 @@ const UploadQueueService = {
         finalBatchName,
         selectedCategory,
         selectedMajor: cleanMajor,
+        selectedVisibility: resolvedVisibility,
         fileTypeLabel,
         isGuest,
         userId
@@ -4328,7 +4457,8 @@ const UploadQueueService = {
       });
 
       // Build multi-modal content payload
-      const contentParts = [{ type: 'text', text: buildExtractionPrompt(selectedMajor) }];
+      const customSubjectHint = isCustomSubjectCategory(selectedCategory) ? String(selectedCategory).trim() : '';
+      const contentParts = [{ type: 'text', text: buildExtractionPrompt(selectedMajor, customSubjectHint) }];
       for (const f of filesArray) {
         if (f.mimeType === 'application/pdf' || f.mimeType?.startsWith('image/')) {
           contentParts.push({
@@ -4430,7 +4560,8 @@ const UploadQueueService = {
         total_questions: questionsToInsert.length,
         file_type: fileTypeLabel,
         source_files: sourceFilesList,
-        is_verified: false
+        is_verified: false,
+        visibility: task.selectedVisibility || 'private'
       };
 
       const latestProfile = getActiveProfile();
@@ -5014,6 +5145,9 @@ const adapterImpl = {
   bulkDeleteUserAttempts: BatchesQuestionsService.bulkDeleteUserAttempts,
   toggleBatchFlag: BatchesQuestionsService.toggleBatchFlag,
   submitBatchRating: BatchesQuestionsService.submitBatchRating,
+  getPrivateAndTutorBatches: BatchesQuestionsService.getPrivateAndTutorBatches,
+  redeemTutorBatchCode: BatchesQuestionsService.redeemTutorBatchCode,
+  updateBatchVisibility: BatchesQuestionsService.updateBatchVisibility,
 
   // Exam, Custom Quiz & Stats
   recordExamAttempt: ExamStatsService.recordExamAttempt,

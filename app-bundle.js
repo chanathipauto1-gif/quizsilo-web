@@ -1689,8 +1689,13 @@
 
     // Re-render current visible page cleanly
     const libPage = document.getElementById('page-library');
-    if (libPage && !libPage.classList.contains('hidden') && typeof filterBatches === 'function') {
-      try { filterBatches(); } catch {}
+    if (libPage && !libPage.classList.contains('hidden')) {
+      if (typeof filterBatches === 'function') {
+        try { filterBatches(); } catch {}
+      }
+      if (typeof renderPrivateAndTutorSection === 'function') {
+        try { renderPrivateAndTutorSection(); } catch {}
+      }
     }
     const examPage = document.getElementById('page-exam');
     if (examPage && !examPage.classList.contains('hidden') && typeof renderExamQuestion === 'function') {
@@ -1779,6 +1784,26 @@
     if (guestBanner) {
       if (prof && prof.isGuest) guestBanner.classList.remove('hidden');
       else guestBanner.classList.add('hidden');
+    }
+
+    // 1b. Upload Visibility Selector (Admin sees 'public' option; others default to 'private')
+    const visSelect = document.getElementById('upload-visibility');
+    const visOptPublic = document.getElementById('upload-vis-opt-public');
+    const visHint = document.getElementById('upload-visibility-hint');
+    if (visSelect && visOptPublic) {
+      const canPublishPublic = Boolean(prof && (prof.role === 'admin' || prof.role === 'assistant_admin'));
+      visOptPublic.classList.toggle('hidden', !canPublishPublic);
+      visOptPublic.disabled = !canPublishPublic;
+      if (!canPublishPublic && visSelect.value === 'public') {
+        visSelect.value = 'private';
+      } else if (canPublishPublic && !visSelect.dataset.userTouched) {
+        visSelect.value = 'public';
+      }
+      if (visHint) {
+        visHint.textContent = canPublishPublic
+          ? 'Admin สามารถเลือกเผยแพร่เข้าคลังกลาง หรือเก็บเป็นชุดส่วนตัว/แชร์ด้วยรหัสได้'
+          : 'ข้อสอบที่อัปโหลดจะถูกแยกออกจากคลังกลาง 100% สามารถเปลี่ยนเป็นแชร์ด้วยรหัสภายหลังได้';
+      }
     }
 
     // 2. Dashboard Tier & Quota Card (Merged in Welcome Banner)
@@ -5607,6 +5632,7 @@
     // Load global announcement for Library hero banner
     loadGlobalAnnouncement();
     syncCloudDraftsToLocal(Boolean(showSpinner));
+    loadPrivateAndTutorBatches();
     if (!isPublicLibraryAdmin() || libraryViewMode === 'pool') {
       loadPublicPoolView(Boolean(showSpinner));
     }
@@ -6997,6 +7023,290 @@
       }
     });
   }
+
+  // ============================================================================
+  // Step 4: Private Batches & Tutor Code Sharing UI Controller
+  // ============================================================================
+  let _privateTutorState = {
+    loaded: false,
+    migrationPending: false,
+    ownedBatches: [],
+    unlockedBatches: [],
+    totalDistinctStudents: 0
+  };
+
+  function loadPrivateAndTutorBatches() {
+    const prof = typeof currentUserProfile !== 'undefined' ? currentUserProfile : null;
+    if (!prof || prof.isGuest || !prof.uuid) {
+      _privateTutorState = { loaded: true, migrationPending: false, ownedBatches: [], unlockedBatches: [], totalDistinctStudents: 0 };
+      renderPrivateAndTutorSection();
+      return;
+    }
+
+    google.script.run
+      .withSuccessHandler((res) => {
+        _privateTutorState = {
+          loaded: true,
+          migrationPending: Boolean(res?.migrationPending),
+          ownedBatches: Array.isArray(res?.ownedBatches) ? res.ownedBatches : [],
+          unlockedBatches: Array.isArray(res?.unlockedBatches) ? res.unlockedBatches : [],
+          totalDistinctStudents: Number(res?.totalDistinctStudents || 0)
+        };
+        renderPrivateAndTutorSection();
+      })
+      .withFailureHandler((err) => {
+        console.warn('loadPrivateAndTutorBatches warning:', err);
+        _privateTutorState.loaded = true;
+        renderPrivateAndTutorSection();
+      })
+      .getPrivateAndTutorBatches(prof);
+  }
+
+  function renderPrivateAndTutorSection() {
+    const grid = document.getElementById('lib-private-tutor-grid');
+    const badgeEl = document.getElementById('lib-private-tutor-badge');
+    const simBanner = document.getElementById('lib-private-sim-banner');
+    if (!grid) return;
+
+    const prof = typeof currentUserProfile !== 'undefined' ? currentUserProfile : null;
+    const tier = typeof getUserTierInfo === 'function' ? getUserTierInfo(prof) : null;
+    const isAdmin = Boolean(prof && (prof.role === 'admin' || prof.role === 'assistant_admin'));
+
+    // Show helpful context banner when Admin is simulating Tutor or Student of Tutor
+    if (simBanner) {
+      const simMode = prof?._isSimulated ? prof._simulatedMode : null;
+      if (simMode === 'tutor_basic' || simMode === 'tutor_pro') {
+        const isProTutor = simMode === 'tutor_pro';
+        simBanner.innerHTML = `<span>${isProTutor ? '🏫' : '📚'} <b>โหมดจำลอง ${isProTutor ? 'Tutor Premium' : 'Tutor Basic'}</b>: จำกัดห้อง ≤ ${tier?.tutorMaxStudents || 30} คน • นักเรียนที่กรอกโค้ด${isProTutor ? 'จะได้รับสิทธิ์ <b>PRO อัตโนมัติ</b>' : 'ใช้โควตา <b>Free (50 ข้อ/วัน)</b>'}</span>`;
+        simBanner.classList.remove('hidden');
+      } else if (simMode === 'student_tutor_basic' || simMode === 'student_tutor_pro') {
+        const isProSt = simMode === 'student_tutor_pro';
+        simBanner.innerHTML = `<span>${isProSt ? '🌟' : '🎒'} <b>โหมดจำลองนักเรียนของ ${isProSt ? 'Tutor Premium' : 'Tutor Basic'}</b>: ${isProSt ? 'ได้รับสิทธิ์ PRO (ไม่จำกัดข้อ/AI Layer 2)' : 'ใช้โควตา Free (50 ข้อ/วัน / AI 30 ข้อ/วัน)'} และเห็นชุดข้อสอบจากโค้ดติวเตอร์ด้านล่าง</span>`;
+        simBanner.classList.remove('hidden');
+      } else {
+        simBanner.classList.add('hidden');
+      }
+    }
+
+    if (!prof || prof.isGuest) {
+      if (badgeEl) badgeEl.classList.add('hidden');
+      grid.innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300">
+          <span>เข้าสู่ระบบด้วย Google เพื่ออัปโหลดข้อสอบส่วนตัว หรือกรอกรหัสติวเตอร์ (Share Code) เพื่อเข้าทำข้อสอบพิเศษ</span>
+          <button type="button" onclick="openAuthModal('signin')" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold text-xs cursor-pointer shrink-0">เข้าสู่ระบบ</button>
+        </div>`;
+      return;
+    }
+
+    const owned = _privateTutorState.ownedBatches || [];
+    const unlocked = _privateTutorState.unlockedBatches || [];
+    const totalCount = owned.length + unlocked.length;
+
+    if (badgeEl) {
+      if (totalCount > 0) {
+        badgeEl.textContent = `${totalCount} ชุด` + (_privateTutorState.totalDistinctStudents > 0 ? ` • นักเรียน ${_privateTutorState.totalDistinctStudents} คน` : '');
+        badgeEl.classList.remove('hidden');
+      } else {
+        badgeEl.classList.add('hidden');
+      }
+    }
+
+    if (_privateTutorState.migrationPending) {
+      grid.innerHTML = `
+        <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+          ⏳ กรุณารันไฟล์ SQL <code>docs/sql/step4_private_tutor_batches.sql</code> ใน Supabase SQL Editor เพื่อเปิดใช้งานคลังส่วนตัวและโค้ดติวเตอร์เต็มรูปแบบ
+        </div>`;
+      return;
+    }
+
+    if (totalCount === 0) {
+      grid.innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-dashed border-slate-200 dark:border-slate-700 text-xs text-slate-500 dark:text-slate-400">
+          <span>ยังไม่มีชุดข้อสอบส่วนตัวหรือชุดจากโค้ดติวเตอร์ — อัปโหลด PDF ได้ที่เมนู <b>นำเข้าไฟล์</b> หรือกรอกรหัสจากติวเตอร์ด้านบน</span>
+          <button type="button" onclick="switchPage('upload')" class="px-3 py-1.5 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 hover:border-indigo-300 text-indigo-700 dark:text-indigo-200 rounded-lg font-bold text-xs cursor-pointer shrink-0">+ อัปโหลดชุดส่วนตัว</button>
+        </div>`;
+      return;
+    }
+
+    let html = '';
+
+    if (owned.length > 0) {
+      html += `
+        <div class="space-y-2">
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">📁 ชุดข้อสอบที่คุณสร้าง (${owned.length})</div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            ${owned.map(b => {
+              const isShared = b.visibility === 'tutor_code';
+              const safeName = escapeHtml(b.batchName || 'ชุดข้อสอบ');
+              const safeCat = escapeHtml(b.batchCategory || 'ทั่วไป');
+              const safeCode = escapeHtml(b.shareCode || '');
+              const visBadge = isShared
+                ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">🔗 แชร์ด้วยรหัส</span>`
+                : `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-100 text-slate-600 border border-slate-200">🔒 ส่วนตัว</span>`;
+              const codeBar = isShared && safeCode
+                ? `<div class="mt-2 flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-indigo-50/80 dark:bg-indigo-950/50 border border-indigo-200/80 dark:border-indigo-800">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                      <span class="text-[10px] font-bold text-indigo-700 dark:text-indigo-300">รหัส:</span>
+                      <code class="text-xs font-mono font-black text-indigo-900 dark:text-indigo-100 tracking-wider">${safeCode}</code>
+                      <span class="text-[10px] text-slate-500 dark:text-slate-400">(${b.studentCount || 0} คน)</span>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                      <button type="button" onclick="copyTutorShareCode('${safeCode}')" class="px-2 py-0.5 bg-white dark:bg-slate-800 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-700 rounded-md text-[10px] font-bold cursor-pointer">คัดลอก</button>
+                      <button type="button" onclick="togglePrivateBatchVisibility('${b.batchId}', 'tutor_code', true)" class="px-1.5 py-0.5 text-slate-500 hover:text-indigo-700 text-[10px] font-bold cursor-pointer" title="สุ่มรหัสใหม่">↻</button>
+                    </div>
+                  </div>`
+                : '';
+
+              return `
+                <div class="p-3 rounded-xl border border-slate-200/90 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/60 flex flex-col justify-between gap-2">
+                  <div>
+                    <div class="flex items-start justify-between gap-2">
+                      <div class="font-bold text-xs sm:text-sm text-slate-800 dark:text-slate-100 leading-snug line-clamp-2">${safeName}</div>
+                      ${visBadge}
+                    </div>
+                    <div class="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                      <span class="px-1.5 py-0.5 rounded bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 font-semibold">${safeCat}</span>
+                      <span>• ${b.totalQuestions} ข้อ</span>
+                      <span>• ${b.createdAt}</span>
+                    </div>
+                    ${codeBar}
+                  </div>
+                  <div class="pt-2 border-t border-slate-200/70 dark:border-slate-700 flex flex-wrap items-center gap-1.5">
+                    <button type="button" onclick="startExam('${b.batchId}')" class="px-2.5 py-1.5 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-[11px] font-bold cursor-pointer">เริ่มทำข้อสอบ</button>
+                    <button type="button" onclick="openReviewMode('${b.batchId}')" class="px-2.5 py-1.5 bg-white dark:bg-slate-700 hover:bg-slate-100 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-600 rounded-lg text-[11px] font-bold cursor-pointer">ตรวจ/แก้เฉลย</button>
+                    ${isShared
+                      ? `<button type="button" onclick="togglePrivateBatchVisibility('${b.batchId}', 'private', false)" class="px-2 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[11px] font-bold cursor-pointer">ปิดแชร์</button>`
+                      : `<button type="button" onclick="togglePrivateBatchVisibility('${b.batchId}', 'tutor_code', false)" class="px-2 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-[11px] font-bold cursor-pointer">สร้างรหัสแชร์</button>`
+                    }
+                    ${isAdmin
+                      ? `<button type="button" onclick="togglePrivateBatchVisibility('${b.batchId}', 'public', false)" class="px-2 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-[11px] font-bold cursor-pointer" title="ย้ายเข้าคลังกลาง">🌐 เผยแพร่คลังกลาง</button>`
+                      : ''
+                    }
+                    <button type="button" onclick="confirmDeleteMyBatch('${b.batchId}', '${safeName}')" class="ml-auto px-2 py-1.5 text-rose-600 hover:bg-rose-50 rounded-lg text-[11px] font-bold cursor-pointer">ลบ</button>
+                  </div>
+                </div>`;
+            }).join('')}
+          </div>
+        </div>`;
+    }
+
+    if (unlocked.length > 0) {
+      html += `
+        <div class="space-y-2">
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">🎓 ชุดข้อสอบจากโค้ดติวเตอร์ (${unlocked.length})</div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            ${unlocked.map(b => {
+              const safeName = escapeHtml(b.batchName || 'ชุดข้อสอบ');
+              const safeCat = escapeHtml(b.batchCategory || 'ทั่วไป');
+              const tutorName = escapeHtml(b.uploader?.name || 'ติวเตอร์');
+              return `
+                <div class="p-3 rounded-xl border border-indigo-200/80 dark:border-indigo-800 bg-indigo-50/40 dark:bg-indigo-950/30 flex flex-col justify-between gap-2">
+                  <div>
+                    <div class="flex items-start justify-between gap-2">
+                      <div class="font-bold text-xs sm:text-sm text-slate-800 dark:text-slate-100 leading-snug line-clamp-2">${safeName}</div>
+                      ${b.grantedPro
+                        ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300 shrink-0">🌟 PRO จากติวเตอร์</span>'
+                        : '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-100 text-indigo-800 border border-indigo-200 shrink-0">🎓 คลาสติวเตอร์</span>'
+                      }
+                    </div>
+                    <div class="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                      <span class="font-semibold text-indigo-700 dark:text-indigo-300">โดย ${tutorName}</span>
+                      <span>• ${safeCat}</span>
+                      <span>• ${b.totalQuestions} ข้อ</span>
+                    </div>
+                  </div>
+                  <div class="pt-2 border-t border-indigo-100 dark:border-indigo-900 flex items-center justify-between">
+                    <button type="button" onclick="startExam('${b.batchId}')" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-[11px] font-bold cursor-pointer">เริ่มทำข้อสอบ →</button>
+                  </div>
+                </div>`;
+            }).join('')}
+          </div>
+        </div>`;
+    }
+
+    grid.innerHTML = html;
+    if (window.lucide) lucide.createIcons();
+  }
+
+  function submitTutorShareCode() {
+    const input = document.getElementById('tutor-share-code-input');
+    const btn = document.getElementById('btn-redeem-tutor-code');
+    const code = (input ? input.value : '').trim().toUpperCase();
+    if (!code) {
+      if (typeof showToast === 'function') showToast('warning', 'กรุณากรอกรหัสชุดข้อสอบก่อนครับ');
+      return;
+    }
+    if (!currentUserProfile || currentUserProfile.isGuest) {
+      if (typeof openAuthModal === 'function') openAuthModal('signin');
+      return;
+    }
+
+    if (btn) btn.disabled = true;
+    google.script.run
+      .withSuccessHandler((res) => {
+        if (btn) btn.disabled = false;
+        if (input) input.value = '';
+        if (typeof showToast === 'function') showToast('success', res?.message || 'ปลดล็อกชุดข้อสอบเรียบร้อยแล้ว!');
+        loadPrivateAndTutorBatches();
+        if (res?.grantedPro && typeof _refreshSubscriptionStateAfterBilling === 'function') {
+          _refreshSubscriptionStateAfterBilling();
+        }
+      })
+      .withFailureHandler((err) => {
+        if (btn) btn.disabled = false;
+        Swal.fire('ไม่สามารถใช้รหัสนี้ได้', err?.message || 'กรุณาตรวจสอบรหัสอีกครั้ง', 'error');
+      })
+      .redeemTutorBatchCode(code, currentUserProfile);
+  }
+
+  function togglePrivateBatchVisibility(batchId, targetVisibility, regenerateCode = false) {
+    if (!batchId) return;
+    google.script.run
+      .withSuccessHandler((res) => {
+        if (targetVisibility === 'tutor_code' && res?.shareCode) {
+          showToast('success', `เปิดแชร์แล้ว! รหัสคือ ${res.shareCode}`);
+        } else if (targetVisibility === 'public') {
+          showToast('success', 'ย้ายชุดข้อสอบเข้าคลังกลางแล้ว');
+          loadBatches(true);
+        } else {
+          showToast('info', 'เปลี่ยนเป็นชุดข้อสอบส่วนตัวแล้ว');
+        }
+        loadPrivateAndTutorBatches();
+      })
+      .withFailureHandler((err) => {
+        Swal.fire('อัปเดตสิทธิ์ไม่สำเร็จ', err?.message || 'เกิดข้อผิดพลาด', 'error');
+      })
+      .updateBatchVisibility(batchId, targetVisibility, Boolean(regenerateCode), currentUserProfile);
+  }
+
+  function copyTutorShareCode(code) {
+    if (!code) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(code).then(() => {
+        if (typeof showToast === 'function') showToast('success', `คัดลอกรหัส ${code} แล้ว!`);
+      }).catch(() => {});
+    }
+  }
+
+  function findAnyBatchById(batchId) {
+    if (!batchId) return null;
+    if (Array.isArray(allBatches)) {
+      const pub = allBatches.find(b => b && b.batchId === batchId);
+      if (pub) return pub;
+    }
+    const owned = (_privateTutorState.ownedBatches || []).find(b => b && b.batchId === batchId);
+    if (owned) return owned;
+    const unlocked = (_privateTutorState.unlockedBatches || []).find(b => b && b.batchId === batchId);
+    if (unlocked) return unlocked;
+    return null;
+  }
+
+  window.findAnyBatchById = findAnyBatchById;
+  window.loadPrivateAndTutorBatches = loadPrivateAndTutorBatches;
+  window.renderPrivateAndTutorSection = renderPrivateAndTutorSection;
+  window.submitTutorShareCode = submitTutorShareCode;
+  window.togglePrivateBatchVisibility = togglePrivateBatchVisibility;
+  window.copyTutorShareCode = copyTutorShareCode;
 
 
 // ============================================================================
@@ -9110,13 +9420,18 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         orders.push({ files: imageFiles, batchName: customName.trim() });
       }
 
+      const visSelect = document.getElementById('upload-visibility');
+      const isUploadAdmin = Boolean(currentUserProfile && (currentUserProfile.role === 'admin' || currentUserProfile.role === 'assistant_admin'));
+      let selectedVisibility = visSelect ? visSelect.value : (isUploadAdmin ? 'public' : 'private');
+      if (selectedVisibility === 'public' && !isUploadAdmin) selectedVisibility = 'private';
+
       let lastBatchId = null;
       for (const order of orders) {
         const uploadRes = await new Promise((resolve, reject) => {
           google.script.run
             .withSuccessHandler((res) => resolve(res))
             .withFailureHandler(err => reject(err))
-            .enqueueUploadJob(order.files, order.batchName, category, currentUserProfile, selectedMajor);
+            .enqueueUploadJob(order.files, order.batchName, category, currentUserProfile, selectedMajor, selectedVisibility);
         });
         if (uploadRes && uploadRes.batchId) {
           lastBatchId = uploadRes.batchId;
@@ -9397,7 +9712,9 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       }
     }
 
-    const batch = allBatches.find(b => b.batchId === batchId);
+    const batch = (typeof findAnyBatchById === 'function')
+      ? findAnyBatchById(batchId)
+      : allBatches.find(b => b.batchId === batchId);
     if (batch && (batch.autoHidden || Number(batch.flagCount) > 10)) {
       Swal.fire({
         icon: 'warning',
@@ -12360,7 +12677,9 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
   }
 
   function openReviewMode(batchId) {
-    const batch = allBatches.find(b => b.batchId === batchId);
+    const batch = (typeof findAnyBatchById === 'function')
+      ? findAnyBatchById(batchId)
+      : allBatches.find(b => b.batchId === batchId);
     if (!batch) return;
 
     const isBatchOwner = isOwner(batch);

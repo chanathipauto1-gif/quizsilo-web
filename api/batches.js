@@ -1,11 +1,14 @@
 // Consolidated Serverless Function for Vercel: Batch Operations
 // Routes via ?op=... (or body.op):
-//   - GET  ?op=list         (formerly /api/batches-list)
-//   - GET  ?op=attempts     (formerly /api/batch-attempts)
-//   - GET  ?op=pool_meta    (Edge-cached deduplicated public question pool index — cuts Supabase Egress ~95%)
-//   - POST ?op=save         (formerly /api/batch-save)
-//   - POST ?op=review_save  (formerly /api/batch-review-save)
-//   - POST ?op=delete       (formerly /api/batch-delete)
+//   - GET  ?op=list               (Public batches only — Edge-cached s-maxage=60)
+//   - GET  ?op=private_list       (Owner's private/tutor batches + student's unlocked batches — no-store)
+//   - GET  ?op=attempts           (formerly /api/batch-attempts)
+//   - GET  ?op=pool_meta          (Edge-cached deduplicated public question pool index — cuts Supabase Egress ~95%)
+//   - POST ?op=save               (Save batch + questions with server-side visibility enforcement)
+//   - POST ?op=review_save        (formerly /api/batch-review-save)
+//   - POST ?op=delete             (formerly /api/batch-delete)
+//   - POST ?op=redeem_batch_code  (Student redeems Tutor Share Code -> tutor_batch_access + optional PRO grant)
+//   - POST ?op=update_visibility  (Owner/Admin toggles private / tutor_code / public + share_code)
 
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://vtwlqtvyxtekuydlvpnb.supabase.co';
 const SERVICE_KEY =
@@ -46,18 +49,70 @@ function resolveOp(req, body) {
   return '';
 }
 
+function generateShareCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = 'QS-';
+  for (let i = 0; i < 6; i++) {
+    code += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return code;
+}
+
+function slimBatchRow(b, includeShareCode = false) {
+  if (!b || typeof b !== 'object') return b;
+  let out = { ...b };
+  if (Array.isArray(out.source_files)) {
+    out.source_files = out.source_files.map(f => {
+      if (!f || typeof f !== 'object') return f;
+      if (f._meta) return f;
+      const { base64, dataUrl, content, ...rest } = f;
+      return rest;
+    });
+  }
+  if (!includeShareCode) {
+    delete out.share_code;
+  }
+  return out;
+}
+
+async function resolveUserRoleServer(userId, headers) {
+  if (!userId) return 'student';
+  try {
+    const [pRes, rRes] = await Promise.all([
+      fetch(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=id,role&limit=1`, { headers }),
+      fetch(`${SUPABASE_URL}/rest/v1/scan_ledger?user_id=eq.${encodeURIComponent(userId)}&status=like.SYSTEM_ROLE*&select=status,created_at&order=created_at.desc&limit=1`, { headers })
+    ]);
+    const pArr = pRes.ok ? await pRes.json() : [];
+    const rArr = rRes.ok ? await rRes.json() : [];
+    if (Array.isArray(rArr) && rArr[0]?.status) {
+      return String(rArr[0].status).replace('SYSTEM_ROLE:', '').trim();
+    }
+    if (Array.isArray(pArr) && pArr[0]?.role) {
+      return String(pArr[0].role).trim();
+    }
+  } catch {}
+  return 'student';
+}
+
 async function handleList(req, res) {
   const headers = getHeaders(false);
 
   try {
-    const [bRes, pRes, rolesRes, quotasRes] = await Promise.all([
-      fetch(`${SUPABASE_URL}/rest/v1/batches?select=*&order=created_at.desc`, { headers }),
+    const [bResInit, pRes, rolesRes, quotasRes] = await Promise.all([
+      fetch(`${SUPABASE_URL}/rest/v1/batches?visibility=eq.public&select=*&order=created_at.desc`, { headers }),
       fetch(`${SUPABASE_URL}/rest/v1/profiles?select=id,nickname,display_name,avatar,role`, { headers }),
       fetch(`${SUPABASE_URL}/rest/v1/scan_ledger?status=like.SYSTEM_ROLE*&select=user_id,status,created_at&order=created_at.asc`, { headers }),
       fetch(`${SUPABASE_URL}/rest/v1/scan_ledger?status=like.SYSTEM_QUOTA*&select=user_id,status,created_at&order=created_at.asc`, { headers })
     ]);
 
-    const batches = await bRes.json();
+    let batches;
+    if (bResInit.ok) {
+      batches = await bResInit.json();
+    } else {
+      // Graceful fallback before step4_private_tutor_batches.sql is run
+      const fallbackRes = await fetch(`${SUPABASE_URL}/rest/v1/batches?select=*&order=created_at.desc`, { headers });
+      batches = await fallbackRes.json();
+    }
     const profiles = await pRes.json();
     const roles = await rolesRes.json();
     const quotas = await quotasRes.json();
@@ -92,16 +147,7 @@ async function handleList(req, res) {
       };
     });
 
-    const slimBatches = (Array.isArray(batches) ? batches : []).map(b => {
-      if (!Array.isArray(b.source_files)) return b;
-      const slimFiles = b.source_files.map(f => {
-        if (!f || typeof f !== 'object') return f;
-        if (f._meta) return f;
-        const { base64, dataUrl, content, ...rest } = f;
-        return rest;
-      });
-      return { ...b, source_files: slimFiles };
-    });
+    const slimBatches = (Array.isArray(batches) ? batches : []).map(b => slimBatchRow(b, false));
 
     res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
     return res.status(200).json({
@@ -174,15 +220,50 @@ async function handleSave(req, res, body) {
   const headers = getHeaders(true);
 
   try {
-    const bRes = await fetch(`${SUPABASE_URL}/rest/v1/batches`, {
+    // Enforce server-side visibility rules: only admin/assistant_admin can publish 'public'
+    const callerRole = await resolveUserRoleServer(batch.user_id, getHeaders(false));
+    const isPrivileged = callerRole === 'admin' || callerRole === 'assistant_admin';
+    const requestedVis = String(batch.visibility || '').trim().toLowerCase();
+    let finalVis = 'private';
+    if (isPrivileged && (requestedVis === 'public' || !requestedVis)) {
+      finalVis = 'public';
+    } else if (requestedVis === 'tutor_code') {
+      finalVis = 'tutor_code';
+    } else {
+      finalVis = 'private';
+    }
+
+    const batchToSave = {
+      ...batch,
+      visibility: finalVis
+    };
+    if (finalVis === 'tutor_code' && !batchToSave.share_code) {
+      batchToSave.share_code = generateShareCode();
+    }
+
+    let bRes = await fetch(`${SUPABASE_URL}/rest/v1/batches`, {
       method: 'POST',
       headers,
-      body: JSON.stringify(batch)
+      body: JSON.stringify(batchToSave)
     });
     if (!bRes.ok) {
       const bErr = await bRes.text();
-      console.error('Batch save error:', bErr);
-      return res.status(500).json({ success: false, error: bErr });
+      if (bErr.includes('visibility') || bErr.includes('share_code')) {
+        const { visibility, share_code, ...legacyBatch } = batchToSave;
+        bRes = await fetch(`${SUPABASE_URL}/rest/v1/batches`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(legacyBatch)
+        });
+      } else {
+        console.error('Batch save error:', bErr);
+        return res.status(500).json({ success: false, error: bErr });
+      }
+    }
+    if (!bRes.ok) {
+      const bErr2 = await bRes.text();
+      console.error('Batch save error (fallback):', bErr2);
+      return res.status(500).json({ success: false, error: bErr2 });
     }
 
     const rawList = Array.isArray(questions) ? questions : [];
@@ -510,10 +591,17 @@ async function handlePoolMeta(req, res) {
   const headers = getHeaders(false);
 
   try {
-    const bRes = await fetch(
-      `${SUPABASE_URL}/rest/v1/batches?is_verified=eq.true&select=id,batch_name,batch_category,user_id`,
+    let bRes = await fetch(
+      `${SUPABASE_URL}/rest/v1/batches?is_verified=eq.true&visibility=eq.public&select=id,batch_name,batch_category,user_id`,
       { headers }
     );
+    if (!bRes.ok) {
+      // Graceful fallback before step4_private_tutor_batches.sql is run
+      bRes = await fetch(
+        `${SUPABASE_URL}/rest/v1/batches?is_verified=eq.true&select=id,batch_name,batch_category,user_id`,
+        { headers }
+      );
+    }
     const verifiedBatches = await bRes.json();
     if (!Array.isArray(verifiedBatches) || verifiedBatches.length === 0) {
       res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=900');
@@ -628,6 +716,338 @@ async function handlePoolMeta(req, res) {
   }
 }
 
+async function handlePrivateList(req, res) {
+  const headers = getHeaders(false);
+  res.setHeader('Cache-Control', 'private, no-store');
+
+  let userId = '';
+  if (req.query && req.query.userId) userId = String(req.query.userId).trim();
+  else if (req.url && req.url.includes('?')) {
+    try {
+      const u = new URL(req.url, 'http://localhost');
+      userId = String(u.searchParams.get('userId') || '').trim();
+    } catch {}
+  }
+
+  if (!userId || userId.startsWith('guest_')) {
+    return res.status(200).json({
+      success: true,
+      ownedBatches: [],
+      unlockedBatches: [],
+      studentCounts: {},
+      profileMap: {}
+    });
+  }
+
+  try {
+    const [ownedRes, accessRes, tutorStatsRes] = await Promise.all([
+      fetch(`${SUPABASE_URL}/rest/v1/batches?user_id=eq.${encodeURIComponent(userId)}&visibility=neq.public&select=*&order=created_at.desc`, { headers }),
+      fetch(`${SUPABASE_URL}/rest/v1/tutor_batch_access?user_id=eq.${encodeURIComponent(userId)}&select=batch_id,tutor_user_id,granted_pro,granted_at&order=granted_at.desc`, { headers }),
+      fetch(`${SUPABASE_URL}/rest/v1/tutor_batch_access?tutor_user_id=eq.${encodeURIComponent(userId)}&select=batch_id,user_id`, { headers })
+    ]);
+
+    // Graceful empty response if migration SQL hasn't been executed yet
+    if (!ownedRes.ok) {
+      return res.status(200).json({
+        success: true,
+        migrationPending: true,
+        ownedBatches: [],
+        unlockedBatches: [],
+        studentCounts: {},
+        profileMap: {}
+      });
+    }
+
+    const ownedRaw = await ownedRes.json();
+    const accessRows = accessRes.ok ? await accessRes.json() : [];
+    const tutorStatsRows = tutorStatsRes.ok ? await tutorStatsRes.json() : [];
+
+    const studentCounts = {};
+    const distinctTutorStudents = new Set();
+    (Array.isArray(tutorStatsRows) ? tutorStatsRows : []).forEach(r => {
+      if (r.batch_id) studentCounts[r.batch_id] = (studentCounts[r.batch_id] || 0) + 1;
+      if (r.user_id) distinctTutorStudents.add(r.user_id);
+    });
+
+    let unlockedBatches = [];
+    const accessByBatch = {};
+    const unlockedIds = [];
+    (Array.isArray(accessRows) ? accessRows : []).forEach(a => {
+      if (a.batch_id) {
+        unlockedIds.push(a.batch_id);
+        accessByBatch[a.batch_id] = a;
+      }
+    });
+
+    if (unlockedIds.length > 0) {
+      const idFilter = unlockedIds.map(id => encodeURIComponent(id)).join(',');
+      const uRes = await fetch(
+        `${SUPABASE_URL}/rest/v1/batches?id=in.(${idFilter})&visibility=eq.tutor_code&select=*&order=created_at.desc`,
+        { headers }
+      );
+      if (uRes.ok) {
+        const uRaw = await uRes.json();
+        unlockedBatches = (Array.isArray(uRaw) ? uRaw : [])
+          .filter(b => b.user_id !== userId)
+          .map(b => ({
+            ...slimBatchRow(b, false),
+            _unlockedViaTutorCode: true,
+            _grantedPro: Boolean(accessByBatch[b.id]?.granted_pro),
+            _grantedAt: accessByBatch[b.id]?.granted_at || null
+          }));
+      }
+    }
+
+    const ownedBatches = (Array.isArray(ownedRaw) ? ownedRaw : []).map(b => ({
+      ...slimBatchRow(b, true),
+      _studentCount: studentCounts[b.id] || 0
+    }));
+
+    const authorIds = [...new Set([
+      ...ownedBatches.map(b => b.user_id),
+      ...unlockedBatches.map(b => b.user_id)
+    ].filter(Boolean))];
+
+    const profileMap = {};
+    if (authorIds.length > 0) {
+      const pFilter = authorIds.map(id => encodeURIComponent(id)).join(',');
+      const pRes = await fetch(`${SUPABASE_URL}/rest/v1/profiles?id=in.(${pFilter})&select=id,nickname,display_name,avatar,role`, { headers });
+      if (pRes.ok) {
+        const pList = await pRes.json();
+        (Array.isArray(pList) ? pList : []).forEach(p => { profileMap[p.id] = p; });
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      ownedBatches,
+      unlockedBatches,
+      studentCounts,
+      totalDistinctStudents: distinctTutorStudents.size,
+      profileMap
+    });
+  } catch (err) {
+    console.error('private_list error:', err);
+    return res.status(500).json({ success: false, error: err.message });
+  }
+}
+
+async function handleRedeemBatchCode(req, res, body) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
+  const headers = getHeaders(true);
+  const readHeaders = getHeaders(false);
+
+  const userId = String(body.userId || '').trim();
+  const rawCode = String(body.shareCode || '').trim().toUpperCase();
+
+  if (!userId || userId.startsWith('guest_')) {
+    return res.status(401).json({ success: false, error: 'กรุณาเข้าสู่ระบบด้วย Google ก่อนกรอกรหัสชุดข้อสอบ' });
+  }
+  if (!rawCode || rawCode.length < 4) {
+    return res.status(400).json({ success: false, error: 'กรุณากรอกรหัสชุดข้อสอบให้ถูกต้อง (เช่น QS-XXXXXX)' });
+  }
+
+  try {
+    const bRes = await fetch(
+      `${SUPABASE_URL}/rest/v1/batches?share_code=ilike.${encodeURIComponent(rawCode)}&visibility=eq.tutor_code&select=*&limit=1`,
+      { headers: readHeaders }
+    );
+    if (!bRes.ok) {
+      return res.status(500).json({ success: false, error: 'ระบบยังไม่ได้รัน Migration Step 4 (visibility/share_code)' });
+    }
+    const bList = await bRes.json();
+    const targetBatch = Array.isArray(bList) && bList.length > 0 ? bList[0] : null;
+
+    if (!targetBatch) {
+      return res.status(404).json({ success: false, error: 'ไม่พบรหัสชุดข้อสอบนี้ หรือติวเตอร์ปิดการแชร์แล้ว' });
+    }
+
+    if (targetBatch.user_id === userId) {
+      return res.status(200).json({
+        success: true,
+        alreadyOwner: true,
+        message: 'คุณเป็นเจ้าของชุดข้อสอบนี้อยู่แล้ว',
+        batch: slimBatchRow(targetBatch, true)
+      });
+    }
+
+    // Check if student already unlocked this batch
+    const existRes = await fetch(
+      `${SUPABASE_URL}/rest/v1/tutor_batch_access?user_id=eq.${encodeURIComponent(userId)}&batch_id=eq.${encodeURIComponent(targetBatch.id)}&select=id,granted_pro&limit=1`,
+      { headers: readHeaders }
+    );
+    const existList = existRes.ok ? await existRes.json() : [];
+    if (Array.isArray(existList) && existList.length > 0) {
+      return res.status(200).json({
+        success: true,
+        alreadyUnlocked: true,
+        grantedPro: Boolean(existList[0].granted_pro),
+        message: `คุณมีสิทธิ์เข้าถึงชุดข้อสอบ "${targetBatch.batch_name}" อยู่แล้ว`,
+        batch: slimBatchRow(targetBatch, false)
+      });
+    }
+
+    // Check Tutor's subscription for seat limit & PRO grant
+    let grantedPro = false;
+    if (targetBatch.user_id) {
+      const subRes = await fetch(
+        `${SUPABASE_URL}/rest/v1/user_subscriptions?user_id=eq.${encodeURIComponent(targetBatch.user_id)}&select=plan_code,status,expires_at,tutor_max_students,tutor_grants_pro&limit=1`,
+        { headers: readHeaders }
+      );
+      const subList = subRes.ok ? await subRes.json() : [];
+      const tutorSub = Array.isArray(subList) && subList.length > 0 ? subList[0] : null;
+      const tutorActive = tutorSub && tutorSub.status === 'active' && (!tutorSub.expires_at || new Date(tutorSub.expires_at) > new Date());
+
+      if (tutorSub && Number(tutorSub.tutor_max_students || 0) > 0) {
+        const maxSeats = Number(tutorSub.tutor_max_students);
+        const curStudentsRes = await fetch(
+          `${SUPABASE_URL}/rest/v1/tutor_batch_access?tutor_user_id=eq.${encodeURIComponent(targetBatch.user_id)}&select=user_id`,
+          { headers: readHeaders }
+        );
+        const curStudents = curStudentsRes.ok ? await curStudentsRes.json() : [];
+        const uniqueStudentIds = new Set((Array.isArray(curStudents) ? curStudents : []).map(r => r.user_id).filter(Boolean));
+        if (!uniqueStudentIds.has(userId) && uniqueStudentIds.size >= maxSeats) {
+          return res.status(403).json({
+            success: false,
+            error: `ห้องเรียนของติวเตอร์เต็มจำนวนแล้ว (${uniqueStudentIds.size}/${maxSeats} คน) กรุณาติดต่อติวเตอร์เพื่อขยายขนาดห้อง`
+          });
+        }
+      }
+
+      if (tutorActive && tutorSub.tutor_grants_pro && tutorSub.expires_at) {
+        // Grant student PRO up to tutor's expiration date (only if student doesn't already have a longer paid sub)
+        const stSubRes = await fetch(
+          `${SUPABASE_URL}/rest/v1/user_subscriptions?user_id=eq.${encodeURIComponent(userId)}&select=status,expires_at,plan_code&limit=1`,
+          { headers: readHeaders }
+        );
+        const stSubList = stSubRes.ok ? await stSubRes.json() : [];
+        const stSub = Array.isArray(stSubList) && stSubList.length > 0 ? stSubList[0] : null;
+        const tutorExpMs = new Date(tutorSub.expires_at).getTime();
+        const stExpMs = stSub?.expires_at ? new Date(stSub.expires_at).getTime() : 0;
+
+        if (!stSub || stSub.status !== 'active' || stExpMs < tutorExpMs) {
+          await fetch(`${SUPABASE_URL}/rest/v1/user_subscriptions`, {
+            method: 'POST',
+            headers: { ...headers, Prefer: 'resolution=merge-duplicates' },
+            body: JSON.stringify({
+              user_id: userId,
+              plan_code: 'tutor_student_pro',
+              status: 'active',
+              starts_at: new Date().toISOString(),
+              expires_at: tutorSub.expires_at,
+              max_pdf_files: 40,
+              max_pdf_questions: 4000,
+              granted_by_tutor_id: targetBatch.user_id,
+              updated_at: new Date().toISOString()
+            })
+          });
+        }
+        grantedPro = true;
+      }
+    }
+
+    const insRes = await fetch(`${SUPABASE_URL}/rest/v1/tutor_batch_access`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        user_id: userId,
+        batch_id: targetBatch.id,
+        tutor_user_id: targetBatch.user_id || null,
+        share_code_used: rawCode,
+        granted_pro: grantedPro
+      })
+    });
+    if (!insRes.ok) {
+      const insErr = await insRes.text();
+      return res.status(500).json({ success: false, error: 'ไม่สามารถบันทึกสิทธิ์เข้าถึงได้: ' + insErr });
+    }
+
+    return res.status(200).json({
+      success: true,
+      grantedPro,
+      message: grantedPro
+        ? `ปลดล็อกชุดข้อสอบ "${targetBatch.batch_name}" พร้อมรับสิทธิ์ PRO จากติวเตอร์แล้ว!`
+        : `ปลดล็อกชุดข้อสอบ "${targetBatch.batch_name}" เรียบร้อยแล้ว!`,
+      batch: slimBatchRow(targetBatch, false)
+    });
+  } catch (err) {
+    console.error('redeem_batch_code error:', err);
+    return res.status(500).json({ success: false, error: err.message });
+  }
+}
+
+async function handleUpdateVisibility(req, res, body) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
+  const headers = getHeaders(true);
+  const readHeaders = getHeaders(false);
+
+  const batchId = String(body.batchId || '').trim();
+  const userId = String(body.userId || '').trim();
+  const targetVisibility = String(body.visibility || '').trim().toLowerCase();
+  const regenerateCode = Boolean(body.regenerateCode);
+
+  if (!batchId || !userId) {
+    return res.status(400).json({ success: false, error: 'Missing batchId or userId' });
+  }
+  if (!['public', 'private', 'tutor_code'].includes(targetVisibility)) {
+    return res.status(400).json({ success: false, error: 'Invalid visibility value' });
+  }
+
+  try {
+    const [bRes, callerRole] = await Promise.all([
+      fetch(`${SUPABASE_URL}/rest/v1/batches?id=eq.${encodeURIComponent(batchId)}&select=id,user_id,visibility,share_code&limit=1`, { headers: readHeaders }),
+      resolveUserRoleServer(userId, readHeaders)
+    ]);
+
+    const bList = bRes.ok ? await bRes.json() : [];
+    const curBatch = Array.isArray(bList) && bList.length > 0 ? bList[0] : null;
+    if (!curBatch) {
+      return res.status(404).json({ success: false, error: 'ไม่พบชุดข้อสอบนี้' });
+    }
+
+    const isPrivileged = callerRole === 'admin' || callerRole === 'assistant_admin';
+    const isBatchOwner = curBatch.user_id === userId;
+
+    if (!isBatchOwner && !isPrivileged) {
+      return res.status(403).json({ success: false, error: 'ไม่มีสิทธิ์แก้ไขการมองเห็นของชุดข้อสอบนี้' });
+    }
+    if (targetVisibility === 'public' && !isPrivileged) {
+      return res.status(403).json({ success: false, error: 'เฉพาะ Admin เท่านั้นที่เผยแพร่ชุดข้อสอบเข้าคลังกลางได้' });
+    }
+
+    let nextShareCode = curBatch.share_code || null;
+    if (targetVisibility === 'tutor_code' && (!nextShareCode || regenerateCode)) {
+      nextShareCode = generateShareCode();
+    }
+
+    const patchPayload = {
+      visibility: targetVisibility,
+      share_code: nextShareCode,
+      updated_at: new Date().toISOString()
+    };
+
+    const upRes = await fetch(`${SUPABASE_URL}/rest/v1/batches?id=eq.${encodeURIComponent(batchId)}`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify(patchPayload)
+    });
+    if (!upRes.ok) {
+      const upErr = await upRes.text();
+      return res.status(500).json({ success: false, error: upErr });
+    }
+
+    return res.status(200).json({
+      success: true,
+      batchId,
+      visibility: targetVisibility,
+      shareCode: nextShareCode
+    });
+  } catch (err) {
+    console.error('update_visibility error:', err);
+    return res.status(500).json({ success: false, error: err.message });
+  }
+}
+
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -639,11 +1059,14 @@ module.exports = async function handler(req, res) {
   const op = resolveOp(req, body);
 
   if (op === 'list') return handleList(req, res);
+  if (op === 'private_list') return handlePrivateList(req, res);
   if (op === 'attempts') return handleAttempts(req, res);
   if (op === 'pool_meta') return handlePoolMeta(req, res);
   if (op === 'save') return handleSave(req, res, body);
   if (op === 'review_save') return handleReviewSave(req, res, body);
   if (op === 'delete') return handleDelete(req, res, body);
+  if (op === 'redeem_batch_code') return handleRedeemBatchCode(req, res, body);
+  if (op === 'update_visibility') return handleUpdateVisibility(req, res, body);
 
   return res.status(400).json({ success: false, error: `Invalid or missing op parameter: "${op}"` });
 };
