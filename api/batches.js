@@ -250,6 +250,20 @@ async function handleSave(req, res, body) {
       batchToSave.share_code = generateShareCode();
     }
 
+    // Auto-assign to Tutor's Default Room if room_ids is empty and batch is tutor_code or uploaded by tutor
+    if ((!Array.isArray(batchToSave.room_ids) || batchToSave.room_ids.length === 0) && batchToSave.user_id && finalVis !== 'public') {
+      try {
+        const defRmRes = await fetch(
+          `${SUPABASE_URL}/rest/v1/tutor_rooms?tutor_user_id=eq.${encodeURIComponent(batchToSave.user_id)}&is_default=eq.true&select=id&limit=1`,
+          { headers: getHeaders(false) }
+        );
+        const defRmList = defRmRes.ok ? await defRmRes.json().catch(() => []) : [];
+        if (Array.isArray(defRmList) && defRmList[0]?.id) {
+          batchToSave.room_ids = [defRmList[0].id];
+        }
+      } catch {}
+    }
+
     let bRes = await fetch(`${SUPABASE_URL}/rest/v1/batches`, {
       method: 'POST',
       headers,
@@ -865,10 +879,11 @@ async function handlePrivateList(req, res) {
         }));
       }
 
-      // Query batches where room_ids overlaps joinedRoomIds (PostgREST ov.{id1,id2})
+      // Query ONLY reviewed/verified batches where room_ids overlaps joinedRoomIds
+      // Students will NOT see newly uploaded batches until Tutor completes Review & Edit (is_verified = true)
       const ovFilter = `{${joinedRoomIds.join(',')}}`;
       const rbRes = await fetch(
-        `${SUPABASE_URL}/rest/v1/batches?room_ids=ov.${encodeURIComponent(ovFilter)}&visibility=neq.public&select=*&order=created_at.desc`,
+        `${SUPABASE_URL}/rest/v1/batches?room_ids=ov.${encodeURIComponent(ovFilter)}&visibility=neq.public&is_verified=eq.true&select=*&order=created_at.desc`,
         { headers }
       );
       if (rbRes.ok) {

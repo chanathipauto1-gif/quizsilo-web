@@ -1880,23 +1880,26 @@
       else guestBanner.classList.add('hidden');
     }
 
-    // 1b. Upload Visibility Selector (Admin sees 'public' option; others default to 'private')
+    // 1b. Upload Visibility Selector (Admin -> public, Tutor -> tutor_code, User -> private)
     const visSelect = document.getElementById('upload-visibility');
     const visOptPublic = document.getElementById('upload-vis-opt-public');
     const visHint = document.getElementById('upload-visibility-hint');
     if (visSelect && visOptPublic) {
       const canPublishPublic = Boolean(prof && (prof.role === 'admin' || prof.role === 'assistant_admin'));
+      const isTutorProf = typeof isTutorAccountRole === 'function' ? isTutorAccountRole(prof) : (prof?.role === 'tutor');
       visOptPublic.classList.toggle('hidden', !canPublishPublic);
       visOptPublic.disabled = !canPublishPublic;
       if (!canPublishPublic && visSelect.value === 'public') {
-        visSelect.value = 'private';
-      } else if (canPublishPublic && !visSelect.dataset.userTouched) {
-        visSelect.value = 'public';
+        visSelect.value = isTutorProf ? 'tutor_code' : 'private';
+      } else if (!visSelect.dataset.userTouched) {
+        visSelect.value = canPublishPublic ? 'public' : (isTutorProf ? 'tutor_code' : 'private');
       }
       if (visHint) {
         visHint.textContent = canPublishPublic
-          ? 'Admin สามารถเลือกเผยแพร่เข้าคลังกลาง หรือเก็บเป็นชุดส่วนตัว/แชร์ด้วยรหัสได้'
-          : 'ข้อสอบที่อัปโหลดจะถูกแยกออกจากคลังกลาง 100% สามารถเปลี่ยนเป็นแชร์ด้วยรหัสภายหลังได้';
+          ? 'Admin สามารถเลือกเผยแพร่เข้าคลังกลาง หรือบันทึกเข้า Tutor Studio / ส่วนตัวได้'
+          : (isTutorProf
+            ? 'ข้อสอบจะถูกบันทึกไปที่ห้องหลัก Tutor Studio โดยนักเรียนจะยังไม่เห็นจนกว่าคุณจะ Review & Edit'
+            : 'ข้อสอบที่อัปโหลดจะถูกแยกออกจากคลังกลาง 100%');
       }
     }
 
@@ -2653,6 +2656,11 @@
       if (data.status === 'paid') {
         await _refreshSubscriptionStateAfterBilling();
         loadMyBillingSummary();
+        if (typeof loadPrivateAndTutorBatches === 'function') loadPrivateAndTutorBatches();
+        const isTutorOrder = String(_checkoutState.planId || '').startsWith('tutor_');
+        if (isTutorOrder && typeof showToast === 'function') {
+          showToast('success', 'เปิดแพ็กเกจ Tutor สำเร็จ! ดูคีย์ห้องเรียนหลักได้จาก Sidebar ในหน้า Tutor');
+        }
 
         const expDateStr = data.expiresAt
           ? new Date(data.expiresAt).toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' })
@@ -19680,6 +19688,39 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     }
   }
 
+  function openDefaultRoomKeyPopup() {
+    const rooms = _privateTutorState?.tutorRooms || [];
+    const defRoom = rooms.find(r => r.isDefault) || rooms[0] || null;
+    if (!defRoom) {
+      Swal.fire({
+        icon: 'info',
+        title: 'ยังไม่มีคีย์ห้องเรียนหลัก',
+        text: 'กรุณาตรวจสอบว่าได้รันคำสั่ง GRANT สิทธิ์ตาราง tutor_rooms ใน Supabase แล้ว จากนั้นรีเฟรชหน้าเว็บอีกครั้งครับ',
+        confirmButtonColor: '#4f46e5'
+      });
+      return;
+    }
+    Swal.fire({
+      title: 'คีย์ห้องเรียนหลัก (Default Room Key)',
+      html: `
+        <div class="space-y-3 text-center pt-1">
+          <p class="text-xs text-slate-600">ส่งคีย์นี้ให้นักเรียนกรอกผ่านเมนู Sidebar เพื่อเข้าห้องเรียนหลักและเห็นชุดข้อสอบมาตรฐานทั้งหมดของคุณ</p>
+          <div class="p-4 rounded-2xl bg-indigo-50 border-2 border-indigo-200">
+            <div class="text-[11px] font-bold text-indigo-600 mb-1">${escapeHtml(defRoom.roomName)}</div>
+            <div class="text-2xl font-mono font-black tracking-widest text-indigo-900 select-all">${escapeHtml(defRoom.roomCode)}</div>
+          </div>
+          <p class="text-[11px] text-slate-400">คุณสามารถดูคีย์นี้ได้ตลอดเวลาจากเมนู Sidebar ในหน้า Tutor</p>
+        </div>
+      `,
+      showCancelButton: true,
+      confirmButtonText: 'คัดลอกคีย์ห้องเรียนหลัก',
+      cancelButtonText: 'ปิด',
+      confirmButtonColor: '#4f46e5'
+    }).then(r => {
+      if (r.isConfirmed) copyRoomCode(defRoom.roomCode);
+    });
+  }
+
   async function promptCreateSubRoom() {
     const rooms = _privateTutorState?.tutorRooms || [];
     const subCount = rooms.filter(r => !r.isDefault).length;
@@ -19900,7 +19941,14 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     if (isTutor) {
       html += `
         <div class="space-y-1.5">
-          <div class="px-2 text-[10px] font-extrabold uppercase tracking-wider text-indigo-600">คีย์ห้องเรียนของคุณ (1 หลัก + 3 ย่อย)</div>
+          ${isPaidTutor
+            ? `<button type="button" onclick="closeAppSidebar(); openDefaultRoomKeyPopup();" class="w-full py-2.5 px-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-xs cursor-pointer">
+                <i data-lucide="key-round" class="w-4 h-4"></i>
+                <span>ดูคีย์ห้องเรียนหลัก</span>
+              </button>`
+            : ''
+          }
+          <div class="px-2 pt-1 text-[10px] font-extrabold uppercase tracking-wider text-indigo-600">คีย์ห้องเรียนของคุณ (1 หลัก + 3 ย่อย)</div>
           ${!isPaidTutor
             ? `<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 space-y-2">
                 <div class="font-bold">สมัครแพ็กเกจ Tutor เพื่อเปิดใช้งานคีย์ห้องเรียน</div>
@@ -20222,6 +20270,17 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         </div>
       </div>
 
+      <!-- Default Room Key Notice Banner -->
+      <div class="bg-indigo-50/80 dark:bg-indigo-950/40 p-3.5 rounded-2xl border border-indigo-200 dark:border-indigo-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2 text-xs text-indigo-900 dark:text-indigo-100">
+          <i data-lucide="key-round" class="w-4 h-4 text-indigo-600 shrink-0"></i>
+          <span><b>คีย์ห้องเรียนหลัก:</b> คุณสามารถดูและคัดลอกคีย์ห้องเรียนหลักได้ตลอดเวลาจากเมนู <b>Sidebar (ปุ่ม ☰) ในหน้า Tutor</b></span>
+        </div>
+        <button type="button" onclick="openDefaultRoomKeyPopup()" class="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold cursor-pointer shrink-0">
+          ดูคีย์ห้องเรียนหลัก
+        </button>
+      </div>
+
       <!-- Multi-Room Management Card (1 Default + 3 Sub-Rooms) -->
       <div class="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-3">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -20385,7 +20444,13 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
               <div>
                 <div class="flex items-start justify-between gap-2">
                   <div class="font-extrabold text-sm text-slate-800 dark:text-slate-100">${safeName}</div>
-                  ${isPinned ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800 shrink-0">ปักหมุด</span>' : ''}
+                  <div class="flex items-center gap-1 shrink-0">
+                    ${b.isVerified
+                      ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">พร้อมสอบ</span>'
+                      : '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-50 text-amber-800 border border-amber-200">รอ Review &amp; Edit</span>'
+                    }
+                    ${isPinned ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800">ปักหมุด</span>' : ''}
+                  </div>
                 </div>
                 <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
                   <span>${safeCat}</span>
@@ -20758,6 +20823,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
   window.renderClassroomSidebar = renderClassroomSidebar;
   window.renderUploadTutorRoomsSelector = renderUploadTutorRoomsSelector;
   window.openJoinRoomCodePopup = openJoinRoomCodePopup;
+  window.openDefaultRoomKeyPopup = openDefaultRoomKeyPopup;
   window.copyRoomCode = copyRoomCode;
   window.promptCreateSubRoom = promptCreateSubRoom;
   window.promptRenameSubRoom = promptRenameSubRoom;

@@ -1116,6 +1116,8 @@ const AuthService = {
 
     const googlePhotoUrl = authUser.user_metadata?.avatar_url || authUser.user_metadata?.picture || null;
     const isAdminEmail = authUser.email === CONFIG.ADMIN_EMAIL;
+    let optPendingRole = '';
+    try { optPendingRole = localStorage.getItem('quizsilo_pending_account_role') || ''; } catch {}
 
     if (!isSameUser) {
       const optimisticProfile = {
@@ -1124,7 +1126,7 @@ const AuthService = {
         email: authUser.email || '',
         avatar: googlePhotoUrl || '👤',
         avatarUrl: googlePhotoUrl && googlePhotoUrl.startsWith('http') ? googlePhotoUrl : null,
-        role: isAdminEmail ? 'admin' : 'student', // CRITICAL: NEVER inherit admin from previous profile!
+        role: isAdminEmail ? 'admin' : (optPendingRole === 'tutor' ? 'tutor' : 'student'), // CRITICAL: NEVER inherit admin from previous profile!
         scanCredits: 500,
         bonusFiles: 0,
         bonusQuestions: 0,
@@ -1205,13 +1207,17 @@ const AuthService = {
           } catch {}
         }
 
+        const finalRole = (effectiveRole === 'admin' || effectiveRole === 'assistant_admin')
+          ? effectiveRole
+          : (profile.role || effectiveRole || 'student');
+
         const mappedProfile = {
           uuid: profile.id,
           name: profile.nickname || profile.display_name || profile.email.split('@')[0],
           email: profile.email,
           avatar: effectiveAvatar,
           avatarUrl: effectiveAvatar.startsWith('http') ? effectiveAvatar : null,
-          role: effectiveRole,
+          role: finalRole,
           bonusFiles: effectiveQuota.bonusFiles,
           bonusQuestions: effectiveQuota.bonusQuestions,
           resetAt: effectiveQuota.resetAt,
@@ -4591,6 +4597,8 @@ const UploadQueueService = {
     finalBatchName,
     selectedCategory,
     selectedMajor,
+    selectedVisibility,
+    selectedRoomIds,
     fileTypeLabel,
     isGuest,
     userId
@@ -4717,8 +4725,8 @@ const UploadQueueService = {
         file_type: fileTypeLabel,
         source_files: sourceFilesList,
         is_verified: false,
-        visibility: task.selectedVisibility || 'private',
-        room_ids: Array.isArray(task.selectedRoomIds) ? task.selectedRoomIds : []
+        visibility: selectedVisibility || 'private',
+        room_ids: Array.isArray(selectedRoomIds) ? selectedRoomIds : []
       };
 
       const latestProfile = getActiveProfile();
