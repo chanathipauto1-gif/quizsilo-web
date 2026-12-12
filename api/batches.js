@@ -1242,6 +1242,22 @@ async function handleTutorHomeSave(req, res, body) {
     return res.status(401).json({ success: false, error: 'กรุณาเข้าสู่ระบบก่อนบันทึกข้อมูล' });
   }
 
+  const validThemes = new Set(['indigo', 'emerald', 'ocean', 'rose', 'amber', 'obsidian']);
+  const cleanRoomConfigs = {};
+  if (config.roomConfigs && typeof config.roomConfigs === 'object') {
+    Object.entries(config.roomConfigs).slice(0, 12).forEach(([rid, rc]) => {
+      const cleanId = String(rid || '').trim();
+      if (!cleanId || !rc || typeof rc !== 'object') return;
+      const th = String(rc.theme || 'indigo').trim().toLowerCase();
+      cleanRoomConfigs[cleanId] = {
+        title: String(rc.title || '').trim().slice(0, 80),
+        subtitle: String(rc.subtitle || '').trim().slice(0, 300),
+        announcement: String(rc.announcement || '').trim().slice(0, 300),
+        theme: validThemes.has(th) ? th : 'indigo'
+      };
+    });
+  }
+
   const sanitized = {
     tutorTitle: String(config.tutorTitle || '').trim().slice(0, 80),
     welcomeNote: String(config.welcomeNote || '').trim().slice(0, 300),
@@ -1249,6 +1265,7 @@ async function handleTutorHomeSave(req, res, body) {
     pinnedBatchIds: Array.isArray(config.pinnedBatchIds)
       ? config.pinnedBatchIds.map(id => String(id).trim()).filter(Boolean).slice(0, 10)
       : [],
+    roomConfigs: cleanRoomConfigs,
     updatedAt: new Date().toISOString()
   };
 
