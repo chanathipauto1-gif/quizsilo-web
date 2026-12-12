@@ -662,6 +662,7 @@
     }
 
     updateUserTierAndQuotaUI();
+    if (typeof syncWelcomeBannerUI === 'function') syncWelcomeBannerUI();
     if (typeof syncAdminViewAsUI === 'function') syncAdminViewAsUI();
     if (typeof syncClassroomNavVisibility === 'function') syncClassroomNavVisibility();
 
@@ -1246,6 +1247,24 @@
 
     if (page !== 'exam') {
       document.documentElement.classList.remove('dark');
+    }
+
+    // Sync Shared Public Hub Top Shell (Welcome Banner + Flagship + 2-Tab Capsule)
+    const pubHubShell = document.getElementById('public-hub-top-shell');
+    const isTutorDashCheck = page === 'dashboard' && typeof getActiveAppMode === 'function' && getActiveAppMode() === 'tutor' && !(typeof isTutorAccountRole === 'function' && isTutorAccountRole(currentUserProfile));
+    const showPublicHubShell = page === 'library' || (page === 'dashboard' && !isTutorDashCheck);
+    if (pubHubShell) {
+      pubHubShell.classList.toggle('hidden', !showPublicHubShell);
+    }
+    if (showPublicHubShell) {
+      const btnHubLib = document.getElementById('btn-public-hub-library');
+      const btnHubStats = document.getElementById('btn-public-hub-stats');
+      const hubAct = 'min-h-[38px] px-3 sm:px-4 py-1.5 rounded-lg bg-white text-brand-700 shadow-2xs text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-all';
+      const hubInact = 'min-h-[38px] px-3 sm:px-4 py-1.5 rounded-lg text-slate-600 hover:text-brand-700 text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-all';
+      if (btnHubLib) btnHubLib.className = page === 'library' ? hubAct : hubInact;
+      if (btnHubStats) btnHubStats.className = page === 'dashboard' ? hubAct : hubInact;
+      if (typeof syncWelcomeBannerUI === 'function') syncWelcomeBannerUI();
+      if (typeof renderFlagshipHeroSlot === 'function') renderFlagshipHeroSlot(page);
     }
 
     if (page === 'library') {
@@ -3439,21 +3458,71 @@
     if (typeof lucide !== 'undefined') lucide.createIcons();
   }
 
+  function syncWelcomeBannerUI() {
+    if (!currentUserProfile) return;
+    const heroAvatarImg = document.getElementById('dash-hero-avatar-img');
+    const heroAvatarFallback = document.getElementById('dash-hero-avatar-fallback');
+    const heroName = document.getElementById('dash-hero-name');
+    const heroBadge = document.getElementById('dash-hero-badge');
+
+    if (currentUserProfile.avatarUrl && heroAvatarImg) {
+      heroAvatarImg.src = currentUserProfile.avatarUrl;
+      heroAvatarImg.classList.remove('hidden');
+      if (heroAvatarFallback) heroAvatarFallback.classList.add('hidden');
+    } else {
+      if (heroAvatarImg) heroAvatarImg.classList.add('hidden');
+      if (heroAvatarFallback) {
+        heroAvatarFallback.classList.remove('hidden');
+        heroAvatarFallback.textContent = currentUserProfile.avatar || '👤';
+      }
+    }
+    if (heroName) heroName.textContent = currentUserProfile.name || 'ผู้ฝึกซ้อม';
+    if (heroBadge) {
+      if (currentUserProfile.role === 'admin') {
+        heroBadge.textContent = 'SUPER ADMIN';
+        heroBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-400 text-slate-900 shadow-sm tracking-wide uppercase';
+      } else if (currentUserProfile.role === 'assistant_admin') {
+        heroBadge.textContent = 'ผู้ช่วย ADMIN';
+        heroBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-200 text-indigo-950 shadow-sm tracking-wide uppercase';
+      } else if (currentUserProfile.isGuest) {
+        heroBadge.textContent = 'ผู้เยี่ยมชม (Guest)';
+        heroBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-white/20 border border-white/30 tracking-wide uppercase';
+      } else {
+        heroBadge.textContent = 'สมาชิกทั่วไป';
+        heroBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-white/20 border border-white/30 tracking-wide uppercase';
+      }
+    }
+    if (typeof updateUserTierAndQuotaUI === 'function') updateUserTierAndQuotaUI();
+  }
+
+  function refreshPublicHubData() {
+    const isDashVisible = !document.getElementById('page-dashboard')?.classList.contains('hidden');
+    if (isDashVisible) {
+      loadUserDashboard(true);
+    } else if (typeof refreshCurrentLibraryView === 'function') {
+      refreshCurrentLibraryView();
+    }
+  }
+
   let _activePersonalHubTab = 'my-batches';
 
   function switchPersonalHubTab(tab) {
-    _activePersonalHubTab = tab === 'import' ? 'import' : 'my-batches';
+    _activePersonalHubTab = (tab === 'import' || tab === 'stats') ? tab : 'my-batches';
     const viewBatches = document.getElementById('dash-subview-my-batches');
+    const viewStats = document.getElementById('personal-subview-stats');
     const viewImport = document.getElementById('personal-subview-import');
     const btnBatches = document.getElementById('btn-personal-tab-batches');
+    const btnStats = document.getElementById('btn-personal-tab-stats');
     const btnImport = document.getElementById('btn-personal-tab-import');
 
-    const act = 'min-h-[38px] px-3 sm:px-4 py-1.5 rounded-lg bg-white text-brand-700 shadow-2xs text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-all';
-    const inact = 'min-h-[38px] px-3 sm:px-4 py-1.5 rounded-lg text-slate-600 hover:text-brand-700 text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-all';
+    const act = 'min-h-[38px] px-2 sm:px-3 py-1.5 rounded-lg bg-white text-brand-700 shadow-2xs text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap cursor-pointer transition-all';
+    const inact = 'min-h-[38px] px-2 sm:px-3 py-1.5 rounded-lg text-slate-600 hover:text-brand-700 text-xs sm:text-sm font-bold flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap cursor-pointer transition-all';
 
     if (viewBatches) viewBatches.classList.toggle('hidden', _activePersonalHubTab !== 'my-batches');
+    if (viewStats) viewStats.classList.toggle('hidden', _activePersonalHubTab !== 'stats');
     if (viewImport) viewImport.classList.toggle('hidden', _activePersonalHubTab !== 'import');
     if (btnBatches) btnBatches.className = _activePersonalHubTab === 'my-batches' ? act : inact;
+    if (btnStats) btnStats.className = _activePersonalHubTab === 'stats' ? act : inact;
     if (btnImport) btnImport.className = _activePersonalHubTab === 'import' ? act : inact;
 
     if (_activePersonalHubTab === 'my-batches') {
@@ -3461,6 +3530,171 @@
         if (typeof loadBatches === 'function') loadBatches(false);
       }
       renderMyBatches();
+    } else if (_activePersonalHubTab === 'stats') {
+      loadAndRenderPersonalLibraryStats();
+    }
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+  }
+
+  function getPersonalOwnedBatchesList() {
+    const map = new Map();
+    (allBatches || []).filter(b => isOwner(b)).forEach(b => {
+      if (b && b.batchId) map.set(b.batchId, b);
+    });
+    if (typeof _privateTutorState !== 'undefined' && Array.isArray(_privateTutorState.ownedBatches)) {
+      _privateTutorState.ownedBatches
+        .filter(b => b && b.batchId && b.visibility !== 'tutor_code')
+        .forEach(b => {
+          if (!map.has(b.batchId)) map.set(b.batchId, b);
+        });
+    }
+    return Array.from(map.values());
+  }
+
+  function loadAndRenderPersonalLibraryStats() {
+    if (!Array.isArray(currentAttemptsData) || currentAttemptsData.length === 0) {
+      if (currentUserProfile && !currentUserProfile.isGuest && typeof google !== 'undefined' && google.script?.run) {
+        google.script.run
+          .withSuccessHandler((res) => {
+            if (res && res.success && Array.isArray(res.recentAttempts)) {
+              currentAttemptsData = res.recentAttempts;
+            }
+            renderPersonalLibraryStats();
+          })
+          .withFailureHandler(() => renderPersonalLibraryStats())
+          .getUserDashboardStats(currentUserProfile, 'personal');
+        return;
+      }
+    }
+    renderPersonalLibraryStats();
+  }
+
+  function renderPersonalLibraryStats() {
+    const myBatches = getPersonalOwnedBatchesList();
+    const myBatchMap = new Map(myBatches.map(b => [b.batchId, b]));
+    const attempts = (Array.isArray(currentAttemptsData) ? currentAttemptsData : [])
+      .filter(a => a && a.batchId && myBatchMap.has(a.batchId));
+
+    const totalAttempts = attempts.length;
+    const totalQuestions = attempts.reduce((s, a) => s + Number(a.totalQuestions || 0), 0);
+    const totalCorrect = attempts.reduce((s, a) => s + Number(a.correct || 0), 0);
+    const avgAcc = totalQuestions > 0 ? ((totalCorrect / totalQuestions) * 100) : 0;
+    const bestPct = attempts.reduce((m, a) => Math.max(m, Number(a.percentNum != null ? a.percentNum : parseFloat(a.percent) || 0)), 0);
+    const coveredSet = new Set(attempts.map(a => a.batchId));
+
+    const elAtt = document.getElementById('pstat-total-attempts');
+    const elQ = document.getElementById('pstat-total-questions');
+    const elAvg = document.getElementById('pstat-avg-accuracy');
+    const elBest = document.getElementById('pstat-best-score');
+    const elCov = document.getElementById('pstat-covered-batches');
+    const elHistCnt = document.getElementById('pstat-history-count');
+
+    if (elAtt) elAtt.textContent = `${totalAttempts} ครั้ง`;
+    if (elQ) elQ.textContent = `${totalQuestions.toLocaleString()} ข้อ`;
+    if (elAvg) elAvg.textContent = `${avgAcc.toFixed(1)}%`;
+    if (elBest) elBest.textContent = `${bestPct.toFixed(0)}%`;
+    if (elCov) elCov.textContent = `${coveredSet.size} / ${myBatches.length} ชุด`;
+    if (elHistCnt) elHistCnt.textContent = `${totalAttempts} รายการ`;
+
+    const breakdownEl = document.getElementById('personal-stats-breakdown-list');
+    const historyEl = document.getElementById('personal-stats-history-list');
+    const mode = document.getElementById('pstat-group-mode')?.value || 'folder';
+
+    if (breakdownEl) {
+      if (myBatches.length === 0) {
+        breakdownEl.innerHTML = `<div class="col-span-full py-8 text-center text-xs text-slate-400">ยังไม่มีชุดข้อสอบในคลังส่วนตัว</div>`;
+      } else if (mode === 'folder') {
+        const folderGroups = {};
+        myBatches.forEach(b => {
+          const fn = getEffectivePersonalFolder(b);
+          if (!folderGroups[fn]) folderGroups[fn] = { name: fn, batchIds: new Set(), totalBatches: 0, attempts: 0, correct: 0, questions: 0 };
+          folderGroups[fn].batchIds.add(b.batchId);
+          folderGroups[fn].totalBatches += 1;
+        });
+        attempts.forEach(a => {
+          const b = myBatchMap.get(a.batchId);
+          const fn = getEffectivePersonalFolder(b);
+          if (!folderGroups[fn]) return;
+          folderGroups[fn].attempts += 1;
+          folderGroups[fn].correct += Number(a.correct || 0);
+          folderGroups[fn].questions += Number(a.totalQuestions || 0);
+        });
+        const list = Object.values(folderGroups).sort((a, b) => b.attempts - a.attempts || b.totalBatches - a.totalBatches);
+        breakdownEl.innerHTML = list.map(g => {
+          const pct = g.questions > 0 ? Math.round((g.correct / g.questions) * 100) : 0;
+          const colorCls = g.attempts === 0 ? 'text-slate-400' : (pct >= 80 ? 'text-emerald-600' : pct >= 60 ? 'text-amber-600' : 'text-rose-600');
+          const barCls = g.attempts === 0 ? 'bg-slate-200' : (pct >= 80 ? 'bg-emerald-500' : pct >= 60 ? 'bg-amber-500' : 'bg-rose-500');
+          return `
+            <div class="p-3.5 rounded-2xl bg-slate-50/80 border border-slate-200/90 flex flex-col justify-between gap-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-xs sm:text-sm font-extrabold text-slate-800 truncate">${escapeHtml(g.name)}</div>
+                  <div class="text-[11px] text-slate-500 mt-0.5">${g.totalBatches} ชุด • ทำแล้ว ${g.attempts} ครั้ง (${g.questions.toLocaleString()} ข้อ)</div>
+                </div>
+                <span class="text-base font-black tabular-nums shrink-0 ${colorCls}">${g.attempts > 0 ? pct + '%' : '-'}</span>
+              </div>
+              <div class="w-full h-1.5 bg-slate-200/80 rounded-full overflow-hidden">
+                <div class="h-full rounded-full ${barCls}" style="width: ${g.attempts > 0 ? pct : 0}%"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      } else {
+        const batchStats = myBatches.map(b => {
+          const bAtts = attempts.filter(a => a.batchId === b.batchId);
+          const qSum = bAtts.reduce((s, a) => s + Number(a.totalQuestions || 0), 0);
+          const cSum = bAtts.reduce((s, a) => s + Number(a.correct || 0), 0);
+          const pct = qSum > 0 ? Math.round((cSum / qSum) * 100) : 0;
+          const latest = bAtts[0] || null;
+          return { b, count: bAtts.length, pct, latest };
+        }).sort((a, b) => b.count - a.count);
+
+        breakdownEl.innerHTML = batchStats.map(item => {
+          const colorCls = item.count === 0 ? 'text-slate-400' : (item.pct >= 80 ? 'text-emerald-600' : item.pct >= 60 ? 'text-amber-600' : 'text-rose-600');
+          return `
+            <div class="p-3.5 rounded-2xl bg-slate-50/80 border border-slate-200/90 flex flex-col justify-between gap-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-xs sm:text-sm font-extrabold text-slate-800 line-clamp-2 leading-snug">${escapeHtml(item.b.batchName || '')}</div>
+                  <div class="text-[11px] text-slate-500 mt-1">ทำแล้ว ${item.count} ครั้ง • ${item.b.totalQuestions || 0} ข้อ</div>
+                </div>
+                <span class="text-base font-black tabular-nums shrink-0 ${colorCls}">${item.count > 0 ? item.pct + '%' : '-'}</span>
+              </div>
+              <div class="flex items-center gap-1.5 pt-2 border-t border-slate-200/70">
+                <button type="button" onclick="startExam('${item.b.batchId}')" class="flex-1 min-h-[34px] px-2.5 py-1 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-[11px] font-bold cursor-pointer whitespace-nowrap">ฝึกทำอีกครั้ง</button>
+                ${item.latest && item.latest.id ? `<button type="button" onclick="openAttemptDetailModal('${item.latest.id}')" class="flex-1 min-h-[34px] px-2.5 py-1 bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-xl text-[11px] font-bold cursor-pointer whitespace-nowrap">ดูจุดอ่อนล่าสุด</button>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    if (historyEl) {
+      if (attempts.length === 0) {
+        historyEl.innerHTML = `<div class="py-10 text-center text-xs text-slate-400">ยังไม่มีประวัติการทำข้อสอบส่วนตัว — ลองเริ่มทำชุดข้อสอบของคุณในแท็บ "ชุดของฉัน" ได้เลย</div>`;
+      } else {
+        historyEl.innerHTML = attempts.slice(0, 30).map(a => {
+          const pct = Number(a.percentNum != null ? a.percentNum : parseFloat(a.percent) || 0);
+          const badgeCls = pct >= 80 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : pct >= 60 ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-rose-50 text-rose-700 border-rose-200';
+          return `
+            <div class="p-3.5 sm:px-5 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors">
+              <div class="min-w-0 flex-1">
+                <div class="text-xs sm:text-sm font-bold text-slate-800 truncate">${escapeHtml(a.batchName || '')}</div>
+                <div class="text-[11px] text-slate-500 mt-0.5 flex items-center gap-2 flex-wrap">
+                  <span class="tabular-nums font-semibold">ถูก ${a.correct || 0}/${a.totalQuestions || 0}</span>
+                  <span>•</span>
+                  <span>${escapeHtml(a.createdAt || '')}</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="px-2.5 py-1 rounded-full text-xs font-extrabold border tabular-nums ${badgeCls}">${pct.toFixed(0)}%</span>
+                ${a.id ? `<button type="button" onclick="openAttemptDetailModal('${a.id}')" class="min-h-[34px] px-3 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap">ดูจุดอ่อน</button>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
     }
     if (typeof lucide !== 'undefined') lucide.createIcons();
   }
@@ -5460,6 +5694,25 @@
     return (b && b.personalFolder && String(b.personalFolder).trim()) ? String(b.personalFolder).trim() : UNGROUPED_MY_FOLDER;
   }
 
+  function toggleMyViewDropdown(ev) {
+    if (ev) ev.stopPropagation();
+    const menu = document.getElementById('my-view-dropdown-menu');
+    if (menu) menu.classList.toggle('hidden');
+  }
+
+  function selectMyViewMode(mode) {
+    const menu = document.getElementById('my-view-dropdown-menu');
+    if (menu) menu.classList.add('hidden');
+    setMyLibraryViewMode(mode);
+  }
+
+  document.addEventListener('click', () => {
+    const m1 = document.getElementById('my-view-dropdown-menu');
+    const m2 = document.getElementById('lib-view-dropdown-menu');
+    if (m1) m1.classList.add('hidden');
+    if (m2) m2.classList.add('hidden');
+  });
+
   function setMyLibraryViewMode(mode) {
     myLibraryViewMode = (mode === 'table' || mode === 'card') ? mode : 'folder';
     localStorage.setItem('quizsilo_my_view_mode', myLibraryViewMode);
@@ -5679,16 +5932,21 @@
     const tabBadge = document.getElementById('tab-badge-my-batches');
     if (tabBadge) tabBadge.textContent = myBatchesAll.length;
 
-    // Sync view mode buttons [โฟลเดอร์ | การ์ด | ตาราง]
+    // Sync view mode dropdown items [โฟลเดอร์ | การ์ด | ตาราง]
     const btnFolder = document.getElementById('my-view-toggle-folder');
     const btnCard = document.getElementById('my-view-toggle-card');
     const btnTable = document.getElementById('my-view-toggle-table');
     if (btnFolder && btnTable) {
-      const act = 'min-h-[34px] px-2.5 sm:px-3 py-1 rounded-lg bg-white text-brand-700 shadow-2xs transition-all flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer';
-      const inact = 'min-h-[34px] px-2.5 sm:px-3 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition-all flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer';
+      const act = 'w-full text-left px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-2 text-brand-700 bg-brand-50 cursor-pointer';
+      const inact = 'w-full text-left px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-2 text-slate-700 hover:bg-slate-50 cursor-pointer';
       btnFolder.className = myLibraryViewMode === 'folder' ? act : inact;
       if (btnCard) btnCard.className = myLibraryViewMode === 'card' ? act : inact;
       btnTable.className = myLibraryViewMode === 'table' ? act : inact;
+    }
+    const myDdLabel = document.getElementById('my-view-dropdown-label');
+    if (myDdLabel) {
+      const labels = { folder: 'โฟลเดอร์', card: 'การ์ด', table: 'ตาราง' };
+      myDdLabel.textContent = labels[myLibraryViewMode] || 'การ์ด';
     }
 
     const folderGrid = document.getElementById('dash-my-folder-grid');
@@ -6308,6 +6566,18 @@
     return Boolean(currentUserProfile && currentUserProfile.role === 'admin');
   }
 
+  function toggleLibViewDropdown(ev) {
+    if (ev) ev.stopPropagation();
+    const menu = document.getElementById('lib-view-dropdown-menu');
+    if (menu) menu.classList.toggle('hidden');
+  }
+
+  function selectLibViewMode(mode) {
+    const menu = document.getElementById('lib-view-dropdown-menu');
+    if (menu) menu.classList.add('hidden');
+    setLibraryViewMode(mode);
+  }
+
   function setLibraryViewMode(mode) {
     if (!isPublicLibraryAdmin()) {
       libraryViewMode = 'pool';
@@ -6887,11 +7157,16 @@
     const batchFilterBar = document.getElementById('lib-batch-filter-bar');
     const poolContainer = document.getElementById('lib-pool-container');
     if (btnFolder && btnTable) {
-      const act = 'px-2.5 py-1.5 rounded-lg bg-white text-brand-700 shadow-2xs transition-all flex items-center justify-center gap-1 cursor-pointer';
-      const inact = 'px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition-all flex items-center justify-center gap-1 cursor-pointer';
+      const act = 'w-full text-left px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-2 text-brand-700 bg-brand-50 cursor-pointer';
+      const inact = 'w-full text-left px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-2 text-slate-700 hover:bg-slate-50 cursor-pointer';
       if (btnPool) btnPool.className = libraryViewMode === 'pool' ? act : inact;
       btnFolder.className = libraryViewMode === 'folder' ? act : inact;
       btnTable.className = libraryViewMode === 'table' ? act : inact;
+    }
+    const ddLabel = document.getElementById('lib-view-dropdown-label');
+    if (ddLabel) {
+      const labels = { pool: 'คลังตามหมวด', folder: 'โฟลเดอร์', table: 'ตาราง' };
+      ddLabel.textContent = labels[libraryViewMode] || 'คลังตามหมวด';
     }
     if (btnCreateFolder) btnCreateFolder.classList.toggle('hidden', !isAdmin || libraryViewMode === 'pool');
 
@@ -8444,11 +8719,77 @@ function findActiveFlagshipDraft(majorKey) {
 // ============================================================================
 // 1. PUBLIC LIBRARY HERO BANNER (ATTRACTIVE GRADIENT BANNER UNDER ANALYTICS CARD)
 // ============================================================================
-function renderFlagshipHeroSlot() {
+function renderFlagshipHeroSlot(activePageHint) {
   const slot = document.getElementById('lib-flagship-hero-slot');
-  if (!slot) return;
-  slot.innerHTML = getFlagshipHeroCardHtml();
-  if (typeof lucide !== 'undefined') lucide.createIcons({ root: slot });
+  const sideSlot = document.getElementById('sidebar-flagship-slot');
+  if (!slot && !sideSlot) return;
+
+  const majorKey = getPreferredFlagshipMajor(FLAGSHIP_DEFAULT_ID);
+  const activeDraftInfo = findActiveFlagshipDraft(majorKey);
+  const latestFromHistory = (typeof currentAttemptsData !== 'undefined' && Array.isArray(currentAttemptsData))
+    ? currentAttemptsData.filter(a => isFlagshipAttemptItem(a))
+    : [];
+  const cachedSummary = getLatestFlagshipSummaryCache();
+  const latestAtt = latestFromHistory[0] || null;
+  const allFlagshipIds = latestFromHistory.map(a => a.id).filter(Boolean);
+  const hasCompleted = Boolean(latestAtt || cachedSummary);
+
+  const isOnLibraryTab = activePageHint
+    ? activePageHint === 'library'
+    : !document.getElementById('page-library')?.classList.contains('hidden');
+
+  // If user has ALREADY completed Flagship (and has no in-progress draft), hide from Main Page and place in Sidebar
+  if (hasCompleted && !activeDraftInfo) {
+    if (slot) {
+      slot.innerHTML = '';
+      slot.classList.add('hidden');
+    }
+    if (sideSlot) {
+      const score = latestAtt ? Number(latestAtt.correct || 0) : Number(cachedSummary.correct || 0);
+      const total = latestAtt ? Number(latestAtt.totalQuestions || 30) : Number(cachedSummary.total || 30);
+      const pct = latestAtt
+        ? Number(latestAtt.percentNum != null ? latestAtt.percentNum : parseFloat(latestAtt.percent) || 0)
+        : Number(cachedSummary.pct || 0);
+      const attId = latestAtt?.id || cachedSummary?.id || '';
+      const diagAction = attId
+        ? `closeAppSidebar(); openFlagshipDiagnosticFromHistory('${attId}', '${escapeHtml(JSON.stringify(allFlagshipIds))}')`
+        : `closeAppSidebar(); openLatestFlagshipDiagnosticReport()`;
+
+      sideSlot.classList.remove('hidden');
+      sideSlot.innerHTML = `
+        <div class="p-3 rounded-2xl bg-gradient-to-br from-indigo-600 via-brand-600 to-violet-700 text-white shadow-sm border border-indigo-400/30 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="inline-flex items-center gap-1.5 text-xs font-extrabold truncate">
+              <i data-lucide="trophy" class="w-3.5 h-3.5 text-amber-300 shrink-0"></i>
+              <span class="truncate">Flagship 2568</span>
+            </span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-white/15 border border-white/25 tabular-nums whitespace-nowrap">${score}/${total} (${pct.toFixed(0)}%)</span>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button type="button" onclick="${diagAction}" class="py-1.5 px-2 rounded-xl bg-white hover:bg-indigo-50 text-indigo-700 text-[11px] font-extrabold transition-all cursor-pointer whitespace-nowrap">วิเคราะห์ผล</button>
+            <button type="button" onclick="closeAppSidebar(); openFlagshipExamModal('${FLAGSHIP_DEFAULT_ID}')" class="py-1.5 px-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-extrabold transition-all cursor-pointer whitespace-nowrap">สอบใหม่</button>
+          </div>
+        </div>
+      `;
+      if (typeof lucide !== 'undefined') lucide.createIcons({ root: sideSlot });
+    }
+    return;
+  }
+
+  // Otherwise (not completed yet or has active draft): show below Welcome Banner on Library tab
+  if (sideSlot) {
+    sideSlot.innerHTML = '';
+    sideSlot.classList.add('hidden');
+  }
+  if (slot) {
+    if (!isOnLibraryTab) {
+      slot.classList.add('hidden');
+      return;
+    }
+    slot.classList.remove('hidden');
+    slot.innerHTML = getFlagshipHeroCardHtml();
+    if (typeof lucide !== 'undefined') lucide.createIcons({ root: slot });
+  }
 }
 
 function getFlagshipHeroCardHtml() {
