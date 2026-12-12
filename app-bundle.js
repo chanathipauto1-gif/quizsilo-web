@@ -20937,8 +20937,8 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       tabClassroom.classList.toggle('hidden', !canSwitch);
     }
 
-    // Update Tutor Staging badge count
-    const owned = _privateTutorState?.ownedBatches || [];
+    // Update Tutor Staging badge count (Tutor batches only — exclude Personal Library 'private' batches)
+    const owned = ((typeof _privateTutorState !== 'undefined' && Array.isArray(_privateTutorState.ownedBatches)) ? _privateTutorState.ownedBatches : []).filter(b => b && b.visibility === 'tutor_code');
     const stagingCount = owned.filter(b => !b.isVerified || !(Array.isArray(b.roomIds) && b.roomIds.length > 0)).length;
     const stgBadge = document.getElementById('nav-tutor-staging-badge');
     if (stgBadge) {
@@ -21373,7 +21373,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       const maxSubRooms = Math.max(1, maxRooms - 1);
       const subRoomCount = rooms.filter(r => !r.isDefault).length;
       const activeRoom = getActiveTutorRoom(rooms);
-      const owned = _privateTutorState?.ownedBatches || [];
+      const owned = (_privateTutorState?.ownedBatches || []).filter(b => b && b.visibility === 'tutor_code');
       const stagingCount = owned.filter(b => !b.isVerified || !(Array.isArray(b.roomIds) && b.roomIds.length > 0)).length;
       html += `
         <div class="space-y-1.5">
@@ -21536,7 +21536,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
   }
 
   async function promptSetPrivateBatchFolder(batchId, currentFolder = '') {
-    const owned = (typeof _privateTutorState !== 'undefined' ? _privateTutorState.ownedBatches : []) || [];
+    const owned = ((typeof _privateTutorState !== 'undefined' ? _privateTutorState.ownedBatches : []) || []).filter(b => b && b.visibility === 'tutor_code');
     const existingFolders = [...new Set(owned.map(b => b.personalFolder).filter(Boolean))];
     const chipsHtml = existingFolders.length > 0
       ? `<div class="flex flex-wrap gap-1.5 mt-2">${existingFolders.map(f =>
@@ -21606,7 +21606,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
 
     const isTutorRole = isTutorAccountRole(prof);
     const isPaidTutor = hasActiveTutorSubscription(prof);
-    const owned = state.ownedBatches || [];
+    const owned = (state.ownedBatches || []).filter(b => b && b.visibility === 'tutor_code');
     const unlocked = state.unlockedBatches || [];
 
     if (isTutorRole) {
@@ -22863,7 +22863,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       });
       return;
     }
-    const existingFolders = [...new Set((_privateTutorState?.ownedBatches || []).map(b => b.personalFolder).filter(Boolean))];
+    const existingFolders = [...new Set((_privateTutorState?.ownedBatches || []).filter(b => b && b.visibility === 'tutor_code').map(b => b.personalFolder).filter(Boolean))];
     const chipsHtml = existingFolders.length > 0
       ? `<div class="flex flex-wrap gap-1.5 mt-2">${existingFolders.map(f => `<button type="button" onclick="document.getElementById('swal-bulk-tutor-folder').value='${escapeHtml(f)}'" class="px-2 py-0.5 rounded-lg bg-brand-50 text-brand-700 border border-brand-200 text-[11px] font-bold cursor-pointer">${escapeHtml(f)}</button>`).join('')}</div>`
       : '';
