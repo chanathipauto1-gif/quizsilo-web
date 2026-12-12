@@ -3199,72 +3199,8 @@
   // ==========================================
   // In-Progress Exams Logic (ทำค้างไว้)
   // ==========================================
-  function renderInProgressExams() {
-    const container = document.getElementById('dash-in-progress-container');
-    if (!container) return;
-    if (!currentUserProfile || !currentUserProfile.uuid) {
-      container.innerHTML = '';
-      container.classList.add('hidden');
-      return;
-    }
-
-    const prefix = 'qs_session_' + currentUserProfile.uuid + '_';
-    const activeDrafts = [];
-
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (key && key.startsWith(prefix)) {
-        try {
-          const raw = localStorage.getItem(key);
-          const data = JSON.parse(raw);
-          const batchId = key.replace(prefix, '');
-          const ansKeys = Object.keys(data.answers || {});
-          const isFlagshipDraft = Boolean(data.isFlagship || String(batchId).startsWith('FLAGSHIP-'));
-          const isVirtDraft = Boolean(data.isVirtual || isFlagshipDraft || String(batchId).startsWith('VIRTUAL-'));
-          const hasVirtQuestions = (Array.isArray(data.questionIds) && data.questionIds.length > 0) || (Array.isArray(data.questions) && data.questions.length > 0);
-          if (ansKeys.length > 0 || (isVirtDraft && hasVirtQuestions)) {
-            const batch = (allBatches || []).find(b => b.batchId === batchId);
-            const totalQ = (batch && batch.totalQuestions) || data.totalQuestions || (Array.isArray(data.questionIds) ? data.questionIds.length : (Array.isArray(data.questions) ? data.questions.length : 0));
-            const bName = (batch && batch.batchName) || data.batchName || `ชุดข้อสอบ #${batchId.slice(-4)}`;
-            const remaining = Math.max(0, totalQ - ansKeys.length);
-
-            // คำนวณเวลาที่ใช้ไปแล้ว / เวลาคงเหลือสำหรับ Flagship
-            let timeStr = '-';
-            if (isFlagshipDraft && Number(data.timeLimitSeconds) > 0) {
-              const remSec = Number(data.timeLimitSeconds) - Number(data.seconds || 0);
-              timeStr = remSec >= 0
-                ? `เหลืออีก ${Math.ceil(remSec / 60)} นาที`
-                : `เกินเวลา ${Math.ceil((-remSec) / 60)} นาที`;
-            } else if (data.seconds) {
-              const m = Math.floor(data.seconds / 60);
-              const s = data.seconds % 60;
-              timeStr = `${m}:${String(s).padStart(2, '0')} นาที`;
-            }
-
-            activeDrafts.push({
-              batchId: batchId,
-              batchName: bName,
-              isVirtual: isVirtDraft,
-              isFlagship: isFlagshipDraft,
-              answered: ansKeys.length,
-              total: totalQ,
-              remaining: remaining,
-              timeStr: timeStr,
-              percent: totalQ > 0 ? Math.round((ansKeys.length / totalQ) * 100) : 0,
-              lastUpdated: data.lastUpdated ? new Date(data.lastUpdated).toLocaleDateString('th-TH') + ' ' + new Date(data.lastUpdated).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) : '-'
-            });
-          }
-        } catch(e) {}
-      }
-    }
-
-    if (activeDrafts.length === 0) {
-      container.innerHTML = '';
-      container.classList.add('hidden');
-      return;
-    }
-
-    const cardsHtml = activeDrafts.map(d => {
+  function buildInProgressPanelHtml(draftList, isCollapsed, toggleFnName) {
+    const cardsHtml = draftList.map(d => {
       return '<div class="bg-white/95 backdrop-blur-xs p-4 sm:p-5 rounded-2xl border border-amber-200/90 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4 hover:shadow-xs transition-all">' +
         '<div class="space-y-1.5 flex-1">' +
           '<div class="flex items-center gap-2 flex-wrap">' +
@@ -3303,15 +3239,13 @@
       '</div>'
     ) : '';
 
-    const isCollapsed = window.__dashInProgressCollapsed === true;
-    container.classList.remove('hidden');
-    container.innerHTML = isCollapsed
+    return isCollapsed
       ? '<div class="bg-gradient-to-r from-amber-500/10 via-orange-500/10 to-amber-500/10 border-2 border-amber-300/80 rounded-2xl px-4 py-3 shadow-xs flex items-center justify-between gap-2">' +
           '<div class="flex items-center gap-2 min-w-0">' +
             '<span class="p-1.5 bg-amber-500 text-white rounded-xl flex items-center justify-center text-xs shadow-xs font-bold shrink-0"><i data-lucide="zap" class="w-3.5 h-3.5"></i></span>' +
-            '<span class="text-xs sm:text-sm font-extrabold text-slate-800 whitespace-nowrap">ทำค้างอยู่ <b class="text-amber-700">' + activeDrafts.length + ' ชุด</b></span>' +
+            '<span class="text-xs sm:text-sm font-extrabold text-slate-800 whitespace-nowrap">ทำค้างอยู่ <b class="text-amber-700">' + draftList.length + ' ชุด</b></span>' +
           '</div>' +
-          '<button type="button" onclick="toggleDashInProgressCollapse()" class="px-2.5 py-1 rounded-xl bg-white/90 hover:bg-white text-slate-600 border border-amber-200/90 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0">' +
+          '<button type="button" onclick="' + toggleFnName + '()" class="px-2.5 py-1 rounded-xl bg-white/90 hover:bg-white text-slate-600 border border-amber-200/90 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0">' +
             '<span>ขยาย</span>' +
             '<i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>' +
           '</button>' +
@@ -3323,8 +3257,8 @@
               '<h3 class="text-sm sm:text-base font-extrabold text-slate-800 truncate">ชุดข้อสอบที่กำลังทำค้างไว้</h3>' +
             '</div>' +
             '<div class="flex items-center gap-1.5 shrink-0">' +
-              '<span class="text-xs font-extrabold text-amber-800 bg-amber-100 border border-amber-200 px-2.5 py-1 rounded-full whitespace-nowrap">' + activeDrafts.length + ' ชุด</span>' +
-              '<button type="button" onclick="toggleDashInProgressCollapse()" class="px-2.5 py-1 rounded-xl bg-white/90 hover:bg-white text-slate-600 border border-amber-200/90 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap">' +
+              '<span class="text-xs font-extrabold text-amber-800 bg-amber-100 border border-amber-200 px-2.5 py-1 rounded-full whitespace-nowrap">' + draftList.length + ' ชุด</span>' +
+              '<button type="button" onclick="' + toggleFnName + '()" class="px-2.5 py-1 rounded-xl bg-white/90 hover:bg-white text-slate-600 border border-amber-200/90 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap">' +
                 '<span>ย่อ</span>' +
                 '<i data-lucide="chevron-up" class="w-3.5 h-3.5"></i>' +
               '</button>' +
@@ -3335,6 +3269,107 @@
             guestTipHtml +
           '</div>' +
         '</div>';
+  }
+
+  function renderInProgressExams() {
+    const pubContainer = document.getElementById('dash-in-progress-container');
+    const personalContainer = document.getElementById('personal-in-progress-container');
+    if (!pubContainer && !personalContainer) return;
+    if (!currentUserProfile || !currentUserProfile.uuid) {
+      if (pubContainer) { pubContainer.innerHTML = ''; pubContainer.classList.add('hidden'); }
+      if (personalContainer) { personalContainer.innerHTML = ''; personalContainer.classList.add('hidden'); }
+      return;
+    }
+
+    const prefix = 'qs_session_' + currentUserProfile.uuid + '_';
+    const ownedMap = new Map();
+    if (typeof _privateTutorState !== 'undefined' && Array.isArray(_privateTutorState.ownedBatches)) {
+      _privateTutorState.ownedBatches.forEach(b => { if (b && b.batchId) ownedMap.set(b.batchId, b); });
+    }
+    const unlockedIds = new Set();
+    if (typeof _privateTutorState !== 'undefined' && Array.isArray(_privateTutorState.unlockedBatches)) {
+      _privateTutorState.unlockedBatches.forEach(b => { if (b && b.batchId) unlockedIds.add(b.batchId); });
+    }
+
+    const publicDrafts = [];
+    const personalDrafts = [];
+
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith(prefix)) {
+        try {
+          const raw = localStorage.getItem(key);
+          const data = JSON.parse(raw);
+          const batchId = key.replace(prefix, '');
+          const ansKeys = Object.keys(data.answers || {});
+          const isFlagshipDraft = Boolean(data.isFlagship || String(batchId).startsWith('FLAGSHIP-'));
+          const isVirtDraft = Boolean(data.isVirtual || isFlagshipDraft || String(batchId).startsWith('VIRTUAL-'));
+          const hasVirtQuestions = (Array.isArray(data.questionIds) && data.questionIds.length > 0) || (Array.isArray(data.questions) && data.questions.length > 0);
+          if (ansKeys.length > 0 || (isVirtDraft && hasVirtQuestions)) {
+            const pubBatch = (allBatches || []).find(b => b.batchId === batchId);
+            const ownedBatch = ownedMap.get(batchId) || null;
+            const batch = pubBatch || ownedBatch;
+            const totalQ = (batch && batch.totalQuestions) || data.totalQuestions || (Array.isArray(data.questionIds) ? data.questionIds.length : (Array.isArray(data.questions) ? data.questions.length : 0));
+            const bName = (batch && batch.batchName) || data.batchName || `ชุดข้อสอบ #${batchId.slice(-4)}`;
+            const remaining = Math.max(0, totalQ - ansKeys.length);
+
+            let timeStr = '-';
+            if (isFlagshipDraft && Number(data.timeLimitSeconds) > 0) {
+              const remSec = Number(data.timeLimitSeconds) - Number(data.seconds || 0);
+              timeStr = remSec >= 0
+                ? `เหลืออีก ${Math.ceil(remSec / 60)} นาที`
+                : `เกินเวลา ${Math.ceil((-remSec) / 60)} นาที`;
+            } else if (data.seconds) {
+              const m = Math.floor(data.seconds / 60);
+              const s = data.seconds % 60;
+              timeStr = `${m}:${String(s).padStart(2, '0')} นาที`;
+            }
+
+            const draftObj = {
+              batchId: batchId,
+              batchName: bName,
+              isVirtual: isVirtDraft,
+              isFlagship: isFlagshipDraft,
+              answered: ansKeys.length,
+              total: totalQ,
+              remaining: remaining,
+              timeStr: timeStr,
+              percent: totalQ > 0 ? Math.round((ansKeys.length / totalQ) * 100) : 0,
+              lastUpdated: data.lastUpdated ? new Date(data.lastUpdated).toLocaleDateString('th-TH') + ' ' + new Date(data.lastUpdated).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) : '-'
+            };
+
+            if (ownedBatch && ownedBatch.visibility === 'private') {
+              personalDrafts.push(draftObj);
+            } else if ((ownedBatch && ownedBatch.visibility === 'tutor_code') || unlockedIds.has(batchId)) {
+              // Tutor classroom drafts do not mix into Public or Personal
+            } else {
+              publicDrafts.push(draftObj);
+            }
+          }
+        } catch(e) {}
+      }
+    }
+
+    if (pubContainer) {
+      if (publicDrafts.length === 0) {
+        pubContainer.innerHTML = '';
+        pubContainer.classList.add('hidden');
+      } else {
+        pubContainer.classList.remove('hidden');
+        pubContainer.innerHTML = buildInProgressPanelHtml(publicDrafts, window.__dashInProgressCollapsed === true, 'toggleDashInProgressCollapse');
+      }
+    }
+
+    if (personalContainer) {
+      if (personalDrafts.length === 0) {
+        personalContainer.innerHTML = '';
+        personalContainer.classList.add('hidden');
+      } else {
+        personalContainer.classList.remove('hidden');
+        personalContainer.innerHTML = buildInProgressPanelHtml(personalDrafts, window.__personalInProgressCollapsed === true, 'togglePersonalInProgressCollapse');
+      }
+    }
+
     if (typeof lucide !== 'undefined') lucide.createIcons();
   }
 
@@ -3342,7 +3377,12 @@
     window.__dashInProgressCollapsed = !window.__dashInProgressCollapsed;
     renderInProgressExams();
   }
+  function togglePersonalInProgressCollapse() {
+    window.__personalInProgressCollapsed = !window.__personalInProgressCollapsed;
+    renderInProgressExams();
+  }
   window.toggleDashInProgressCollapse = toggleDashInProgressCollapse;
+  window.togglePersonalInProgressCollapse = togglePersonalInProgressCollapse;
 
   // ==========================================
   // My Dashboard Logic
@@ -3597,6 +3637,7 @@
       }
       renderMyBatches();
     } else if (_activePersonalHubTab === 'stats' || _activePersonalHubTab === 'history') {
+      renderInProgressExams();
       loadAndRenderPersonalLibraryStats(false);
     }
     if (typeof lucide !== 'undefined') lucide.createIcons();
@@ -3738,13 +3779,14 @@
 
     if (historyEl) {
       if (attempts.length === 0) {
-        historyEl.innerHTML = `<div class="py-10 text-center text-xs text-slate-400">ยังไม่มีประวัติการทำข้อสอบส่วนตัว — ลองเริ่มทำชุดข้อสอบของคุณในแท็บ "ชุดของฉัน" ได้เลย</div>`;
+        historyEl.innerHTML = `<div class="py-10 text-center text-xs text-slate-400">ยังไม่มีประวัติการทำข้อสอบส่วนตัว — ลองเริ่มทำชุดข้อสอบของคุณในแท็บ "คลัง" ได้เลย</div>`;
       } else {
         historyEl.innerHTML = attempts.slice(0, 30).map(a => {
           const pct = Number(a.percentNum != null ? a.percentNum : parseFloat(a.percent) || 0);
           const badgeCls = pct >= 80 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : pct >= 60 ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-rose-50 text-rose-700 border-rose-200';
+          const encName = encodeURIComponent(a.batchName || '');
           return `
-            <div class="p-3.5 sm:px-5 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors">
+            <div class="p-3.5 sm:px-5 flex items-center justify-between gap-2.5 hover:bg-slate-50/70 transition-colors">
               <div class="min-w-0 flex-1">
                 <div class="text-xs sm:text-sm font-bold text-slate-800 truncate">${escapeHtml(a.batchName || '')}</div>
                 <div class="text-[11px] text-slate-500 mt-0.5 flex items-center gap-2 flex-wrap">
@@ -3753,9 +3795,12 @@
                   <span>${escapeHtml(a.createdAt || '')}</span>
                 </div>
               </div>
-              <div class="flex items-center gap-2 shrink-0">
-                <span class="px-2.5 py-1 rounded-full text-xs font-extrabold border tabular-nums ${badgeCls}">${pct.toFixed(0)}%</span>
-                ${a.id ? `<button type="button" onclick="openAttemptDetailModal('${a.id}')" class="min-h-[34px] px-3 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap">ดูจุดอ่อน</button>` : ''}
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span class="px-2 py-1 rounded-full text-xs font-extrabold border tabular-nums ${badgeCls}">${pct.toFixed(0)}%</span>
+                ${a.id ? `<button type="button" onclick="openAttemptDetailModal('${a.id}')" class="min-h-[34px] px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap">ดูจุดอ่อน</button>` : ''}
+                <button type="button" onclick="confirmDeletePersonalAttempt('${a.id || ''}', '${a.batchId || ''}', decodeURIComponent('${encName}'))" class="w-[34px] h-[34px] inline-flex items-center justify-center bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 rounded-xl transition-all cursor-pointer shrink-0" title="ลบประวัติการสอบนี้">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
               </div>
             </div>
           `;
@@ -3763,6 +3808,39 @@
       }
     }
     if (typeof lucide !== 'undefined') lucide.createIcons();
+  }
+
+  function confirmDeletePersonalAttempt(attemptId, batchId, batchName) {
+    const safeName = escapeHtml(batchName || 'ชุดข้อสอบนี้');
+    Swal.fire({
+      title: 'ลบประวัติการสอบนี้?',
+      html: `ต้องการลบสถิติการทำข้อสอบชุด <b>"${safeName}"</b> ใช่หรือไม่?`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#ef4444',
+      cancelButtonColor: '#64748b',
+      confirmButtonText: 'ลบประวัติ',
+      cancelButtonText: 'ยกเลิก'
+    }).then((result) => {
+      if (!result.isConfirmed) return;
+      Swal.fire({ title: 'กำลังลบประวัติ...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+      google.script.run
+        .withSuccessHandler(() => {
+          currentAttemptsData = (currentAttemptsData || []).filter(a => {
+            if (attemptId && a.id) return String(a.id) !== String(attemptId);
+            if (batchId && a.batchId) return String(a.batchId) !== String(batchId);
+            return true;
+          });
+          Swal.close();
+          showToast('success', 'ลบประวัติการทำข้อสอบเรียบร้อยแล้ว');
+          renderPersonalLibraryStats();
+          if (typeof filterDashboardAttempts === 'function') filterDashboardAttempts();
+        })
+        .withFailureHandler((err) => {
+          Swal.fire('เกิดข้อผิดพลาด', err?.message || 'ไม่สามารถลบประวัติได้', 'error');
+        })
+        .deleteUserExamAttempt(attemptId, batchId, currentUserProfile);
+    });
   }
 
   function syncPersonalHubOnOpen() {
@@ -5575,13 +5653,43 @@
     return (Array.isArray(attempts) ? attempts : []).filter(a => !a || !a.batchId || !excludeIds.has(a.batchId));
   }
 
+  let dashAttemptsViewMode = localStorage.getItem('quizsilo_dash_attempts_view_mode') || (window.innerWidth < 768 ? 'card' : 'table');
+
+  function toggleDashAttemptsViewDropdown(ev) {
+    if (ev) ev.stopPropagation();
+    const menu = document.getElementById('dash-attempts-view-dropdown-menu');
+    if (menu) menu.classList.toggle('hidden');
+  }
+
+  function selectDashAttemptsViewMode(mode) {
+    dashAttemptsViewMode = mode === 'table' ? 'table' : 'card';
+    localStorage.setItem('quizsilo_dash_attempts_view_mode', dashAttemptsViewMode);
+    const menu = document.getElementById('dash-attempts-view-dropdown-menu');
+    if (menu) menu.classList.add('hidden');
+    filterDashboardAttempts();
+  }
+
   function filterDashboardAttempts() {
     const searchInput = document.getElementById('dash-attempt-search');
     const sortSelect = document.getElementById('dash-attempt-sort');
     const tbody = document.getElementById('dash-attempts-table-body');
+    const cardGrid = document.getElementById('dash-attempts-card-grid');
+    const tableWrap = document.getElementById('dash-attempts-table-wrap');
     const emptyState = document.getElementById('dash-empty-state');
     const countBadge = document.getElementById('dash-attempts-count');
     if (!tbody) return;
+
+    // Sync view mode dropdown label & active item
+    const ddLabel = document.getElementById('dash-attempts-view-dropdown-label');
+    const btnCard = document.getElementById('dash-attempts-view-card');
+    const btnTable = document.getElementById('dash-attempts-view-table');
+    if (ddLabel) ddLabel.textContent = dashAttemptsViewMode === 'card' ? 'การ์ด' : 'ตาราง';
+    if (btnCard && btnTable) {
+      const act = 'w-full text-left px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-2 text-brand-700 bg-brand-50 cursor-pointer';
+      const inact = 'w-full text-left px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-2 text-slate-700 hover:bg-slate-50 cursor-pointer';
+      btnCard.className = dashAttemptsViewMode === 'card' ? act : inact;
+      btnTable.className = dashAttemptsViewMode === 'table' ? act : inact;
+    }
 
     const kw = searchInput ? searchInput.value.toLowerCase().trim() : '';
     const sortBy = sortSelect ? sortSelect.value : 'RECENT_DESC';
@@ -5607,11 +5715,18 @@
 
     if (filtered.length === 0) {
       tbody.innerHTML = '';
+      if (cardGrid) { cardGrid.innerHTML = ''; cardGrid.classList.add('hidden'); }
+      if (tableWrap) tableWrap.classList.add('hidden');
       if (emptyState) emptyState.classList.remove('hidden');
       updateAttemptsBulkBar();
     } else {
       if (emptyState) emptyState.classList.add('hidden');
+      const isCardView = dashAttemptsViewMode === 'card';
+      if (cardGrid) cardGrid.classList.toggle('hidden', !isCardView);
+      if (tableWrap) tableWrap.classList.toggle('hidden', isCardView);
+
       let rowsHtml = '';
+      let cardsHtml = '';
       filtered.forEach((item, idx) => {
         const attId = item.id ? String(item.id) : '';
         const isChecked = attId && selectedAttemptIds.has(attId);
@@ -5641,51 +5756,90 @@
         const retakeAction = isFlagshipRow
           ? `retakeFlagshipFromHistory(decodeURIComponent('${encodedBatchName}'))`
           : `startExam('${item.batchId}', true)`;
+        const timeStr = item.timeSpent && item.timeSpent !== '-' ? (item.timeSpent.includes('นาที') ? item.timeSpent : item.timeSpent + ' นาที') : '-';
 
-        rowsHtml += `
-          <tr class="hover:bg-slate-50/80 transition-colors">
-            <td class="py-3 px-3 text-center">
-              ${attId ? `<input type="checkbox" class="attempt-row-checkbox w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer" ${isChecked ? 'checked' : ''} onchange="toggleAttemptSelect('${attId}', this.checked)">` : ''}
-            </td>
-            <td class="py-3 px-4 text-center font-medium text-slate-400 text-xs">${idx + 1}</td>
-            <td class="py-3 px-4 font-bold text-slate-800">
-              <div class="flex items-center gap-1.5 flex-wrap">
-                ${userDisplay}
-                ${flagshipBadge}
-                <span>${escapeHtml(item.batchName)}</span>
-                ${repeatBadge}
+        if (isCardView) {
+          cardsHtml += `
+            <div class="bg-slate-50/70 hover:bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200/90 hover:border-brand-300 shadow-2xs transition-all flex flex-col justify-between gap-3">
+              <div class="flex flex-col gap-2">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                    ${attId ? `<input type="checkbox" class="attempt-row-checkbox w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer shrink-0" ${isChecked ? 'checked' : ''} onchange="toggleAttemptSelect('${attId}', this.checked)">` : ''}
+                    ${flagshipBadge}
+                    ${repeatBadge}
+                  </div>
+                  <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold tabular-nums whitespace-nowrap shrink-0 ${scoreBadgeCls}">
+                    ${item.correct}/${item.correct + item.wrong} (${item.percent})
+                  </span>
+                </div>
+                <h4 class="text-sm font-extrabold text-slate-800 line-clamp-2 leading-snug">${escapeHtml(item.batchName)}</h4>
+                <div class="flex items-center gap-2 flex-wrap text-[11px] text-slate-500">
+                  <span>${item.createdAt || '-'}</span>
+                  <span>•</span>
+                  <span>เวลา ${timeStr}</span>
+                </div>
               </div>
-            </td>
-            <td class="py-3 px-4 text-center text-slate-500 text-xs">${item.createdAt || '-'}</td>
-            <td class="py-3 px-4 text-center">
-              <span class="inline-block px-2.5 py-1 rounded-full text-xs font-extrabold ${scoreBadgeCls}">
-                ${item.correct}/${item.correct + item.wrong} (${item.percent})
-              </span>
-            </td>
-            <td class="py-3 px-4 text-center font-semibold text-slate-600 text-xs">
-              ${item.timeSpent && item.timeSpent !== '-' ? (item.timeSpent.includes('นาที') ? item.timeSpent : item.timeSpent + ' นาที') : '-'}
-            </td>
-            <td class="py-3 px-4 text-center">
-              <div class="flex justify-center items-center gap-1.5 flex-wrap">
+              <div class="flex items-center gap-1.5 pt-2.5 border-t border-slate-200/70">
                 ${isFlagshipRow && attId ? `
-                  <button onclick="openFlagshipDiagnosticFromHistory('${attId}', decodeURIComponent('${encodedAllIds}'))" class="inline-flex items-center gap-1 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-600 hover:text-white text-indigo-700 border border-indigo-200/80 text-xs font-extrabold rounded-xl transition-all shadow-xs cursor-pointer" title="ดูรายงานวิเคราะห์จุดอ่อน-จุดแข็งเฉพาะชุดนี้">
-                    <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>
-                    <span>วิเคราะห์ผล</span>
+                  <button type="button" onclick="openFlagshipDiagnosticFromHistory('${attId}', decodeURIComponent('${encodedAllIds}'))" class="flex-1 min-h-[36px] inline-flex items-center justify-center gap-1 px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-600 hover:text-white text-indigo-700 border border-indigo-200/80 text-xs font-extrabold rounded-xl transition-all cursor-pointer whitespace-nowrap">
+                    <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i><span>วิเคราะห์ผล</span>
                   </button>` : ''}
-                <button onclick="${retakeAction}" class="inline-flex items-center gap-1 px-3 py-1.5 bg-brand-50 hover:bg-brand-600 hover:text-white text-brand-700 text-xs font-bold rounded-xl transition-all shadow-xs cursor-pointer" title="ฝึกซ้อมซ้ำ">
-                  <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
-                  <span>ฝึกซ้อมซ้ำ</span>
+                <button type="button" onclick="${retakeAction}" class="flex-1 min-h-[36px] inline-flex items-center justify-center gap-1 px-3 py-1.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold rounded-xl transition-all shadow-xs cursor-pointer whitespace-nowrap">
+                  <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i><span>ฝึกซ้อมซ้ำ</span>
                 </button>
-                <button onclick="confirmDeleteExamAttempt('${item.id || ''}', '${item.batchId || ''}', decodeURIComponent('${encodedBatchName}'))" class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-rose-50 hover:bg-rose-600 hover:text-white text-rose-600 text-xs font-bold rounded-xl transition-all shadow-xs cursor-pointer" title="ลบสถิติและรีเซ็ตประวัติ">
+                <button type="button" onclick="confirmDeleteExamAttempt('${item.id || ''}', '${item.batchId || ''}', decodeURIComponent('${encodedBatchName}'))" class="w-[36px] h-[36px] inline-flex items-center justify-center bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 rounded-xl transition-all cursor-pointer shrink-0" title="ลบสถิติและรีเซ็ตประวัติ">
                   <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                  <span class="hidden sm:inline">ลบสถิติ</span>
                 </button>
               </div>
-            </td>
-          </tr>
-        `;
+            </div>
+          `;
+        } else {
+          rowsHtml += `
+            <tr class="hover:bg-slate-50/80 transition-colors">
+              <td class="py-3 px-3 text-center">
+                ${attId ? `<input type="checkbox" class="attempt-row-checkbox w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer" ${isChecked ? 'checked' : ''} onchange="toggleAttemptSelect('${attId}', this.checked)">` : ''}
+              </td>
+              <td class="py-3 px-4 text-center font-medium text-slate-400 text-xs">${idx + 1}</td>
+              <td class="py-3 px-4 font-bold text-slate-800">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  ${userDisplay}
+                  ${flagshipBadge}
+                  <span>${escapeHtml(item.batchName)}</span>
+                  ${repeatBadge}
+                </div>
+              </td>
+              <td class="py-3 px-4 text-center text-slate-500 text-xs">${item.createdAt || '-'}</td>
+              <td class="py-3 px-4 text-center">
+                <span class="inline-block px-2.5 py-1 rounded-full text-xs font-extrabold ${scoreBadgeCls}">
+                  ${item.correct}/${item.correct + item.wrong} (${item.percent})
+                </span>
+              </td>
+              <td class="py-3 px-4 text-center font-semibold text-slate-600 text-xs">
+                ${timeStr}
+              </td>
+              <td class="py-3 px-4 text-center">
+                <div class="flex justify-center items-center gap-1.5 flex-wrap">
+                  ${isFlagshipRow && attId ? `
+                    <button onclick="openFlagshipDiagnosticFromHistory('${attId}', decodeURIComponent('${encodedAllIds}'))" class="inline-flex items-center gap-1 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-600 hover:text-white text-indigo-700 border border-indigo-200/80 text-xs font-extrabold rounded-xl transition-all shadow-xs cursor-pointer" title="ดูรายงานวิเคราะห์จุดอ่อน-จุดแข็งเฉพาะชุดนี้">
+                      <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>
+                      <span>วิเคราะห์ผล</span>
+                    </button>` : ''}
+                  <button onclick="${retakeAction}" class="inline-flex items-center gap-1 px-3 py-1.5 bg-brand-50 hover:bg-brand-600 hover:text-white text-brand-700 text-xs font-bold rounded-xl transition-all shadow-xs cursor-pointer" title="ฝึกซ้อมซ้ำ">
+                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                    <span>ฝึกซ้อมซ้ำ</span>
+                  </button>
+                  <button onclick="confirmDeleteExamAttempt('${item.id || ''}', '${item.batchId || ''}', decodeURIComponent('${encodedBatchName}'))" class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-rose-50 hover:bg-rose-600 hover:text-white text-rose-600 text-xs font-bold rounded-xl transition-all shadow-xs cursor-pointer" title="ลบสถิติและรีเซ็ตประวัติ">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    <span class="hidden sm:inline">ลบสถิติ</span>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }
       });
       tbody.innerHTML = rowsHtml;
+      if (cardGrid) cardGrid.innerHTML = cardsHtml;
       if (typeof lucide !== 'undefined') lucide.createIcons();
       updateAttemptsBulkBar();
     }
@@ -5801,8 +5955,10 @@
   document.addEventListener('click', () => {
     const m1 = document.getElementById('my-view-dropdown-menu');
     const m2 = document.getElementById('lib-view-dropdown-menu');
+    const m3 = document.getElementById('dash-attempts-view-dropdown-menu');
     if (m1) m1.classList.add('hidden');
     if (m2) m2.classList.add('hidden');
+    if (m3) m3.classList.add('hidden');
   });
 
   function setMyLibraryViewMode(mode) {
@@ -7961,6 +8117,7 @@
         };
         renderPrivateAndTutorSection();
         if (typeof renderMyBatches === 'function') renderMyBatches();
+        if (typeof renderInProgressExams === 'function') renderInProgressExams();
         if (typeof syncClassroomNavVisibility === 'function') syncClassroomNavVisibility();
         if (typeof renderClassroomSidebar === 'function') renderClassroomSidebar();
         if (typeof renderClassroomPage === 'function') renderClassroomPage();
@@ -7981,6 +8138,7 @@
         _privateTutorState.loaded = true;
         renderPrivateAndTutorSection();
         if (typeof renderMyBatches === 'function') renderMyBatches();
+        if (typeof renderInProgressExams === 'function') renderInProgressExams();
         if (typeof syncClassroomNavVisibility === 'function') syncClassroomNavVisibility();
       })
       .getPrivateAndTutorBatches(prof);
