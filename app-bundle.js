@@ -509,6 +509,7 @@
   function checkBatchAllVerified(b) {
     if (!b) return false;
     if (b.isCustomQuiz) return true;
+    if (b.isVerified === true || b.is_verified === true) return true;
     if (!b.verifiedSummary) return false;
     const parts = String(b.verifiedSummary).split('/');
     if (parts.length === 2) {
@@ -5986,11 +5987,15 @@
       google.script.run
         .withSuccessHandler(() => {
           allBatches = (allBatches || []).filter(b => !ids.includes(b.batchId));
+          if (typeof _privateTutorState !== 'undefined' && Array.isArray(_privateTutorState.ownedBatches)) {
+            _privateTutorState.ownedBatches = _privateTutorState.ownedBatches.filter(b => !ids.includes(b.batchId));
+          }
           clearMySelection();
           Swal.close();
           showToast('success', `ลบชุดข้อสอบ ${ids.length} ชุดเรียบร้อยแล้ว`);
           renderMyBatches();
           filterBatches();
+          if (typeof loadPrivateAndTutorBatches === 'function') loadPrivateAndTutorBatches();
         })
         .withFailureHandler(err => Swal.fire('ลบไม่สำเร็จ', err.message || err, 'error'))
         .bulkDeleteBatches(ids, currentUserProfile);
@@ -7746,7 +7751,15 @@
         Swal.fire({ title: 'กำลังลบชุดข้อสอบ...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
         google.script.run
           .withSuccessHandler(r => {
+            allBatches = (allBatches || []).filter(b => b && b.batchId !== batchId);
+            if (typeof _privateTutorState !== 'undefined' && Array.isArray(_privateTutorState.ownedBatches)) {
+              _privateTutorState.ownedBatches = _privateTutorState.ownedBatches.filter(b => b && b.batchId !== batchId);
+            }
+            Swal.close();
             showToast('success', 'ลบชุดข้อสอบเรียบร้อยแล้ว');
+            if (typeof renderMyBatches === 'function') renderMyBatches();
+            if (typeof filterBatches === 'function') filterBatches();
+            if (typeof loadPrivateAndTutorBatches === 'function') loadPrivateAndTutorBatches();
             loadBatches(true);
             loadUserDashboard(true);
           })
@@ -14996,31 +15009,34 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
             showToast('success', 'บันทึกการแก้ไขและข้อมูลชุดข้อสอบเรียบร้อย!');
           }
 
-          if (res.updatedBatchName && currentExamBatch) {
-            currentExamBatch.batchName = res.updatedBatchName;
-          }
-          if (res.updatedBatchCategory && currentExamBatch) {
-            currentExamBatch.batchCategory = res.updatedBatchCategory;
-          }
-          if (res.verifiedSummary && currentExamBatch) {
-            currentExamBatch.verifiedSummary = res.verifiedSummary;
-          }
-          const bIndex = allBatches.findIndex(b => b.batchId === currentExamBatch.batchId);
-          if (bIndex !== -1) {
-            if (res.updatedBatchName) allBatches[bIndex].batchName = res.updatedBatchName;
-            if (res.updatedBatchCategory) allBatches[bIndex].batchCategory = res.updatedBatchCategory;
-            if (res.verifiedSummary) allBatches[bIndex].verifiedSummary = res.verifiedSummary;
-            if (res.isBatchAllVerified) {
-              allBatches[bIndex].autoHidden = false;
-              allBatches[bIndex].flagCount = 0;
-              allBatches[bIndex].isHidden = false;
+          const applyReviewUpdateToBatch = (target) => {
+            if (!target) return;
+            if (res.updatedBatchName) target.batchName = res.updatedBatchName;
+            if (res.updatedBatchCategory) target.batchCategory = res.updatedBatchCategory;
+            if (res.verifiedSummary) target.verifiedSummary = res.verifiedSummary;
+            if (typeof res.isBatchAllVerified === 'boolean') {
+              target.isVerified = res.isBatchAllVerified;
+              target.is_verified = res.isBatchAllVerified;
             }
+            if (res.isBatchAllVerified) {
+              target.autoHidden = false;
+              target.flagCount = 0;
+              target.isHidden = false;
+            }
+          };
+          applyReviewUpdateToBatch(currentExamBatch);
+          const bIndex = allBatches.findIndex(b => b.batchId === currentExamBatch.batchId);
+          if (bIndex !== -1) applyReviewUpdateToBatch(allBatches[bIndex]);
+          if (typeof _privateTutorState !== 'undefined' && Array.isArray(_privateTutorState.ownedBatches)) {
+            const oIdx = _privateTutorState.ownedBatches.findIndex(b => b && b.batchId === currentExamBatch.batchId);
+            if (oIdx !== -1) applyReviewUpdateToBatch(_privateTutorState.ownedBatches[oIdx]);
           }
           if (typeof navigateToWorldDestination === 'function') {
             navigateToWorldDestination('library', currentExamBatch);
           } else {
             switchPage('library');
           }
+          if (typeof renderMyBatches === 'function') renderMyBatches();
           if (typeof loadPrivateAndTutorBatches === 'function') loadPrivateAndTutorBatches();
           loadBatches(true);
         } else {
