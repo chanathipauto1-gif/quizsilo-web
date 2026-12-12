@@ -24,10 +24,13 @@ module.exports = async function handler(req, res) {
     // Branch 1: Get all flagged questions & auto-hidden batches (for Admin)
     // -------------------------------------------------------------
     if (flag === 'get_flags') {
-      const [ledgerRes, batchesRes] = await Promise.all([
+      let [ledgerRes, batchesRes] = await Promise.all([
         fetch(`${SUPABASE_URL}/rest/v1/scan_ledger?or=(status.like.FLAG_QUESTION*,status.like.RESOLVE_FLAG*)&select=*&order=created_at.desc&limit=150`, { headers }),
-        fetch(`${SUPABASE_URL}/rest/v1/batches?select=id,batch_name,batch_category,source_files,total_questions&order=created_at.desc&limit=100`, { headers })
+        fetch(`${SUPABASE_URL}/rest/v1/batches?select=id,batch_name,batch_category,batch_meta,total_questions&order=created_at.desc&limit=200`, { headers })
       ]);
+      if (!batchesRes.ok) {
+        batchesRes = await fetch(`${SUPABASE_URL}/rest/v1/batches?select=id,batch_name,batch_category,source_files,total_questions&order=created_at.desc&limit=100`, { headers });
+      }
 
       const ledgerRows = await ledgerRes.json();
       const batchesList = await batchesRes.json();
@@ -36,8 +39,9 @@ module.exports = async function handler(req, res) {
       const autoHiddenBatches = [];
       (Array.isArray(batchesList) ? batchesList : []).forEach(b => {
         batchMap[b.id] = b;
+        const bm = (b.batch_meta && typeof b.batch_meta === 'object') ? b.batch_meta : null;
         const sourceFiles = Array.isArray(b.source_files) ? b.source_files : [];
-        const meta = sourceFiles.find(f => f && f._meta) || {};
+        const meta = bm || (sourceFiles.find(f => f && f._meta) || {});
         if (Number(meta.flag_count) >= 10 || meta.auto_hidden) {
           autoHiddenBatches.push({
             batchId: b.id,
@@ -268,24 +272,42 @@ module.exports = async function handler(req, res) {
       };
       try {
         const curBatchRes = await fetch(
-          `${SUPABASE_URL}/rest/v1/batches?id=eq.${encodeURIComponent(batchId)}&select=id,source_files&limit=1`,
+          `${SUPABASE_URL}/rest/v1/batches?id=eq.${encodeURIComponent(batchId)}&select=id,batch_meta&limit=1`,
           { headers }
         );
-        const curBatchArr = await curBatchRes.json();
-        const curBatch = Array.isArray(curBatchArr) && curBatchArr[0] ? curBatchArr[0] : null;
-        if (curBatch) {
-          const sFiles = Array.isArray(curBatch.source_files) ? [...curBatch.source_files] : [];
-          const mIdx = sFiles.findIndex(f => f && f._meta);
-          const cMeta = mIdx >= 0 ? { ...sFiles[mIdx] } : { _meta: true };
-          cMeta.flag_count = remainingPendingCount;
-          if (remainingPendingCount < 10 && cMeta.auto_hidden) {
-            cMeta.auto_hidden = false;
-            cMeta.is_hidden = false;
+        if (curBatchRes.ok) {
+          const curBatchArr = await curBatchRes.json();
+          const curBatch = Array.isArray(curBatchArr) && curBatchArr[0] ? curBatchArr[0] : null;
+          if (curBatch) {
+            const cMeta = (curBatch.batch_meta && typeof curBatch.batch_meta === 'object') ? { ...curBatch.batch_meta } : {};
+            cMeta.flag_count = remainingPendingCount;
+            if (remainingPendingCount < 10 && cMeta.auto_hidden) {
+              cMeta.auto_hidden = false;
+              cMeta.is_hidden = false;
+            }
+            batchPatch.batch_meta = cMeta;
           }
-          cMeta._meta = true;
-          if (mIdx >= 0) sFiles[mIdx] = cMeta;
-          else sFiles.push(cMeta);
-          batchPatch.source_files = sFiles;
+        } else {
+          const legRes = await fetch(
+            `${SUPABASE_URL}/rest/v1/batches?id=eq.${encodeURIComponent(batchId)}&select=id,source_files&limit=1`,
+            { headers }
+          );
+          const curBatchArr = await legRes.json();
+          const curBatch = Array.isArray(curBatchArr) && curBatchArr[0] ? curBatchArr[0] : null;
+          if (curBatch) {
+            const sFiles = Array.isArray(curBatch.source_files) ? [...curBatch.source_files] : [];
+            const mIdx = sFiles.findIndex(f => f && f._meta);
+            const cMeta = mIdx >= 0 ? { ...sFiles[mIdx] } : { _meta: true };
+            cMeta.flag_count = remainingPendingCount;
+            if (remainingPendingCount < 10 && cMeta.auto_hidden) {
+              cMeta.auto_hidden = false;
+              cMeta.is_hidden = false;
+            }
+            cMeta._meta = true;
+            if (mIdx >= 0) sFiles[mIdx] = cMeta;
+            else sFiles.push(cMeta);
+            batchPatch.source_files = sFiles;
+          }
         }
       } catch (_) {}
 
@@ -593,22 +615,33 @@ module.exports = async function handler(req, res) {
     // -------------------------------------------------------------
     if (flag === 'unhide_batch') {
       if (!batchId) return res.status(400).json({ error: 'Missing batchId' });
-      const bRes = await fetch(`${SUPABASE_URL}/rest/v1/batches?id=eq.${encodeURIComponent(batchId)}&select=*`, { headers });
+      let bRes = await fetch(`${SUPABASE_URL}/rest/v1/batches?id=eq.${encodeURIComponent(batchId)}&select=id,batch_name,batch_category,total_questions,batch_meta&limit=1`, { headers });
+      let useBatchMeta = bRes.ok;
+      if (!useBatchMeta) {
+        bRes = await fetch(`${SUPABASE_URL}/rest/v1/batches?id=eq.${encodeURIComponent(batchId)}&select=*&limit=1`, { headers });
+      }
       const bData = await bRes.json();
       if (!bData || bData.length === 0) return res.status(404).json({ error: 'Batch not found' });
       const batch = bData[0];
 
-      const sourceFiles = Array.isArray(batch.source_files) ? [...batch.source_files] : [];
-      const metaIdx = sourceFiles.findIndex(f => f && f._meta);
-      const currentMeta = metaIdx >= 0 ? sourceFiles[metaIdx] : { _meta: true };
-      const updatedMeta = { ...currentMeta, is_hidden: false, auto_hidden: false, _meta: true };
-      if (metaIdx >= 0) sourceFiles[metaIdx] = updatedMeta;
-      else sourceFiles.push(updatedMeta);
+      let patchBody;
+      if (useBatchMeta) {
+        const currentMeta = (batch.batch_meta && typeof batch.batch_meta === 'object') ? batch.batch_meta : {};
+        patchBody = { batch_meta: { ...currentMeta, is_hidden: false, auto_hidden: false }, updated_at: new Date().toISOString() };
+      } else {
+        const sourceFiles = Array.isArray(batch.source_files) ? [...batch.source_files] : [];
+        const metaIdx = sourceFiles.findIndex(f => f && f._meta);
+        const currentMeta = metaIdx >= 0 ? sourceFiles[metaIdx] : { _meta: true };
+        const updatedMeta = { ...currentMeta, is_hidden: false, auto_hidden: false, _meta: true };
+        if (metaIdx >= 0) sourceFiles[metaIdx] = updatedMeta;
+        else sourceFiles.push(updatedMeta);
+        patchBody = { source_files: sourceFiles, updated_at: new Date().toISOString() };
+      }
 
       await fetch(`${SUPABASE_URL}/rest/v1/batches?id=eq.${encodeURIComponent(batchId)}`, {
         method: 'PATCH',
         headers,
-        body: JSON.stringify({ source_files: sourceFiles, updated_at: new Date().toISOString() })
+        body: JSON.stringify(patchBody)
       });
 
       // Audit Log for Unhide
@@ -921,14 +954,30 @@ module.exports = async function handler(req, res) {
     // -------------------------------------------------------------
     if (!batchId) return res.status(400).json({ error: 'Missing batchId' });
 
-    const bRes = await fetch(`${SUPABASE_URL}/rest/v1/batches?id=eq.${encodeURIComponent(batchId)}&select=*`, { headers });
+    let bRes = await fetch(`${SUPABASE_URL}/rest/v1/batches?id=eq.${encodeURIComponent(batchId)}&select=id,batch_name,batch_category,total_questions,batch_meta&limit=1`, { headers });
+    let useBatchMeta = bRes.ok;
+    if (!useBatchMeta) {
+      bRes = await fetch(`${SUPABASE_URL}/rest/v1/batches?id=eq.${encodeURIComponent(batchId)}&select=*&limit=1`, { headers });
+    }
     const bData = await bRes.json();
     if (!bData || bData.length === 0) return res.status(404).json({ error: 'Batch not found' });
     const batch = bData[0];
 
-    const sourceFiles = Array.isArray(batch.source_files) ? [...batch.source_files] : [];
-    const metaIdx = sourceFiles.findIndex(f => f && f._meta);
-    const currentMeta = metaIdx >= 0 ? sourceFiles[metaIdx] : { _meta: true };
+    const sourceFiles = !useBatchMeta && Array.isArray(batch.source_files) ? [...batch.source_files] : [];
+    const metaIdx = !useBatchMeta ? sourceFiles.findIndex(f => f && f._meta) : -1;
+    const currentMeta = useBatchMeta
+      ? ((batch.batch_meta && typeof batch.batch_meta === 'object') ? batch.batch_meta : {})
+      : (metaIdx >= 0 ? sourceFiles[metaIdx] : { _meta: true });
+
+    const buildMetaPatch = (nextMeta) => {
+      if (useBatchMeta) {
+        const { _meta, ...clean } = nextMeta;
+        return { batch_meta: clean, updated_at: new Date().toISOString() };
+      }
+      if (metaIdx >= 0) sourceFiles[metaIdx] = nextMeta;
+      else sourceFiles.push(nextMeta);
+      return { source_files: sourceFiles, updated_at: new Date().toISOString() };
+    };
 
     // -------------------------------------------------------------
     // Branch 4: Report question issue (Learner Action)
@@ -947,13 +996,10 @@ module.exports = async function handler(req, res) {
         updatedMeta.auto_hidden = true;
       }
 
-      if (metaIdx >= 0) sourceFiles[metaIdx] = updatedMeta;
-      else sourceFiles.push(updatedMeta);
-
       await fetch(`${SUPABASE_URL}/rest/v1/batches?id=eq.${encodeURIComponent(batchId)}`, {
         method: 'PATCH',
         headers,
-        body: JSON.stringify({ source_files: sourceFiles, updated_at: new Date().toISOString() })
+        body: JSON.stringify(buildMetaPatch(updatedMeta))
       });
 
       // Insert record to scan_ledger
@@ -1045,13 +1091,10 @@ module.exports = async function handler(req, res) {
         rating_avg: ratingAvg
       };
 
-      if (metaIdx >= 0) sourceFiles[metaIdx] = updatedMeta;
-      else sourceFiles.push(updatedMeta);
-
       const updateRes = await fetch(`${SUPABASE_URL}/rest/v1/batches?id=eq.${encodeURIComponent(batchId)}`, {
         method: 'PATCH',
         headers,
-        body: JSON.stringify({ source_files: sourceFiles, updated_at: new Date().toISOString() })
+        body: JSON.stringify(buildMetaPatch(updatedMeta))
       });
 
       if (!updateRes.ok) throw new Error(await updateRes.text());
@@ -1075,13 +1118,10 @@ module.exports = async function handler(req, res) {
       updatedMeta.auto_hidden = false;
     }
 
-    if (metaIdx >= 0) sourceFiles[metaIdx] = updatedMeta;
-    else sourceFiles.push(updatedMeta);
-
     const updateRes = await fetch(`${SUPABASE_URL}/rest/v1/batches?id=eq.${encodeURIComponent(batchId)}`, {
       method: 'PATCH',
       headers,
-      body: JSON.stringify({ source_files: sourceFiles, updated_at: new Date().toISOString() })
+      body: JSON.stringify(buildMetaPatch(updatedMeta))
     });
 
     if (!updateRes.ok) throw new Error(await updateRes.text());

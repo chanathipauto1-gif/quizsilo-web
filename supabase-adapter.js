@@ -1454,13 +1454,21 @@ const BatchesQuestionsService = {
         console.warn('/api/batches?op=list failed, falling back to direct client query:', apiErr);
       }
 
-      // 2. Fallback to direct Supabase query
+      // 2. Fallback to direct Supabase query (exclude heavy source_files blob)
       if (!batches) {
         const client = requireSupabaseClient();
-        const { data, error } = await client
+        let { data, error } = await client
           .from('batches')
-          .select('*')
+          .select('id,user_id,batch_name,batch_category,total_questions,is_verified,file_type,created_at,updated_at,public_folder,personal_folder,visibility,share_code,room_ids,batch_meta')
           .order('created_at', { ascending: false });
+        if (error) {
+          const leg = await client
+            .from('batches')
+            .select('id,user_id,batch_name,batch_category,total_questions,is_verified,file_type,created_at,updated_at,public_folder,personal_folder,visibility,share_code,room_ids')
+            .order('created_at', { ascending: false });
+          data = leg.data;
+          error = leg.error;
+        }
         if (error) throw error;
         batches = data || [];
         profileMap = await fetchProfilesMap(batches.map((b) => b.user_id));
@@ -1543,8 +1551,11 @@ const BatchesQuestionsService = {
 
       const mapped = batches.map((b, idx) => {
         const uploader = profileMap[b.user_id];
-        const sourceFileIds = Array.isArray(b.source_files) ? b.source_files.filter(f => f && f.id).map((f) => f.id) : [];
-        const metaObj = Array.isArray(b.source_files) ? (b.source_files.find(f => f && f._meta) || {}) : {};
+        const bm = (b.batch_meta && typeof b.batch_meta === 'object') ? b.batch_meta : null;
+        const sourceFileIds = Array.isArray(bm?.file_ids)
+          ? bm.file_ids
+          : (Array.isArray(b.source_files) ? b.source_files.filter(f => f && f.id).map((f) => f.id) : []);
+        const metaObj = bm || (Array.isArray(b.source_files) ? (b.source_files.find(f => f && f._meta) || {}) : {});
         const isHidden = Boolean(metaObj.is_hidden);
         const isFeatured = Boolean(metaObj.is_featured);
         const autoHidden = Boolean(metaObj.auto_hidden || Number(metaObj.flag_count) >= 10);
@@ -5081,9 +5092,9 @@ const AdminAuditService = {
         { data: attempts, error: aErr },
         { data: batches, error: bErr }
       ] = await Promise.all([
-        client.from('profiles').select('*').order('created_at', { ascending: false }),
-        client.from('exam_attempts').select('*'),
-        client.from('batches').select('*')
+        client.from('profiles').select('id,email,nickname,display_name,avatar,role,target_exams,major_subject,occupation,age_group,referral_source,last_seen_at,created_at').order('created_at', { ascending: false }),
+        client.from('exam_attempts').select('id,user_id,batch_id,score,total_questions,percent,created_at'),
+        client.from('batches').select('id,user_id,total_questions,created_at')
       ]);
 
       if (pErr) throw pErr;

@@ -81,13 +81,13 @@ async function handleStats(req, res) {
   try {
     const todayBangkok = getBangkokDateStr(new Date());
     const [profilesRes, attemptsRes, batchesRes, rolesRes, quotasRes, examLogsRes, subsRes, dailyRes] = await Promise.all([
-      fetch(SUPABASE_URL + '/rest/v1/profiles?select=*&order=created_at.desc', { headers }),
-      fetch(SUPABASE_URL + '/rest/v1/exam_attempts?select=*', { headers }),
-      fetch(SUPABASE_URL + '/rest/v1/batches?select=*', { headers }),
+      fetch(SUPABASE_URL + '/rest/v1/profiles?select=id,email,nickname,display_name,avatar,role,target_exams,major_subject,occupation,age_group,referral_source,last_seen_at,created_at&order=created_at.desc', { headers }),
+      fetch(SUPABASE_URL + '/rest/v1/exam_attempts?select=id,user_id,batch_id,score,total_questions,percent,created_at', { headers }),
+      fetch(SUPABASE_URL + '/rest/v1/batches?select=id,user_id,total_questions,created_at', { headers }),
       fetch(SUPABASE_URL + '/rest/v1/scan_ledger?status=like.SYSTEM_ROLE*&select=user_id,status,created_at&order=created_at.asc', { headers }),
       fetch(SUPABASE_URL + '/rest/v1/scan_ledger?status=like.SYSTEM_QUOTA*&select=user_id,status,created_at&order=created_at.asc', { headers }),
-      fetch(SUPABASE_URL + '/rest/v1/scan_ledger?status=like.LOG*%22EXAM_ATTEMPT%22*&select=*&order=created_at.desc&limit=500', { headers }),
-      fetch(SUPABASE_URL + '/rest/v1/user_subscriptions?select=*', { headers }),
+      fetch(SUPABASE_URL + '/rest/v1/scan_ledger?status=like.LOG*%22EXAM_ATTEMPT%22*&select=id,user_id,questions_scanned,status,created_at&order=created_at.desc&limit=500', { headers }),
+      fetch(SUPABASE_URL + '/rest/v1/user_subscriptions?select=user_id,plan_code,status,expires_at,max_pdf_files,max_pdf_questions', { headers }),
       fetch(SUPABASE_URL + `/rest/v1/daily_usage?usage_date=eq.${encodeURIComponent(todayBangkok)}&select=user_id,questions_done,ai_explains_done`, { headers })
     ]);
 

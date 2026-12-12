@@ -67,6 +67,16 @@ function generateShareCode() {
   return code;
 }
 
+const BATCH_SLIM_COLS = 'id,user_id,batch_name,batch_category,total_questions,is_verified,file_type,created_at,updated_at,public_folder,personal_folder,visibility,share_code,room_ids,batch_meta';
+
+function buildBatchMetaFromSourceFiles(sourceFiles) {
+  const arr = Array.isArray(sourceFiles) ? sourceFiles : [];
+  const metaEntry = arr.find(f => f && f._meta) || {};
+  const fileIds = arr.filter(f => f && f.id).map(f => f.id);
+  const { _meta, ...cleanMeta } = metaEntry;
+  return { ...cleanMeta, file_ids: fileIds };
+}
+
 function slimBatchRow(b, includeShareCode = false) {
   if (!b || typeof b !== 'object') return b;
   let out = { ...b };
@@ -77,6 +87,14 @@ function slimBatchRow(b, includeShareCode = false) {
       const { base64, dataUrl, content, ...rest } = f;
       return rest;
     });
+  } else if (out.batch_meta && typeof out.batch_meta === 'object') {
+    // Reconstruct lightweight source_files metadata array (~150 bytes) so all existing UI/adapters work identically without pulling heavy base64 blobs
+    const { file_ids, ...metaFields } = out.batch_meta;
+    const reconstructed = [{ _meta: true, ...metaFields }];
+    if (Array.isArray(file_ids)) {
+      file_ids.forEach(fid => { if (fid) reconstructed.push({ id: fid }); });
+    }
+    out.source_files = reconstructed;
   }
   if (!includeShareCode) {
     delete out.share_code;
@@ -108,7 +126,7 @@ async function handleList(req, res) {
 
   try {
     const [bResInit, pRes, rolesRes, quotasRes] = await Promise.all([
-      fetch(`${SUPABASE_URL}/rest/v1/batches?visibility=eq.public&select=*&order=created_at.desc`, { headers }),
+      fetch(`${SUPABASE_URL}/rest/v1/batches?visibility=eq.public&select=${BATCH_SLIM_COLS}&order=created_at.desc`, { headers }),
       fetch(`${SUPABASE_URL}/rest/v1/profiles?select=id,nickname,display_name,avatar,role`, { headers }),
       fetch(`${SUPABASE_URL}/rest/v1/scan_ledger?status=like.SYSTEM_ROLE*&select=user_id,status,created_at&order=created_at.asc`, { headers }),
       fetch(`${SUPABASE_URL}/rest/v1/scan_ledger?status=like.SYSTEM_QUOTA*&select=user_id,status,created_at&order=created_at.asc`, { headers })
@@ -118,9 +136,14 @@ async function handleList(req, res) {
     if (bResInit.ok) {
       batches = await bResInit.json();
     } else {
-      // Graceful fallback before step4_private_tutor_batches.sql is run
-      const fallbackRes = await fetch(`${SUPABASE_URL}/rest/v1/batches?select=*&order=created_at.desc`, { headers });
-      batches = await fallbackRes.json();
+      // Graceful fallback before step7_batch_meta_egress_fix.sql or step4_private_tutor_batches.sql is run
+      const fallbackRes = await fetch(`${SUPABASE_URL}/rest/v1/batches?visibility=eq.public&select=*&order=created_at.desc`, { headers });
+      if (fallbackRes.ok) {
+        batches = await fallbackRes.json();
+      } else {
+        const legacyRes = await fetch(`${SUPABASE_URL}/rest/v1/batches?select=*&order=created_at.desc`, { headers });
+        batches = await legacyRes.json();
+      }
     }
     const profiles = await pRes.json();
     const roles = await rolesRes.json();
@@ -158,7 +181,7 @@ async function handleList(req, res) {
 
     const slimBatches = (Array.isArray(batches) ? batches : []).map(b => slimBatchRow(b, false));
 
-    res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+    res.setHeader('Cache-Control', 'public, s-maxage=600, stale-while-revalidate=3600');
     return res.status(200).json({
       success: true,
       batches: slimBatches,
@@ -212,7 +235,7 @@ async function handleAttempts(req, res) {
       result[bId] = Object.values(batchMap[bId]);
     });
 
-    res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=1800');
     return res.status(200).json({ success: true, batchAttempts: result });
   } catch (err) {
     console.error('Batch Attempts API Error:', err);
@@ -253,6 +276,7 @@ async function handleSave(req, res, body) {
     if (!Array.isArray(batchToSave.room_ids)) {
       batchToSave.room_ids = [];
     }
+    batchToSave.batch_meta = buildBatchMetaFromSourceFiles(batchToSave.source_files);
 
     let bRes = await fetch(`${SUPABASE_URL}/rest/v1/batches`, {
       method: 'POST',
@@ -261,8 +285,11 @@ async function handleSave(req, res, body) {
     });
     if (!bRes.ok) {
       const bErr = await bRes.text();
-      if (bErr.includes('visibility') || bErr.includes('share_code')) {
-        const { visibility, share_code, ...legacyBatch } = batchToSave;
+      if (bErr.includes('batch_meta') || bErr.includes('visibility') || bErr.includes('share_code')) {
+        const legacyBatch = { ...batchToSave };
+        if (bErr.includes('batch_meta')) delete legacyBatch.batch_meta;
+        if (bErr.includes('visibility')) delete legacyBatch.visibility;
+        if (bErr.includes('share_code')) delete legacyBatch.share_code;
         bRes = await fetch(`${SUPABASE_URL}/rest/v1/batches`, {
           method: 'POST',
           headers,
@@ -372,19 +399,33 @@ async function handleReviewSave(req, res, body) {
     let wasAutoHidden = false;
     if (isBatchAllVerified) {
       try {
-        const curBatchRes = await fetch(`${SUPABASE_URL}/rest/v1/batches?id=eq.${encodeURIComponent(batchId)}&select=id,batch_name,batch_category,source_files,total_questions&limit=1`, { headers });
-        const curBatchList = await curBatchRes.json();
-        const curBatch = (Array.isArray(curBatchList) && curBatchList.length > 0) ? curBatchList[0] : null;
-        if (curBatch) {
-          const sFiles = Array.isArray(curBatch.source_files) ? [...curBatch.source_files] : [];
-          const mIdx = sFiles.findIndex(f => f && f._meta);
-          const cMeta = mIdx >= 0 ? sFiles[mIdx] : { _meta: true };
-          if (cMeta.auto_hidden || Number(cMeta.flag_count) > 0 || cMeta.is_hidden) {
-            wasAutoHidden = Boolean(cMeta.auto_hidden || Number(cMeta.flag_count) >= 10);
-            const upMeta = { ...cMeta, is_hidden: false, auto_hidden: false, flag_count: 0, _meta: true };
-            if (mIdx >= 0) sFiles[mIdx] = upMeta;
-            else sFiles.push(upMeta);
-            batchUpdatePayload.source_files = sFiles;
+        const curBatchRes = await fetch(`${SUPABASE_URL}/rest/v1/batches?id=eq.${encodeURIComponent(batchId)}&select=id,batch_name,batch_category,batch_meta,total_questions&limit=1`, { headers });
+        if (curBatchRes.ok) {
+          const curBatchList = await curBatchRes.json();
+          const curBatch = (Array.isArray(curBatchList) && curBatchList.length > 0) ? curBatchList[0] : null;
+          if (curBatch && curBatch.batch_meta && typeof curBatch.batch_meta === 'object') {
+            const cMeta = curBatch.batch_meta;
+            if (cMeta.auto_hidden || Number(cMeta.flag_count) > 0 || cMeta.is_hidden) {
+              wasAutoHidden = Boolean(cMeta.auto_hidden || Number(cMeta.flag_count) >= 10);
+              batchUpdatePayload.batch_meta = { ...cMeta, is_hidden: false, auto_hidden: false, flag_count: 0 };
+            }
+          }
+        } else {
+          // Fallback before step7_batch_meta_egress_fix.sql
+          const legRes = await fetch(`${SUPABASE_URL}/rest/v1/batches?id=eq.${encodeURIComponent(batchId)}&select=id,batch_name,batch_category,source_files,total_questions&limit=1`, { headers });
+          const curBatchList = await legRes.json();
+          const curBatch = (Array.isArray(curBatchList) && curBatchList.length > 0) ? curBatchList[0] : null;
+          if (curBatch) {
+            const sFiles = Array.isArray(curBatch.source_files) ? [...curBatch.source_files] : [];
+            const mIdx = sFiles.findIndex(f => f && f._meta);
+            const cMeta = mIdx >= 0 ? sFiles[mIdx] : { _meta: true };
+            if (cMeta.auto_hidden || Number(cMeta.flag_count) > 0 || cMeta.is_hidden) {
+              wasAutoHidden = Boolean(cMeta.auto_hidden || Number(cMeta.flag_count) >= 10);
+              const upMeta = { ...cMeta, is_hidden: false, auto_hidden: false, flag_count: 0, _meta: true };
+              if (mIdx >= 0) sFiles[mIdx] = upMeta;
+              else sFiles.push(upMeta);
+              batchUpdatePayload.source_files = sFiles;
+            }
           }
         }
       } catch (errB) {}
@@ -753,8 +794,8 @@ async function handlePrivateList(req, res) {
   }
 
   try {
-    const [ownedRes, accessRes, tutorStatsRes, myRoomsRes, joinedMembersRes, myRoomMembersRes, mySubRes] = await Promise.all([
-      fetch(`${SUPABASE_URL}/rest/v1/batches?user_id=eq.${encodeURIComponent(userId)}&visibility=neq.public&select=*&order=created_at.desc`, { headers }),
+    let [ownedRes, accessRes, tutorStatsRes, myRoomsRes, joinedMembersRes, myRoomMembersRes, mySubRes] = await Promise.all([
+      fetch(`${SUPABASE_URL}/rest/v1/batches?user_id=eq.${encodeURIComponent(userId)}&visibility=neq.public&select=${BATCH_SLIM_COLS}&order=created_at.desc`, { headers }),
       fetch(`${SUPABASE_URL}/rest/v1/tutor_batch_access?user_id=eq.${encodeURIComponent(userId)}&select=batch_id,tutor_user_id,granted_pro,granted_at&order=granted_at.desc`, { headers }),
       fetch(`${SUPABASE_URL}/rest/v1/tutor_batch_access?tutor_user_id=eq.${encodeURIComponent(userId)}&select=batch_id,user_id`, { headers }),
       fetch(`${SUPABASE_URL}/rest/v1/tutor_rooms?tutor_user_id=eq.${encodeURIComponent(userId)}&select=*&order=sort_order.asc,created_at.asc`, { headers }),
@@ -762,6 +803,11 @@ async function handlePrivateList(req, res) {
       fetch(`${SUPABASE_URL}/rest/v1/tutor_room_members?tutor_user_id=eq.${encodeURIComponent(userId)}&select=room_id,student_user_id,granted_pro,joined_at`, { headers }),
       fetch(`${SUPABASE_URL}/rest/v1/user_subscriptions?user_id=eq.${encodeURIComponent(userId)}&select=plan_code,status,expires_at,tutor_max_students,tutor_grants_pro&limit=1`, { headers })
     ]);
+
+    // Fallback if batch_meta column hasn't been migrated yet
+    if (!ownedRes.ok) {
+      ownedRes = await fetch(`${SUPABASE_URL}/rest/v1/batches?user_id=eq.${encodeURIComponent(userId)}&visibility=neq.public&select=*&order=created_at.desc`, { headers });
+    }
 
     // Graceful empty response if migration SQL hasn't been executed yet
     if (!ownedRes.ok) {
@@ -875,10 +921,16 @@ async function handlePrivateList(req, res) {
       // Query ONLY reviewed/verified batches where room_ids overlaps joinedRoomIds
       // Students will NOT see newly uploaded batches until Tutor completes Review & Edit (is_verified = true)
       const ovFilter = `{${joinedRoomIds.join(',')}}`;
-      const rbRes = await fetch(
-        `${SUPABASE_URL}/rest/v1/batches?room_ids=ov.${encodeURIComponent(ovFilter)}&visibility=neq.public&is_verified=eq.true&select=*&order=created_at.desc`,
+      let rbRes = await fetch(
+        `${SUPABASE_URL}/rest/v1/batches?room_ids=ov.${encodeURIComponent(ovFilter)}&visibility=neq.public&is_verified=eq.true&select=${BATCH_SLIM_COLS}&order=created_at.desc`,
         { headers }
       );
+      if (!rbRes.ok) {
+        rbRes = await fetch(
+          `${SUPABASE_URL}/rest/v1/batches?room_ids=ov.${encodeURIComponent(ovFilter)}&visibility=neq.public&is_verified=eq.true&select=*&order=created_at.desc`,
+          { headers }
+        );
+      }
       if (rbRes.ok) {
         roomBatchesRaw = await rbRes.json();
       }
@@ -897,10 +949,16 @@ async function handlePrivateList(req, res) {
     const unlockedMap = new Map();
     if (unlockedIds.length > 0) {
       const idFilter = unlockedIds.map(id => encodeURIComponent(id)).join(',');
-      const uRes = await fetch(
-        `${SUPABASE_URL}/rest/v1/batches?id=in.(${idFilter})&visibility=eq.tutor_code&select=*&order=created_at.desc`,
+      let uRes = await fetch(
+        `${SUPABASE_URL}/rest/v1/batches?id=in.(${idFilter})&visibility=eq.tutor_code&select=${BATCH_SLIM_COLS}&order=created_at.desc`,
         { headers }
       );
+      if (!uRes.ok) {
+        uRes = await fetch(
+          `${SUPABASE_URL}/rest/v1/batches?id=in.(${idFilter})&visibility=eq.tutor_code&select=*&order=created_at.desc`,
+          { headers }
+        );
+      }
       if (uRes.ok) {
         const uRaw = await uRes.json();
         (Array.isArray(uRaw) ? uRaw : [])
