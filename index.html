@@ -152,21 +152,15 @@
             <div>
               <div class="flex items-center gap-1.5">
                 <span id="brand-logo-text" class="text-base sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight">QuizSilo</span>
-                <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 12.12.13.31</span>
+                <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 12.12.22.03</span>
               </div>
               <span id="brand-logo-sub" class="hidden sm:block text-[10px] text-slate-400 dark:text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
             </div>
           </div>
-
-          <!-- 2-World Mode Switcher (Desktop: next to Logo; Hidden for general users) -->
-          <div id="mode-switcher-wrap" class="hidden lg:inline-flex items-center p-0.5 rounded-xl bg-slate-100 border border-slate-200 text-[11px] font-extrabold ml-1 shrink-0">
-            <button type="button" id="btn-mode-public" onclick="setAppWorldMode('public')" class="px-2.5 py-1 rounded-lg bg-brand-600 text-white shadow-2xs transition-all cursor-pointer">คลังกลาง</button>
-            <button type="button" id="btn-mode-tutor" onclick="setAppWorldMode('tutor')" class="px-2.5 py-1 rounded-lg text-slate-600 hover:text-brand-700 transition-all cursor-pointer">ห้องเรียน</button>
-          </div>
         </div>
 
         <!-- Row 1 Right on Mobile / Far Right on Desktop: Mode indicator & Auth Container -->
-        <div class="order-2 sm:order-3 flex items-center gap-1 sm:gap-2 min-w-0 shrink">
+        <div class="order-2 sm:order-3 flex items-center justify-end gap-1 sm:gap-2 min-w-0 shrink-0 ml-auto sm:ml-0">
           <button id="btn-nav-pricing" type="button" onclick="switchPage('pricing')" class="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 bg-amber-50 hover:bg-amber-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-slate-700 rounded-xl text-[11px] sm:text-xs font-extrabold transition-all cursor-pointer shrink-0" title="ดูแพ็กเกจเตรียมสอบ">
             <i data-lucide="crown" class="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-600 dark:text-amber-300"></i>
             <span>แพ็กเกจ</span>
@@ -178,8 +172,8 @@
             <span class="sm:hidden">แอป</span>
           </button>
 
-          <div id="exam-mode-indicator" class="hidden items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 sm:py-1.5 bg-brand-50 dark:bg-indigo-950/80 border border-brand-200 dark:border-indigo-700/70 text-brand-700 dark:text-indigo-200 rounded-xl text-[11px] sm:text-xs font-bold whitespace-nowrap">
-            <span class="w-2 h-2 rounded-full bg-brand-600 dark:bg-brand-400 animate-ping shrink-0"></span><span>โหมดห้องสอบ</span>
+          <div id="exam-mode-indicator" class="hidden items-center gap-1 sm:gap-2 px-2 sm:px-3 py-1 sm:py-1.5 bg-brand-50 dark:bg-indigo-950/80 border border-brand-200 dark:border-indigo-700/70 text-brand-700 dark:text-indigo-200 rounded-xl text-[10.5px] sm:text-xs font-bold whitespace-nowrap shrink-0">
+            <span class="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-brand-600 dark:bg-brand-400 animate-ping shrink-0"></span><span>โหมดห้องสอบ</span>
           </div>
 
           <!-- Auth & Profile Container -->
@@ -355,7 +349,7 @@
           <i data-lucide="bar-chart-3" class="w-4 h-4 shrink-0"></i>
           <span>แดชบอร์ดสถิติ</span>
         </button>
-        <button id="sidebar-nav-classroom" type="button" onclick="switchPage('classroom'); closeAppSidebar();" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer text-slate-700 hover:bg-indigo-50 hover:text-indigo-700">
+        <button id="sidebar-nav-classroom" type="button" onclick="setAppWorldMode('tutor'); closeAppSidebar();" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer text-slate-700 hover:bg-indigo-50 hover:text-indigo-700">
           <i data-lucide="graduation-cap" class="w-4 h-4 text-indigo-600 shrink-0"></i>
           <span id="sidebar-nav-classroom-label">ห้องเรียนติวเตอร์</span>
         </button>
@@ -757,7 +751,7 @@
 
 </section>
 
-    <section id="page-upload" class="hidden space-y-3 sm:space-y-5">
+    <section id="page-upload" class="hidden flex flex-col gap-3 sm:gap-5">
 
   <!-- Tutor Mode Back-to-Room Banner (Hidden in Public Library Mode) -->
   <div id="upload-tutor-back-bar" class="hidden bg-white p-3.5 sm:p-4 rounded-2xl border border-brand-200 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
@@ -1211,8 +1205,16 @@
           </div>
 
           <div class="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-1.5 sm:gap-2">
-            <!-- กลุ่มสวิตช์ซ้าย -->
-            <div class="flex items-center gap-1.5">
+            <!-- มือถือ: ปุ่มรายงานข้อสอบออกมาอยู่แถวหลัก (Desktop อยู่ในจุดสามจุด) -->
+            <button id="btn-flag-question-mobile" onclick="openFlagQuestionModal()" type="button"
+              class="sm:hidden min-h-[32px] px-2.5 py-1 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 rounded-xl text-[11px] font-bold text-rose-600 dark:text-rose-400 border border-rose-200/80 dark:border-rose-800/60 transition-colors inline-flex items-center gap-1 cursor-pointer select-none shrink-0"
+              title="รายงานข้อสอบหรือเฉลยผิด">
+              <i data-lucide="flag" class="w-3.5 h-3.5 text-rose-500 shrink-0"></i>
+              <span>รายงาน</span>
+            </button>
+
+            <!-- กลุ่มสวิตช์ซ้าย (แสดงบน Desktop; บนมือถือย้ายเข้าเมนูจุดสามจุด ⋮) -->
+            <div class="hidden sm:flex items-center gap-1.5">
               <!-- สวิตช์เฉลยทันที -->
               <label id="wrap-toggle-instant-reveal" class="min-h-[34px] sm:min-h-[36px] inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 sm:py-1.5 bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-xl cursor-pointer text-[11px] sm:text-xs font-bold text-slate-700 dark:text-slate-200 border border-transparent dark:border-slate-700 transition-colors select-none" title="เปิด/ปิด โหมดเฉลยทันทีเมื่อเลือกคำตอบ">
                 <span class="relative inline-flex items-center">
@@ -1277,14 +1279,31 @@
                   title="เมนูเพิ่มเติม (รายงานข้อสอบ / เตรียมโปรโมท)">
                   <i data-lucide="more-vertical" class="w-4 h-4"></i>
                 </button>
-                <div id="exam-more-menu-dropdown" class="hidden absolute right-0 mt-1.5 w-52 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xl py-1.5 z-40">
+                <div id="exam-more-menu-dropdown" class="hidden absolute right-0 mt-1.5 w-56 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xl py-1.5 z-40">
+                  <!-- มือถือเท่านั้น: สวิตช์เฉลยทันที & เลื่อนข้ออัตโนมัติ -->
+                  <div class="sm:hidden px-3 py-1.5 space-y-2 border-b border-slate-100 dark:border-slate-800 mb-1">
+                    <label id="wrap-toggle-instant-reveal-mobile" class="flex items-center justify-between gap-2 py-1 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer select-none">
+                      <span class="flex items-center gap-2"><i data-lucide="lightbulb" class="w-3.5 h-3.5 text-amber-500 shrink-0"></i><span>เฉลยทันที</span></span>
+                      <span class="relative inline-flex items-center">
+                        <input type="checkbox" id="toggle-instant-reveal-mobile" onchange="handleInstantRevealToggle(this.checked)" class="sr-only peer">
+                        <span class="w-8 h-4 bg-slate-300 dark:bg-slate-600 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-amber-500 block"></span>
+                      </span>
+                    </label>
+                    <label class="flex items-center justify-between gap-2 py-1 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer select-none">
+                      <span class="flex items-center gap-2"><i data-lucide="fast-forward" class="w-3.5 h-3.5 text-brand-600 dark:text-brand-400 shrink-0"></i><span>เลื่อนข้ออัตโนมัติ</span></span>
+                      <span class="relative inline-flex items-center">
+                        <input type="checkbox" id="toggle-auto-next-mobile" onchange="handleAutoNextToggle(this.checked)" class="sr-only peer">
+                        <span class="w-8 h-4 bg-slate-300 dark:bg-slate-600 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-brand-600 block"></span>
+                      </span>
+                    </label>
+                  </div>
                   <button id="btn-exam-promo" onclick="closeExamMoreMenu(); togglePromoQueueFromExam()" type="button"
                     class="hidden w-full px-3.5 py-2.5 text-left text-xs font-bold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-slate-800 flex items-center gap-2 transition-colors cursor-pointer">
                     <i data-lucide="pin" class="w-4 h-4 text-indigo-500 shrink-0"></i>
                     <span id="btn-exam-promo-label">📌 เตรียมโปรโมท</span>
                   </button>
                   <button id="btn-flag-question" onclick="closeExamMoreMenu(); openFlagQuestionModal()" type="button"
-                    class="w-full px-3.5 py-2.5 text-left text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center gap-2 transition-colors cursor-pointer">
+                    class="hidden sm:flex w-full px-3.5 py-2.5 text-left text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 items-center gap-2 transition-colors cursor-pointer">
                     <i data-lucide="flag" class="w-4 h-4 text-rose-500 shrink-0"></i>
                     <span>รายงานข้อสอบหรือเฉลยผิด</span>
                   </button>
@@ -1653,7 +1672,7 @@
 </section>
 
     <!-- ================= หน้าที่ 5: My Dashboard (แดชบอร์ดสถิติส่วนบุคคล) ================= -->
-<section id="page-dashboard" class="hidden space-y-3 sm:space-y-5">
+<section id="page-dashboard" class="hidden flex flex-col gap-3 sm:gap-5">
 
   <!-- Tutor / Classroom Mode: Folder-Based Student Weakness Stats (Standard Brand Indigo) -->
   <div id="tutor-folder-stats-view" class="hidden space-y-4">
@@ -4957,8 +4976,8 @@
 
   <!-- รวมไฟล์ JavaScript -->
   
-  <script src="/supabase-adapter.js?v=12.12.13.31"></script>
-  <script src="/app-bundle.js?v=12.12.13.31"></script>
+  <script src="/supabase-adapter.js?v=12.12.22.03"></script>
+  <script src="/app-bundle.js?v=12.12.22.03"></script>
 
 
 </body>
