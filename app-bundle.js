@@ -1150,7 +1150,7 @@
     const isAdminOrAssistant = currentUserProfile && 
       (currentUserProfile.role === 'admin' || currentUserProfile.role === 'assistant_admin');
 
-    const navBaseCls = 'flex-1 sm:flex-initial min-w-0 justify-center flex flex-col sm:flex-row items-center gap-0.5 sm:gap-2 px-1.5 sm:px-4 py-1 sm:py-2 rounded-lg sm:rounded-xl text-[10px] sm:text-sm font-bold whitespace-nowrap transition-all duration-200 cursor-pointer';
+    const navBaseCls = 'flex-1 sm:flex-initial min-w-0 justify-center flex flex-row items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-lg sm:rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all duration-200 cursor-pointer';
     tabLib.className = navBaseCls;
     tabUp.className = navBaseCls;
     if (tabDash) {
@@ -1274,22 +1274,28 @@
         loadPrivateAndTutorBatches();
       }
       if (typeof renderUploadTutorRoomsSelector === 'function') renderUploadTutorRoomsSelector();
+      if (typeof syncPersonalHubOnOpen === 'function') syncPersonalHubOnOpen();
     } else if (page === 'dashboard') {
       stopExamTimer();
       mainNav.classList.remove('hidden');
       examIndicator.classList.add('hidden');
       if (pageDash) pageDash.classList.remove('hidden');
       if (tabDash) tabDash.classList.add(...activeClasses);
-      tabLib.classList.add(...inactiveClasses);
+      // Public Stats lives inside "คลังกลาง" tab on User Navbar
+      tabLib.classList.add(...activeClasses);
       tabUp.classList.add(...inactiveClasses);
       if (tabClassroom) tabClassroom.classList.add(...inactiveClasses);
       if (tabAdmin && isAdminOrAssistant) tabAdmin.classList.add(...inactiveClasses);
       const isTutorDashMode = typeof getActiveAppMode === 'function' && getActiveAppMode() === 'tutor' && !(typeof isTutorAccountRole === 'function' && isTutorAccountRole(currentUserProfile));
       const tutFolderDash = document.getElementById('tutor-folder-stats-view');
       const pubDashBody = document.getElementById('public-dashboard-body');
+      const pubDashHubSwitcher = document.getElementById('public-dash-hub-switcher');
       if (tutFolderDash && pubDashBody) {
         tutFolderDash.classList.toggle('hidden', !isTutorDashMode);
         pubDashBody.classList.toggle('hidden', isTutorDashMode);
+      }
+      if (pubDashHubSwitcher) {
+        pubDashHubSwitcher.classList.toggle('hidden', isTutorDashMode);
       }
       if (isTutorDashMode && typeof loadStudentFolderStats === 'function') {
         loadStudentFolderStats();
@@ -3402,21 +3408,22 @@
   let _masteryAnalyticsReqSeq = 0;
 
   function switchDashboardSubTab(subTab) {
-    const viewBatches = document.getElementById('dash-subview-my-batches');
+    if (subTab === 'my-batches') {
+      window._pendingPersonalHubTab = 'my-batches';
+      switchPage('upload');
+      return;
+    }
     const viewAttempts = document.getElementById('dash-subview-recent-attempts');
     const viewMastery = document.getElementById('dash-subview-mastery');
-    const btnBatches = document.getElementById('btn-tab-my-batches');
     const btnAttempts = document.getElementById('btn-tab-recent-attempts');
     const btnMastery = document.getElementById('btn-tab-mastery');
 
-    const activeCls = 'min-h-[44px] flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-2.5 sm:px-5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all shadow-xs bg-white text-indigo-600 cursor-pointer';
-    const inactiveCls = 'min-h-[44px] flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-2.5 sm:px-5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all text-slate-600 hover:text-slate-900 bg-transparent shadow-none cursor-pointer';
+    const activeCls = 'min-h-[42px] flex items-center justify-center gap-1.5 px-3 sm:px-5 py-2 rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap transition-all shadow-xs bg-white text-indigo-600 cursor-pointer';
+    const inactiveCls = 'min-h-[42px] flex items-center justify-center gap-1.5 px-3 sm:px-5 py-2 rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap transition-all text-slate-600 hover:text-slate-900 bg-transparent shadow-none cursor-pointer';
 
-    if (viewBatches) viewBatches.classList.toggle('hidden', subTab !== 'my-batches');
     if (viewAttempts) viewAttempts.classList.toggle('hidden', subTab !== 'recent-attempts');
     if (viewMastery) viewMastery.classList.toggle('hidden', subTab !== 'mastery');
 
-    if (btnBatches) btnBatches.className = subTab === 'my-batches' ? activeCls : inactiveCls;
     if (btnAttempts) btnAttempts.className = subTab === 'recent-attempts' ? activeCls : inactiveCls;
     if (btnMastery) btnMastery.className = subTab === 'mastery' ? activeCls : inactiveCls;
 
@@ -3430,6 +3437,50 @@
       }
     }
     if (typeof lucide !== 'undefined') lucide.createIcons();
+  }
+
+  let _activePersonalHubTab = 'my-batches';
+
+  function switchPersonalHubTab(tab) {
+    _activePersonalHubTab = tab === 'import' ? 'import' : 'my-batches';
+    const viewBatches = document.getElementById('dash-subview-my-batches');
+    const viewImport = document.getElementById('personal-subview-import');
+    const btnBatches = document.getElementById('btn-personal-tab-batches');
+    const btnImport = document.getElementById('btn-personal-tab-import');
+
+    const act = 'min-h-[38px] px-3 sm:px-4 py-1.5 rounded-lg bg-white text-brand-700 shadow-2xs text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-all';
+    const inact = 'min-h-[38px] px-3 sm:px-4 py-1.5 rounded-lg text-slate-600 hover:text-brand-700 text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-all';
+
+    if (viewBatches) viewBatches.classList.toggle('hidden', _activePersonalHubTab !== 'my-batches');
+    if (viewImport) viewImport.classList.toggle('hidden', _activePersonalHubTab !== 'import');
+    if (btnBatches) btnBatches.className = _activePersonalHubTab === 'my-batches' ? act : inact;
+    if (btnImport) btnImport.className = _activePersonalHubTab === 'import' ? act : inact;
+
+    if (_activePersonalHubTab === 'my-batches') {
+      if (!Array.isArray(allBatches) || allBatches.length === 0) {
+        if (typeof loadBatches === 'function') loadBatches(false);
+      }
+      renderMyBatches();
+    }
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+  }
+
+  function syncPersonalHubOnOpen() {
+    const isTutorUploadMode = Boolean(
+      (typeof uploadTutorTargetRoomId !== 'undefined' && uploadTutorTargetRoomId) ||
+      (typeof getActiveAppMode === 'function' && getActiveAppMode() === 'tutor')
+    );
+    const hubHeader = document.getElementById('personal-hub-header');
+    if (hubHeader) hubHeader.classList.toggle('hidden', isTutorUploadMode);
+
+    if (isTutorUploadMode) {
+      switchPersonalHubTab('import');
+      return;
+    }
+
+    const targetTab = window._pendingPersonalHubTab || 'my-batches';
+    window._pendingPersonalHubTab = null;
+    switchPersonalHubTab(targetTab);
   }
 
   function loadUserMasteryAnalytics(forceRefresh = false) {
@@ -5391,7 +5442,7 @@
       .deleteUserExamAttempt(attemptId, batchId, currentUserProfile);
   }
 
-  let myLibraryViewMode = localStorage.getItem('quizsilo_my_view_mode') || 'folder';
+  let myLibraryViewMode = localStorage.getItem('quizsilo_my_view_mode') || (window.innerWidth < 768 ? 'card' : 'folder');
   let activePersonalFolder = null;
   let selectedMyBatchIds = new Set();
   let lastVisibleMyBatches = [];
@@ -5410,9 +5461,9 @@
   }
 
   function setMyLibraryViewMode(mode) {
-    myLibraryViewMode = mode === 'table' ? 'table' : 'folder';
+    myLibraryViewMode = (mode === 'table' || mode === 'card') ? mode : 'folder';
     localStorage.setItem('quizsilo_my_view_mode', myLibraryViewMode);
-    if (myLibraryViewMode === 'table') activePersonalFolder = null;
+    if (myLibraryViewMode !== 'folder') activePersonalFolder = null;
     clearMySelection();
     renderMyBatches();
   }
@@ -5610,29 +5661,44 @@
 
     const isAdmin = currentUserProfile && currentUserProfile.role === 'admin';
     const kw = (document.getElementById('dash-my-search')?.value || '').toLowerCase().trim();
-    const myBatchesAll = (allBatches || []).filter(b => isOwner(b));
+    const myBatchesMap = new Map();
+    (allBatches || []).filter(b => isOwner(b)).forEach(b => {
+      if (b && b.batchId) myBatchesMap.set(b.batchId, b);
+    });
+    if (typeof _privateTutorState !== 'undefined' && Array.isArray(_privateTutorState.ownedBatches)) {
+      _privateTutorState.ownedBatches
+        .filter(b => b && b.batchId && b.visibility !== 'tutor_code')
+        .forEach(b => {
+          if (!myBatchesMap.has(b.batchId)) myBatchesMap.set(b.batchId, b);
+        });
+    }
+    const myBatchesAll = Array.from(myBatchesMap.values());
     const myBatches = kw ? myBatchesAll.filter(b => (b.batchName || '').toLowerCase().includes(kw)) : myBatchesAll;
 
     if (countBadge) countBadge.textContent = `${myBatchesAll.length} รายการ`;
     const tabBadge = document.getElementById('tab-badge-my-batches');
     if (tabBadge) tabBadge.textContent = myBatchesAll.length;
 
-    // Sync view mode buttons
+    // Sync view mode buttons [โฟลเดอร์ | การ์ด | ตาราง]
     const btnFolder = document.getElementById('my-view-toggle-folder');
+    const btnCard = document.getElementById('my-view-toggle-card');
     const btnTable = document.getElementById('my-view-toggle-table');
     if (btnFolder && btnTable) {
-      const act = 'px-2.5 py-1 rounded-lg bg-white text-indigo-700 shadow-2xs transition-all flex items-center gap-1 cursor-pointer';
-      const inact = 'px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition-all flex items-center gap-1 cursor-pointer';
+      const act = 'min-h-[34px] px-2.5 sm:px-3 py-1 rounded-lg bg-white text-brand-700 shadow-2xs transition-all flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer';
+      const inact = 'min-h-[34px] px-2.5 sm:px-3 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition-all flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer';
       btnFolder.className = myLibraryViewMode === 'folder' ? act : inact;
+      if (btnCard) btnCard.className = myLibraryViewMode === 'card' ? act : inact;
       btnTable.className = myLibraryViewMode === 'table' ? act : inact;
     }
 
     const folderGrid = document.getElementById('dash-my-folder-grid');
+    const cardGrid = document.getElementById('dash-my-card-grid');
     const breadcrumb = document.getElementById('dash-my-folder-breadcrumb');
     const tableContainer = document.getElementById('dash-my-table-container');
 
     if (myBatchesAll.length === 0 && getCustomPersonalFolders().length === 0) {
       tbody.innerHTML = '';
+      if (cardGrid) { cardGrid.innerHTML = ''; cardGrid.classList.add('hidden'); }
       if (folderGrid) folderGrid.classList.add('hidden');
       if (breadcrumb) breadcrumb.classList.add('hidden');
       if (tableContainer) tableContainer.classList.add('hidden');
@@ -5645,6 +5711,7 @@
     // Folder Grid Mode
     if (myLibraryViewMode === 'folder' && !kw && activePersonalFolder === null) {
       if (folderGrid) folderGrid.classList.remove('hidden');
+      if (cardGrid) cardGrid.classList.add('hidden');
       if (breadcrumb) breadcrumb.classList.add('hidden');
       if (tableContainer) tableContainer.classList.add('hidden');
 
@@ -5699,9 +5766,11 @@
       return;
     }
 
-    // Table / Inside Folder Mode
+    // Card / Table / Inside Folder Mode
     if (folderGrid) folderGrid.classList.add('hidden');
-    if (tableContainer) tableContainer.classList.remove('hidden');
+    const useCardLayout = myLibraryViewMode === 'card' || (myLibraryViewMode === 'folder' && window.innerWidth < 768);
+    if (cardGrid) cardGrid.classList.toggle('hidden', !useCardLayout);
+    if (tableContainer) tableContainer.classList.toggle('hidden', useCardLayout);
 
     let displayMyBatches = myBatches;
     if (myLibraryViewMode === 'folder' && !kw && activePersonalFolder !== null) {
@@ -5720,6 +5789,72 @@
     lastVisibleMyBatches = displayMyBatches;
     if (displayMyBatches.length === 0) {
       tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-slate-400 text-xs">ไม่มีชุดข้อสอบในโฟลเดอร์นี้</td></tr>`;
+      if (cardGrid) cardGrid.innerHTML = `<div class="col-span-full py-10 text-center text-slate-400 text-xs">ไม่มีชุดข้อสอบที่ตรงเงื่อนไข</div>`;
+      updateMyBulkBar();
+      return;
+    }
+
+    if (useCardLayout && cardGrid) {
+      cardGrid.innerHTML = displayMyBatches.map((b) => {
+        const isVerified = checkBatchAllVerified(b);
+        const isAutoHidden = Boolean(b.autoHidden || Number(b.flagCount) >= 10);
+        const flagCount = Number(b.flagCount || 0);
+        const cleanCat = b.batchCategory ? b.batchCategory.split('|')[0].trim() : 'ทั่วไป';
+        const isChecked = selectedMyBatchIds.has(b.batchId);
+        const safeTitle = escapeHtml(b.batchName || '');
+
+        let fileTypeBadge = `<span class="px-1.5 py-0.5 bg-blue-50 text-blue-600 border border-blue-200 rounded text-[10px] font-bold shrink-0">ภาพ</span>`;
+        if (b.isCustomQuiz || b.fileType === 'ชุดสุ่ม') {
+          fileTypeBadge = `<span class="px-1.5 py-0.5 bg-amber-50 text-amber-700 border border-amber-300 rounded text-[10px] font-bold shrink-0">สุ่ม</span>`;
+        } else if (b.fileType === 'PDF') {
+          fileTypeBadge = `<span class="px-1.5 py-0.5 bg-red-50 text-red-600 border border-red-200 rounded text-[10px] font-bold shrink-0">PDF</span>`;
+        } else if (b.fileType === 'ข้อความ' || b.fileType === 'TXT' || b.fileType === 'MD') {
+          fileTypeBadge = `<span class="px-1.5 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded text-[10px] font-bold shrink-0">TXT</span>`;
+        }
+
+        let statusPill = isVerified
+          ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap"><i data-lucide="check-circle" class="w-3 h-3"></i> พร้อมสอบ</span>`
+          : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap"><i data-lucide="clock" class="w-3 h-3"></i> รอตรวจ</span>`;
+        if (isAutoHidden) {
+          statusPill = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-300 whitespace-nowrap"><i data-lucide="shield-alert" class="w-3 h-3"></i> ถูกระงับ</span>`;
+        } else if (flagCount > 0) {
+          statusPill = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 whitespace-nowrap"><i data-lucide="flag" class="w-3 h-3"></i> รายงาน ${flagCount}/10</span>`;
+        }
+
+        let primaryBtn = isVerified
+          ? `<button type="button" onclick="startExam('${b.batchId}')" class="flex-1 min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer whitespace-nowrap"><i data-lucide="play" class="w-3.5 h-3.5"></i><span>ทำข้อสอบ</span></button>`
+          : `<button type="button" onclick="openReviewMode('${b.batchId}')" class="flex-1 min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer whitespace-nowrap"><i data-lucide="pen-line" class="w-3.5 h-3.5"></i><span>ตรวจเฉลย</span></button>`;
+        if (isAutoHidden) {
+          primaryBtn = `<button type="button" onclick="openReviewMode('${b.batchId}')" class="flex-1 min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer whitespace-nowrap"><i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i><span>แก้ไขด่วน</span></button>`;
+        }
+
+        return `
+          <div class="bg-slate-50/70 hover:bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200/90 hover:border-brand-300 shadow-2xs transition-all flex flex-col justify-between gap-3">
+            <div class="flex flex-col gap-2">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <input type="checkbox" class="my-row-checkbox w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer shrink-0" ${isChecked ? 'checked' : ''} onchange="toggleMyBatchSelect('${b.batchId}', this.checked)">
+                  ${fileTypeBadge}
+                  <span class="text-[11px] font-bold text-slate-500 tabular-nums whitespace-nowrap">${b.totalQuestions || 0} ข้อ</span>
+                </div>
+                ${statusPill}
+              </div>
+              <h3 class="text-sm font-extrabold text-slate-800 line-clamp-2 leading-snug">${safeTitle}</h3>
+              <div class="flex items-center gap-1.5 flex-wrap text-[11px] text-slate-500">
+                <span class="px-2 py-0.5 rounded-lg bg-white border border-slate-200/80 font-semibold truncate max-w-[180px]">${escapeHtml(cleanCat)}</span>
+                ${b.personalFolder ? `<span class="px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200/60 font-semibold truncate max-w-[140px]">${escapeHtml(b.personalFolder)}</span>` : ''}
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 pt-2.5 border-t border-slate-200/70">
+              ${primaryBtn}
+              ${isVerified ? `<button type="button" onclick="openReviewMode('${b.batchId}')" class="w-[38px] h-[38px] inline-flex items-center justify-center text-slate-500 hover:text-brand-600 bg-white border border-slate-200 hover:border-brand-300 rounded-xl transition-all cursor-pointer shrink-0" title="ตรวจและแก้ไข"><i data-lucide="pen-line" class="w-4 h-4"></i></button>` : ''}
+              <button type="button" onclick="openMoveFolderModal(['${b.batchId}'], 'personal')" class="w-[38px] h-[38px] inline-flex items-center justify-center text-slate-500 hover:text-indigo-600 bg-white border border-slate-200 hover:border-indigo-300 rounded-xl transition-all cursor-pointer shrink-0" title="ย้ายโฟลเดอร์"><i data-lucide="folder-input" class="w-4 h-4"></i></button>
+              <button type="button" onclick="confirmDeleteMyBatch('${b.batchId}', '${safeTitle.replace(/'/g, "\\'")}')" class="w-[38px] h-[38px] inline-flex items-center justify-center text-slate-400 hover:text-rose-600 bg-white border border-slate-200 hover:border-rose-300 rounded-xl transition-all cursor-pointer shrink-0" title="ลบชุดข้อสอบ"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      if (typeof lucide !== 'undefined') lucide.createIcons();
       updateMyBulkBar();
       return;
     }
@@ -7450,6 +7585,7 @@
           tutorHomeMap: res?.tutorHomeMap || {}
         };
         renderPrivateAndTutorSection();
+        if (typeof renderMyBatches === 'function') renderMyBatches();
         if (typeof syncClassroomNavVisibility === 'function') syncClassroomNavVisibility();
         if (typeof renderClassroomSidebar === 'function') renderClassroomSidebar();
         if (typeof renderClassroomPage === 'function') renderClassroomPage();
@@ -7469,6 +7605,7 @@
         console.warn('loadPrivateAndTutorBatches warning:', err);
         _privateTutorState.loaded = true;
         renderPrivateAndTutorSection();
+        if (typeof renderMyBatches === 'function') renderMyBatches();
         if (typeof syncClassroomNavVisibility === 'function') syncClassroomNavVisibility();
       })
       .getPrivateAndTutorBatches(prof);
