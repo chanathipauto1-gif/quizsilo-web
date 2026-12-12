@@ -10759,14 +10759,64 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
 
   function syncExamShuffleButtonsUI() {
     const btnQ = document.getElementById('btn-shuffle-questions');
+    const lblQ = document.getElementById('btn-shuffle-questions-label');
     const hideControls = Boolean(isExamSubmitted || isReviewMode || (currentExamBatch && currentExamBatch.isFlagship));
     if (btnQ) {
-      btnQ.className = (hideControls ? 'hidden ' : 'inline-flex ') +
-        'items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer select-none ' +
+      btnQ.className = (hideControls ? 'hidden' : 'flex') +
+        ' w-full px-3.5 py-2.5 text-left text-xs font-bold items-center gap-2 transition-colors cursor-pointer ' +
         (isShuffleQuestions
-          ? 'bg-brand-600 text-white border-brand-600 shadow-2xs'
-          : 'bg-slate-50 hover:bg-brand-50 dark:bg-slate-800/80 dark:hover:bg-slate-700 text-slate-500 hover:text-brand-700 dark:text-slate-300 border-slate-200/80 dark:border-slate-700');
+          ? 'bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-300'
+          : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800');
     }
+    if (lblQ) {
+      lblQ.textContent = isShuffleQuestions ? 'สลับลำดับข้อสอบ (เปิดอยู่)' : 'สลับลำดับข้อสอบ';
+    }
+  }
+
+  function shortenExamCategory(raw) {
+    const s = String(raw || '').trim();
+    const map = {
+      'ความสามารถในการคิดวิเคราะห์': 'คิดวิเคราะห์',
+      'ทักษะภาษาอังกฤษ': 'ภาษาอังกฤษ',
+      'ความรู้และลักษณะการเป็นข้าราชการที่ดี': 'ข้าราชการที่ดี',
+      'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน': 'ความรู้ทั่วไป',
+      'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)': 'วิชาเอก',
+      'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา': 'กฎหมายฯ',
+      'ข้อสอบรวมหลายหมวด': 'รวมหลายหมวด'
+    };
+    return map[s] || s || 'ทั่วไป';
+  }
+
+  function shortenExamSubCategory(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    const map = {
+      'การคิดวิเคราะห์เชิงภาษา': 'เชิงภาษา',
+      'การคิดวิเคราะห์เชิงนามธรรม': 'เชิงนามธรรม',
+      'การคิดวิเคราะห์เชิงปริมาณ': 'เชิงปริมาณ',
+      'Grammar and Structure': 'Grammar',
+      'พ.ร.บ.ระเบียบบริหารราชการแผ่นดิน': 'พ.ร.บ.บริหารฯ',
+      'พ.ร.ฎ.ว่าด้วยหลักเกณฑ์และวิธีการการบริหารกิจการบ้านเมืองที่ดี': 'พ.ร.ฎ.บ้านเมืองที่ดี',
+      'พ.ร.บ.วิธีปฏิบัติราชการทางปกครอง': 'พ.ร.บ.ปกครอง',
+      'พ.ร.บ.มาตรฐานทางจริยธรรม': 'จริยธรรม',
+      'พ.ร.บ.ความรับผิดละเมิดของเจ้าหน้าที่': 'ความรับผิดละเมิด',
+      'ป.อาญา พ.ศ. 2499 ในส่วนของความผิดต่อตำแหน่งหน้าที่ราชการ': 'ป.อาญา ตำแหน่งฯ',
+      'การเปลี่ยนแปลงบริบทของโลก สังคม และเศรษฐกิจพอเพียง': 'บริบทโลก/พอเพียง',
+      'จิตวิทยาพัฒนาการ จิตวิทยาการศึกษา และจิตวิทยาให้คำปรึกษา': 'จิตวิทยา',
+      'หลักสูตร ศาสตร์การสอน และเทคโนโลยีดิจิทัล': 'หลักสูตร/การสอน',
+      'การวัดและประเมินผล และการวิจัยในชั้นเรียน': 'วัดประเมิน วิจัย',
+      'งานประกันคุณภาพการศึกษา': 'ประกันคุณภาพ',
+      'กฎหมายที่เกี่ยวข้องกับการการศึกษาและบุคลากร': 'กฎหมายการศึกษา',
+      'แนวทางการปฏิรูปการศึกษา': 'ปฏิรูปการศึกษา',
+      'ยุทธศาสตร์ชาติ แผนการศึกษาแห่งชาติ นโยบายและจุดเน้นกระทรวงศึกษาธิการ': 'ยุทธศาสตร์/นโยบาย'
+    };
+    if (map[s]) return map[s];
+    // For "วิชาเอก : สาระย่อย" keep concise form
+    if (s.includes(' : ')) {
+      const parts = s.split(' : ');
+      return parts.slice(1).join(' : ').trim() || s;
+    }
+    return s;
   }
 
   async function applyExamShuffleToggle(nextShuffleQ, toastMsg) {
@@ -11136,19 +11186,31 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       catEl.textContent = q.category || 'ทั่วไป';
       catEl.title = q.category || 'ทั่วไป';
     }
-    const subCatEl = document.getElementById('current-q-subcategory');
-    const subSepEl = document.getElementById('current-q-subcat-sep');
+    // Single-line compact Breadcrumb:
+    //   Admin / Assistant: ชื่อชุด > Cat ย่อ > SubCat ย่อ
+    //   General / Student: Cat ย่อ > SubCat ย่อ
+    const bcEl = document.getElementById('current-q-breadcrumb');
+    const isAdminOrAssistantBc = Boolean(
+      currentUserProfile && (currentUserProfile.role === 'admin' || currentUserProfile.role === 'assistant_admin')
+    );
+    const shortCat = shortenExamCategory(q.category || 'ทั่วไป');
     const cleanSub = String(q.subCategory || '').trim();
-    if (subCatEl) {
-      if (cleanSub && cleanSub !== (q.category || '').trim()) {
-        subCatEl.textContent = cleanSub;
-        subCatEl.title = cleanSub;
-        subCatEl.classList.remove('hidden');
-        if (subSepEl) subSepEl.classList.remove('hidden');
-      } else {
-        subCatEl.classList.add('hidden');
-        if (subSepEl) subSepEl.classList.add('hidden');
+    const shortSub = (cleanSub && cleanSub !== (q.category || '').trim()) ? shortenExamSubCategory(cleanSub) : '';
+    const batchOrigin = String(q.originBatchName || currentExamBatch?.batchName || '').trim();
+
+    if (bcEl) {
+      const parts = [];
+      if (isAdminOrAssistantBc && batchOrigin) {
+        const shortBatch = batchOrigin.length > 26 ? batchOrigin.slice(0, 25) + '…' : batchOrigin;
+        parts.push(`<span class="text-slate-500 dark:text-slate-400 font-semibold">${escapeHtml(shortBatch)}</span>`);
       }
+      parts.push(`<span class="text-slate-700 dark:text-slate-200 font-bold">${escapeHtml(shortCat)}</span>`);
+      if (shortSub) {
+        parts.push(`<span class="text-brand-700 dark:text-brand-300 font-extrabold">${escapeHtml(shortSub)}</span>`);
+      }
+      bcEl.innerHTML = parts.join('<span class="mx-1 text-slate-300 dark:text-slate-600 font-bold">&gt;</span>');
+      const fullTooltip = [isAdminOrAssistantBc ? batchOrigin : '', q.category || '', cleanSub].filter(Boolean).join(' > ');
+      bcEl.title = fullTooltip;
     }
     
     const sourceBadge = document.getElementById('current-q-source-badge');
