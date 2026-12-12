@@ -1088,7 +1088,7 @@
         <div class="flex items-center gap-2">
           <button onclick="switchPage('dashboard')" type="button" class="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white rounded-xl text-xs sm:text-sm font-bold shadow-md shadow-brand-500/25 transition-all cursor-pointer active:scale-95">
             <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
-            <span>ไปที่แดชบอร์ด</span>
+            <span>ไปที่สถิติ จุดอ่อน</span>
           </button>
         </div>
       `;
@@ -10551,9 +10551,22 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
                 timer: 3000,
                 timerProgressBar: false
               });
-              const isTutorUploadToast = typeof getUserWorldMode === 'function'
-                ? getUserWorldMode(currentUserProfile) === 'tutor'
-                : (typeof getActiveAppMode === 'function' && getActiveAppMode() === 'tutor' && typeof isTutorAccountRole === 'function' && isTutorAccountRole(currentUserProfile));
+              const isTutorUploadToast = typeof getActiveAppMode === 'function' && getActiveAppMode() === 'tutor';
+              const isAdminPublicToast = !isTutorUploadToast && currentUserProfile && (currentUserProfile.role === 'admin' || currentUserProfile.role === 'assistant_admin');
+              const toastDesc = isTutorUploadToast
+                ? 'ข้อสอบพักอยู่ที่ห้องเรียนของคุณ รอตรวจทานก่อนเปิดให้นักเรียนเห็น'
+                : (isAdminPublicToast ? 'ตรวจทานเฉลยเพื่อเผยแพร่ได้ที่หน้าคลังกลาง' : 'ตรวจทานเฉลยได้ที่หน้าคลังส่วนตัว');
+              const toastBtnHtml = isTutorUploadToast
+                ? `<button onclick="openTutorTabFromNav('library'); Swal.close();" class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold text-[11px] shadow-xs cursor-pointer transition-all inline-flex items-center gap-1">
+                    <span>ไปตรวจในห้องเรียน</span>
+                  </button>`
+                : (isAdminPublicToast
+                  ? `<button onclick="switchPage('library'); Swal.close();" class="px-2.5 py-1 bg-brand-600 hover:bg-brand-700 text-white rounded-lg font-bold text-[11px] shadow-xs cursor-pointer transition-all inline-flex items-center gap-1">
+                      <span>ไปที่คลังกลาง</span>
+                    </button>`
+                  : `<button onclick="window._pendingPersonalHubTab='my-batches'; switchPage('upload'); Swal.close();" class="px-2.5 py-1 bg-brand-600 hover:bg-brand-700 text-white rounded-lg font-bold text-[11px] shadow-xs cursor-pointer transition-all inline-flex items-center gap-1">
+                      <span>ไปที่คลังส่วนตัว</span>
+                    </button>`);
               Toast.fire({
                 icon: 'success',
                 html: `
@@ -10565,17 +10578,10 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
                       ชุด "${dName}"
                     </div>
                     <div class="text-[11px] text-slate-400 mt-0.5">
-                      ${isTutorUploadToast ? 'ข้อสอบพักอยู่ที่ห้องจัดการข้อสอบ รอตรวจทานก่อนส่งเข้าห้องเรียน' : 'ตรวจทานเฉลยได้ที่หน้าแดชบอร์ด'}
+                      ${toastDesc}
                     </div>
                     <div class="mt-2.5">
-                      ${isTutorUploadToast
-                        ? `<button onclick="openTutorTabFromNav('staging'); Swal.close();" class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold text-[11px] shadow-xs cursor-pointer transition-all inline-flex items-center gap-1">
-                            <span>ไปที่ห้องจัดการข้อสอบ</span>
-                          </button>`
-                        : `<button onclick="switchPage('dashboard'); Swal.close();" class="px-2.5 py-1 bg-brand-600 hover:bg-brand-700 text-white rounded-lg font-bold text-[11px] shadow-xs cursor-pointer transition-all inline-flex items-center gap-1">
-                            <span>ไปที่หน้าแดชบอร์ด</span>
-                          </button>`
-                      }
+                      ${toastBtnHtml}
                     </div>
                   </div>
                 `
@@ -10960,14 +10966,52 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
 
   function stopExamTimer() { if (examTimerInterval) { clearInterval(examTimerInterval); examTimerInterval = null; } }
 
+  function resolveExamBatchWorld(batch) {
+    const appMode = typeof getActiveAppMode === 'function' ? getActiveAppMode() : 'public';
+    if (appMode === 'tutor') return 'tutor';
+    if (batch && batch.visibility === 'tutor_code') return 'tutor';
+    if (batch && batch.visibility === 'private') return 'personal';
+    return 'public';
+  }
+
+  function navigateToWorldDestination(targetType, batch) {
+    const world = resolveExamBatchWorld(batch);
+    if (world === 'tutor') {
+      const isTutorAcc = typeof isTutorAccountRole === 'function' && isTutorAccountRole(currentUserProfile);
+      if (targetType === 'stats') {
+        if (isTutorAcc && typeof openTutorTabFromNav === 'function') {
+          openTutorTabFromNav('stats');
+        } else {
+          switchPage('dashboard');
+        }
+      } else {
+        if (isTutorAcc && typeof openTutorTabFromNav === 'function') {
+          openTutorTabFromNav('library');
+        } else {
+          switchPage('classroom');
+        }
+      }
+      return;
+    }
+    if (world === 'personal') {
+      window._pendingPersonalHubTab = targetType === 'stats' ? 'stats' : 'my-batches';
+      switchPage('upload');
+      if (typeof loadPrivateAndTutorBatches === 'function') loadPrivateAndTutorBatches();
+      return;
+    }
+    if (targetType === 'stats') {
+      if (typeof openPublicStatsTab === 'function') openPublicStatsTab('mastery');
+      else switchPage('dashboard');
+    } else {
+      switchPage('library');
+    }
+  }
+
   function goToMasteryAfterExam() {
     guardExitWithPendingQuickEdits(() => {
       closeExamQuickEditDrawer();
       stopExamTimer();
-      switchPage('dashboard');
-      if (typeof switchDashboardSubTab === 'function') {
-        switchDashboardSubTab('mastery');
-      }
+      navigateToWorldDestination('stats', currentExamBatch);
     });
   }
 
@@ -10986,8 +11030,8 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         }
       }
       stopExamTimer();
-      showToast('info', 'พักการทำข้อสอบและซิงค์ขึ้นเซิร์ฟเวอร์แล้ว ทำต่อได้จากหน้าแดชบอร์ดครับ');
-      switchPage('dashboard');
+      showToast('info', 'พักการทำข้อสอบและซิงค์แล้ว ทำต่อได้จากหน้าสถิติครับ');
+      navigateToWorldDestination('stats', currentExamBatch);
       if (typeof renderInProgressExams === 'function') renderInProgressExams();
       if (currentExamBatch && !currentExamBatch.isVirtual) {
         loadBatches(false);
@@ -11015,8 +11059,9 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
           if (typeof resetExamCrossCheckState === 'function') resetExamCrossCheckState();
           closeExamQuickEditDrawer();
           stopExamTimer();
-          if (currentExamBatch && currentExamBatch.batchId) {
-            clearProfileDraft(currentExamBatch.batchId);
+          const prevBatch = currentExamBatch;
+          if (prevBatch && prevBatch.batchId) {
+            clearProfileDraft(prevBatch.batchId);
           }
           userAnswers = {};
           revealedQuestions = {};
@@ -11024,7 +11069,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
           currentQuestions = [];
           examSecondsElapsed = 0;
           currentExamBatch = null;
-          switchPage('library');
+          navigateToWorldDestination('library', prevBatch);
           loadBatches(true);
         });
       }
@@ -11043,7 +11088,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
   function exitExamWithoutSave() {
     if (typeof resetExamCrossCheckState === 'function') resetExamCrossCheckState();
     stopExamTimer();
-    switchPage('library');
+    navigateToWorldDestination('library', currentExamBatch);
   }
 
   // ฟังก์ชันรีวิวชุดข้อสอบ (1-5 ดาว) และออกจากห้องสอบ
@@ -14760,7 +14805,11 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     if (res.newTotal > 0) {
       openReviewMode(currentExamBatch.batchId);
     } else {
-      switchPage('library');
+      if (typeof navigateToWorldDestination === 'function') {
+        navigateToWorldDestination('library', currentExamBatch);
+      } else {
+        switchPage('library');
+      }
       loadBatches(true);
     }
   }
@@ -14967,15 +15016,13 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
               allBatches[bIndex].isHidden = false;
             }
           }
-          const isTutorReviewFlow = (typeof getActiveAppMode === 'function' && getActiveAppMode() === 'tutor') ||
-            (currentExamBatch && currentExamBatch.visibility && currentExamBatch.visibility !== 'public');
-          if (isTutorReviewFlow && typeof openTutorTabFromNav === 'function') {
-            if (typeof loadPrivateAndTutorBatches === 'function') loadPrivateAndTutorBatches();
-            openTutorTabFromNav('library');
+          if (typeof navigateToWorldDestination === 'function') {
+            navigateToWorldDestination('library', currentExamBatch);
           } else {
-            switchPage('dashboard');
-            loadBatches(true);
+            switchPage('library');
           }
+          if (typeof loadPrivateAndTutorBatches === 'function') loadPrivateAndTutorBatches();
+          loadBatches(true);
         } else {
           Swal.fire('เกิดข้อผิดพลาด', res.message, 'error');
         }
