@@ -152,7 +152,7 @@
             <div>
               <div class="flex items-center gap-1.5">
                 <span id="brand-logo-text" class="text-base sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight">QuizSilo</span>
-                <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 13.12.01.19</span>
+                <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 13.12.01.36</span>
               </div>
               <span id="brand-logo-sub" class="hidden sm:block text-[10px] text-slate-400 dark:text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
             </div>
@@ -417,7 +417,7 @@
 
   <!-- MAIN CONTENT -->
   <main id="main-container" class="flex-grow max-w-7xl w-full mx-auto px-3 sm:px-6 pt-2.5 pb-5 sm:pt-4 sm:pb-6">
-    <!-- Shared Public Hub Top Shell: Welcome Banner + Flagship (if uncompleted) + 2-Tab Capsule [คลังข้อสอบ | สถิติ & จุดอ่อน] -->
+    <!-- Shared Top Shell: Welcome Banner (Public + Personal) + Flagship (Public only if uncompleted) + 3-Tab Public Capsule -->
     <div id="public-hub-top-shell" class="hidden flex flex-col gap-3 sm:gap-4 mb-3 sm:mb-4">
       <!-- Unified Homepage Welcome & Tier Banner -->
       <div id="dash-welcome-card" class="bg-gradient-to-br from-brand-600 via-indigo-600 to-indigo-700 rounded-2xl sm:rounded-3xl px-3.5 py-3 sm:px-6 sm:py-4 text-white shadow-lg shadow-indigo-950/10 relative overflow-hidden border border-indigo-400/20">
@@ -433,7 +433,7 @@
               <h1 class="text-sm sm:text-xl font-extrabold tracking-tight leading-snug truncate">
                 สวัสดี <span id="dash-hero-name" class="text-amber-200">ผู้ฝึกซ้อม</span>
               </h1>
-              <button type="button" onclick="refreshPublicHubData()" class="h-8 w-8 sm:h-9 sm:w-auto sm:px-3 inline-flex items-center justify-center gap-1.5 bg-white/15 hover:bg-white/25 active:scale-[0.97] border border-white/30 rounded-lg sm:rounded-xl text-xs font-bold text-white transition-all shadow-xs cursor-pointer shrink-0 backdrop-blur-xs" title="รีเฟรชข้อมูล" aria-label="รีเฟรชข้อมูล">
+              <button type="button" onclick="refreshPublicHubData()" class="h-8 w-8 sm:h-9 sm:w-auto sm:px-3 inline-flex items-center justify-center gap-1.5 bg-white/15 hover:bg-white/25 active:scale-[0.97] border border-white/30 rounded-lg sm:rounded-xl text-xs font-bold text-white transition-all shadow-xs cursor-pointer shrink-0 backdrop-blur-xs" title="รีเฟรชข้อมูลหน้านี้" aria-label="รีเฟรชข้อมูลหน้านี้">
                 <i data-lucide="refresh-cw" id="dash-refresh-icon" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i>
                 <span class="hidden sm:inline">รีเฟรช</span>
               </button>
@@ -458,16 +458,23 @@
       <!-- Flagship Mock Exam Hero Slot (Shown below Welcome Banner ONLY if not completed yet; moves to Sidebar once completed) -->
       <div id="lib-flagship-hero-slot" class="hidden"></div>
 
-      <!-- Public Hub 2-Tab Capsule: คลังข้อสอบ | สถิติ & จุดอ่อน -->
+      <!-- Public Hub 3-Tab Capsule: คลังข้อสอบ | สถิติ จุดอ่อน | ประวัติ -->
       <div id="public-hub-subtabs" class="bg-white p-1.5 sm:p-2 rounded-2xl border border-slate-200/90 shadow-xs">
-        <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-xl border border-slate-200/80 gap-1">
-          <button type="button" id="btn-public-hub-library" onclick="switchPage('library')" class="min-h-[38px] px-3 sm:px-4 py-1.5 rounded-lg bg-white text-brand-700 shadow-2xs text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-all">
+        <div class="grid grid-cols-3 bg-slate-100 p-1 rounded-xl border border-slate-200/80 gap-1">
+          <button type="button" id="btn-public-hub-library" onclick="switchPage('library')" class="min-h-[42px] sm:min-h-[38px] px-2 sm:px-4 py-1.5 rounded-lg bg-white text-brand-700 shadow-2xs text-[11px] sm:text-sm font-extrabold flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 whitespace-nowrap cursor-pointer transition-all">
             <i data-lucide="layers" class="w-4 h-4 shrink-0"></i>
             <span>คลังข้อสอบ</span>
           </button>
-          <button type="button" id="btn-public-hub-stats" onclick="switchPage('dashboard')" class="min-h-[38px] px-3 sm:px-4 py-1.5 rounded-lg text-slate-600 hover:text-brand-700 text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-all">
+          <button type="button" id="btn-public-hub-stats" onclick="openPublicStatsTab('mastery')" class="min-h-[42px] sm:min-h-[38px] px-2 sm:px-4 py-1.5 rounded-lg text-slate-600 hover:text-brand-700 text-[11px] sm:text-sm font-bold flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 whitespace-nowrap cursor-pointer transition-all">
             <i data-lucide="bar-chart-3" class="w-4 h-4 shrink-0"></i>
-            <span>สถิติ &amp; จุดอ่อน</span>
+            <span>สถิติ จุดอ่อน</span>
+          </button>
+          <button type="button" id="btn-public-hub-history" onclick="openPublicStatsTab('recent-attempts')" class="min-h-[42px] sm:min-h-[38px] px-2 sm:px-4 py-1.5 rounded-lg text-slate-600 hover:text-brand-700 text-[11px] sm:text-sm font-bold flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 whitespace-nowrap cursor-pointer transition-all">
+            <i data-lucide="history" class="w-4 h-4 shrink-0"></i>
+            <span class="inline-flex items-center gap-1">
+              <span>ประวัติ</span>
+              <span id="tab-badge-recent-attempts" class="hidden sm:inline-block px-1.5 py-0.5 rounded-full text-[10px] bg-slate-200 text-slate-700 font-bold tabular-nums">0</span>
+            </span>
           </button>
         </div>
       </div>
@@ -580,10 +587,6 @@
       <button type="button" id="btn-lib-create-public-folder" onclick="createPublicFolderModal()" class="hidden min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0">
         <i data-lucide="folder-plus" class="w-3.5 h-3.5"></i>
         <span>สร้างโฟลเดอร์</span>
-      </button>
-
-      <button onclick="refreshCurrentLibraryView()" class="w-[40px] h-[40px] inline-flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-sm font-medium transition-colors shrink-0 cursor-pointer" title="รีเฟรชข้อมูล">
-        <i data-lucide="refresh-cw" id="refresh-lib-icon" class="w-4 h-4"></i>
       </button>
     </div>
 
@@ -789,21 +792,25 @@
     </div>
   </div>
 
-  <!-- Personal Hub Switcher Bar: 3 Capsules [ชุดของฉัน | สถิติ | นำเข้าข้อสอบ] (Hidden when uploading inside Tutor Studio) -->
+  <!-- Personal Hub Switcher Bar: 4 Capsules [คลัง | สถิติ | ประวัติ | นำเข้า] (Hidden when uploading inside Tutor Studio) -->
   <div id="personal-hub-header" class="bg-white p-1.5 sm:p-2 rounded-2xl border border-slate-200/90 shadow-xs">
-    <div class="grid grid-cols-3 bg-slate-100 p-1 rounded-xl border border-slate-200/80 gap-1">
-      <button type="button" id="btn-personal-tab-batches" onclick="switchPersonalHubTab('my-batches')" class="min-h-[38px] px-2 sm:px-3 py-1.5 rounded-lg bg-white text-brand-700 shadow-2xs text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap cursor-pointer transition-all">
-        <i data-lucide="folder-git-2" class="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0"></i>
-        <span>ชุดของฉัน</span>
-        <span id="tab-badge-my-batches" class="hidden sm:inline-block px-1.5 py-0.5 rounded-full text-[10px] bg-indigo-50 text-indigo-600 font-bold border border-indigo-200/60 tabular-nums">0</span>
+    <div class="grid grid-cols-4 bg-slate-100 p-1 rounded-xl border border-slate-200/80 gap-1">
+      <button type="button" id="btn-personal-tab-batches" onclick="switchPersonalHubTab('my-batches')" class="min-h-[42px] sm:min-h-[38px] px-1.5 sm:px-3 py-1.5 rounded-lg bg-white text-brand-700 shadow-2xs text-[11px] sm:text-sm font-extrabold flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 whitespace-nowrap cursor-pointer transition-all">
+        <i data-lucide="layers" class="w-4 h-4 shrink-0"></i>
+        <span><span class="sm:hidden">คลัง</span><span class="hidden sm:inline">คลังข้อสอบ</span></span>
+        <span id="tab-badge-my-batches" class="hidden md:inline-block px-1.5 py-0.5 rounded-full text-[10px] bg-indigo-50 text-indigo-600 font-bold border border-indigo-200/60 tabular-nums">0</span>
       </button>
-      <button type="button" id="btn-personal-tab-stats" onclick="switchPersonalHubTab('stats')" class="min-h-[38px] px-2 sm:px-3 py-1.5 rounded-lg text-slate-600 hover:text-brand-700 text-xs sm:text-sm font-bold flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap cursor-pointer transition-all">
-        <i data-lucide="bar-chart-3" class="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0"></i>
-        <span>สถิติ</span>
+      <button type="button" id="btn-personal-tab-stats" onclick="switchPersonalHubTab('stats')" class="min-h-[42px] sm:min-h-[38px] px-1.5 sm:px-3 py-1.5 rounded-lg text-slate-600 hover:text-brand-700 text-[11px] sm:text-sm font-bold flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 whitespace-nowrap cursor-pointer transition-all">
+        <i data-lucide="bar-chart-3" class="w-4 h-4 shrink-0"></i>
+        <span><span class="sm:hidden">สถิติ</span><span class="hidden sm:inline">สถิติ จุดอ่อน</span></span>
       </button>
-      <button type="button" id="btn-personal-tab-import" onclick="switchPersonalHubTab('import')" class="min-h-[38px] px-2 sm:px-3 py-1.5 rounded-lg text-slate-600 hover:text-brand-700 text-xs sm:text-sm font-bold flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap cursor-pointer transition-all">
-        <i data-lucide="cloud-upload" class="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0"></i>
-        <span>นำเข้าข้อสอบ</span>
+      <button type="button" id="btn-personal-tab-history" onclick="switchPersonalHubTab('history')" class="min-h-[42px] sm:min-h-[38px] px-1.5 sm:px-3 py-1.5 rounded-lg text-slate-600 hover:text-brand-700 text-[11px] sm:text-sm font-bold flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 whitespace-nowrap cursor-pointer transition-all">
+        <i data-lucide="history" class="w-4 h-4 shrink-0"></i>
+        <span>ประวัติ</span>
+      </button>
+      <button type="button" id="btn-personal-tab-import" onclick="switchPersonalHubTab('import')" class="min-h-[42px] sm:min-h-[38px] px-1.5 sm:px-3 py-1.5 rounded-lg text-slate-600 hover:text-brand-700 text-[11px] sm:text-sm font-bold flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 whitespace-nowrap cursor-pointer transition-all">
+        <i data-lucide="cloud-upload" class="w-4 h-4 shrink-0"></i>
+        <span>นำเข้า</span>
       </button>
     </div>
   </div>
@@ -990,13 +997,15 @@
       </div>
       <div id="personal-stats-breakdown-list" class="p-3.5 sm:p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
     </div>
+  </div>
 
-    <!-- Recent Personal Attempts & Per-Question Weakness Review -->
+  <!-- Personal Hub Tab 3: ประวัติการทำข้อสอบส่วนตัว (แยกเฉพาะชุดส่วนตัว) -->
+  <div id="personal-subview-history" class="hidden flex flex-col gap-3 sm:gap-4">
     <div class="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden">
       <div class="p-3.5 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-2">
         <div class="flex items-center gap-2 min-w-0">
           <i data-lucide="history" class="w-5 h-5 text-indigo-600 shrink-0"></i>
-          <h3 class="text-sm sm:text-base font-extrabold text-slate-800 truncate">ประวัติ &amp; ดูจุดอ่อนรายข้อ</h3>
+          <h3 class="text-sm sm:text-base font-extrabold text-slate-800 truncate">ประวัติการทำข้อสอบส่วนตัว</h3>
         </div>
         <span id="pstat-history-count" class="text-[11px] font-bold text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full tabular-nums whitespace-nowrap">0 รายการ</span>
       </div>
@@ -1004,7 +1013,7 @@
     </div>
   </div>
 
-  <!-- Personal Hub Tab 3: นำเข้าข้อสอบด้วย AI -->
+  <!-- Personal Hub Tab 4: นำเข้าข้อสอบด้วย AI -->
   <div id="personal-subview-import" class="hidden flex flex-col gap-3 sm:gap-4">
 
   <!-- Bento Guide: Extraction Capability & Sustainability Notice (Top Placement with Toggle) -->
@@ -1991,25 +2000,6 @@
 
   <!-- Zone: ชุดข้อสอบที่กำลังทำค้างไว้ (In-Progress) -->
   <div id="dash-in-progress-container" class="hidden"></div>
-
-  <!-- Segmented Switcher for Sub-tabs (2 Balanced Tabs: จุดอ่อน & คลัง | ประวัติ) -->
-  <div class="flex justify-center">
-    <div class="bg-slate-100/90 p-1.5 rounded-2xl grid grid-cols-2 gap-1.5 border border-slate-200/80 shadow-inner w-full sm:w-auto sm:min-w-[340px]">
-      <!-- แท็บ 1: จุดอ่อน & คลัง -->
-      <button id="btn-tab-mastery" type="button" onclick="switchDashboardSubTab('mastery')" 
-        class="min-h-[42px] flex items-center justify-center gap-1.5 px-3 sm:px-5 py-2 rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap transition-all shadow-xs bg-white text-indigo-600 cursor-pointer">
-        <i data-lucide="target" class="w-4 h-4 shrink-0"></i>
-        <span>จุดอ่อน &amp; คลัง</span>
-      </button>
-      <!-- แท็บ 2: ประวัติ -->
-      <button id="btn-tab-recent-attempts" type="button" onclick="switchDashboardSubTab('recent-attempts')" 
-        class="min-h-[42px] flex items-center justify-center gap-1.5 px-3 sm:px-5 py-2 rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap transition-all text-slate-600 hover:text-slate-900 cursor-pointer">
-        <i data-lucide="history" class="w-4 h-4 shrink-0"></i>
-        <span>ประวัติ</span>
-        <span id="tab-badge-recent-attempts" class="px-1.5 sm:px-2 py-0.5 rounded-full text-[10px] bg-slate-200 text-slate-700 font-bold tabular-nums">0</span>
-      </button>
-    </div>
-  </div>
 
   <!-- Recent Attempts Section (Zone 2) -->
   <div id="dash-subview-recent-attempts" class="hidden space-y-4">
@@ -5017,8 +5007,8 @@
 
   <!-- รวมไฟล์ JavaScript -->
   
-  <script src="/supabase-adapter.js?v=13.12.01.19"></script>
-  <script src="/app-bundle.js?v=13.12.01.19"></script>
+  <script src="/supabase-adapter.js?v=13.12.01.36"></script>
+  <script src="/app-bundle.js?v=13.12.01.36"></script>
 
 
 </body>

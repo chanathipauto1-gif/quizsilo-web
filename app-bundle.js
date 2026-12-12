@@ -1249,22 +1249,31 @@
       document.documentElement.classList.remove('dark');
     }
 
-    // Sync Shared Public Hub Top Shell (Welcome Banner + Flagship + 2-Tab Capsule)
+    // Sync Shared Top Shell: Welcome Banner (Public + Personal) + Flagship (Library only) + 3-Tab Public Capsule (Library/Dashboard only)
     const pubHubShell = document.getElementById('public-hub-top-shell');
+    const pubHubSubtabs = document.getElementById('public-hub-subtabs');
     const isTutorDashCheck = page === 'dashboard' && typeof getActiveAppMode === 'function' && getActiveAppMode() === 'tutor' && !(typeof isTutorAccountRole === 'function' && isTutorAccountRole(currentUserProfile));
-    const showPublicHubShell = page === 'library' || (page === 'dashboard' && !isTutorDashCheck);
+    const isTutorUploadCheck = page === 'upload' && Boolean(
+      (typeof uploadTutorTargetRoomId !== 'undefined' && uploadTutorTargetRoomId) ||
+      (typeof getActiveAppMode === 'function' && getActiveAppMode() === 'tutor')
+    );
+    const isPublicWorldPage = page === 'library' || (page === 'dashboard' && !isTutorDashCheck);
+    const isPersonalWorldPage = page === 'upload' && !isTutorUploadCheck;
+    const showWelcomeShell = isPublicWorldPage || isPersonalWorldPage;
+
     if (pubHubShell) {
-      pubHubShell.classList.toggle('hidden', !showPublicHubShell);
+      pubHubShell.classList.toggle('hidden', !showWelcomeShell);
     }
-    if (showPublicHubShell) {
-      const btnHubLib = document.getElementById('btn-public-hub-library');
-      const btnHubStats = document.getElementById('btn-public-hub-stats');
-      const hubAct = 'min-h-[38px] px-3 sm:px-4 py-1.5 rounded-lg bg-white text-brand-700 shadow-2xs text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-all';
-      const hubInact = 'min-h-[38px] px-3 sm:px-4 py-1.5 rounded-lg text-slate-600 hover:text-brand-700 text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-all';
-      if (btnHubLib) btnHubLib.className = page === 'library' ? hubAct : hubInact;
-      if (btnHubStats) btnHubStats.className = page === 'dashboard' ? hubAct : hubInact;
+    if (pubHubSubtabs) {
+      pubHubSubtabs.classList.toggle('hidden', !isPublicWorldPage);
+    }
+    if (showWelcomeShell) {
       if (typeof syncWelcomeBannerUI === 'function') syncWelcomeBannerUI();
       if (typeof renderFlagshipHeroSlot === 'function') renderFlagshipHeroSlot(page);
+    }
+    if (isPublicWorldPage) {
+      const activeSub = (page === 'dashboard' && typeof _activeDashSubTab !== 'undefined' && _activeDashSubTab === 'recent-attempts') ? 'recent-attempts' : (page === 'dashboard' ? 'mastery' : 'library');
+      if (typeof syncPublicHubSubTabButtons === 'function') syncPublicHubSubTabButtons(activeSub);
     }
 
     if (page === 'library') {
@@ -3426,12 +3435,35 @@
   let _masteryAnalyticsInFlight = false;
   let _masteryAnalyticsReqSeq = 0;
 
+  let _activeDashSubTab = 'mastery';
+
+  function syncPublicHubSubTabButtons(activeKey) {
+    const btnLib = document.getElementById('btn-public-hub-library');
+    const btnStats = document.getElementById('btn-public-hub-stats');
+    const btnHist = document.getElementById('btn-public-hub-history');
+    const act = 'min-h-[42px] sm:min-h-[38px] px-2 sm:px-4 py-1.5 rounded-lg bg-white text-brand-700 shadow-2xs text-[11px] sm:text-sm font-extrabold flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 whitespace-nowrap cursor-pointer transition-all';
+    const inact = 'min-h-[42px] sm:min-h-[38px] px-2 sm:px-4 py-1.5 rounded-lg text-slate-600 hover:text-brand-700 text-[11px] sm:text-sm font-bold flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 whitespace-nowrap cursor-pointer transition-all';
+    if (btnLib) btnLib.className = activeKey === 'library' ? act : inact;
+    if (btnStats) btnStats.className = activeKey === 'mastery' ? act : inact;
+    if (btnHist) btnHist.className = activeKey === 'recent-attempts' ? act : inact;
+  }
+
+  function openPublicStatsTab(subTab) {
+    _activeDashSubTab = subTab === 'recent-attempts' ? 'recent-attempts' : 'mastery';
+    const isDashAlreadyOpen = !document.getElementById('page-dashboard')?.classList.contains('hidden');
+    if (!isDashAlreadyOpen) {
+      switchPage('dashboard');
+    }
+    switchDashboardSubTab(_activeDashSubTab);
+  }
+
   function switchDashboardSubTab(subTab) {
     if (subTab === 'my-batches') {
       window._pendingPersonalHubTab = 'my-batches';
       switchPage('upload');
       return;
     }
+    _activeDashSubTab = subTab === 'recent-attempts' ? 'recent-attempts' : 'mastery';
     const viewAttempts = document.getElementById('dash-subview-recent-attempts');
     const viewMastery = document.getElementById('dash-subview-mastery');
     const btnAttempts = document.getElementById('btn-tab-recent-attempts');
@@ -3440,15 +3472,16 @@
     const activeCls = 'min-h-[42px] flex items-center justify-center gap-1.5 px-3 sm:px-5 py-2 rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap transition-all shadow-xs bg-white text-indigo-600 cursor-pointer';
     const inactiveCls = 'min-h-[42px] flex items-center justify-center gap-1.5 px-3 sm:px-5 py-2 rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap transition-all text-slate-600 hover:text-slate-900 bg-transparent shadow-none cursor-pointer';
 
-    if (viewAttempts) viewAttempts.classList.toggle('hidden', subTab !== 'recent-attempts');
-    if (viewMastery) viewMastery.classList.toggle('hidden', subTab !== 'mastery');
+    if (viewAttempts) viewAttempts.classList.toggle('hidden', _activeDashSubTab !== 'recent-attempts');
+    if (viewMastery) viewMastery.classList.toggle('hidden', _activeDashSubTab !== 'mastery');
 
-    if (btnAttempts) btnAttempts.className = subTab === 'recent-attempts' ? activeCls : inactiveCls;
-    if (btnMastery) btnMastery.className = subTab === 'mastery' ? activeCls : inactiveCls;
+    if (btnAttempts) btnAttempts.className = _activeDashSubTab === 'recent-attempts' ? activeCls : inactiveCls;
+    if (btnMastery) btnMastery.className = _activeDashSubTab === 'mastery' ? activeCls : inactiveCls;
+    syncPublicHubSubTabButtons(_activeDashSubTab);
 
-    if (subTab === 'mastery') {
+    if (_activeDashSubTab === 'mastery') {
       loadUserMasteryAnalytics(false);
-    } else if (subTab === 'recent-attempts') {
+    } else if (_activeDashSubTab === 'recent-attempts') {
       if (_masteryAnalyticsCache && _masteryAnalyticsCache.data && _masteryAnalyticsCache.data.practiceTrend) {
         renderUserPracticeTrendChart(_masteryAnalyticsCache.data.practiceTrend);
       } else {
@@ -3496,8 +3529,21 @@
   }
 
   function refreshPublicHubData() {
+    const icon = document.getElementById('dash-refresh-icon');
+    if (icon) {
+      icon.classList.add('animate-spin');
+      setTimeout(() => icon.classList.remove('animate-spin'), 900);
+    }
     const isDashVisible = !document.getElementById('page-dashboard')?.classList.contains('hidden');
-    if (isDashVisible) {
+    const isUploadVisible = !document.getElementById('page-upload')?.classList.contains('hidden');
+    if (isUploadVisible) {
+      if (typeof loadBatches === 'function') loadBatches(true);
+      if (typeof loadPrivateAndTutorBatches === 'function') loadPrivateAndTutorBatches();
+      if (typeof loadQueueStatus === 'function') loadQueueStatus(true);
+      if (_activePersonalHubTab === 'stats' || _activePersonalHubTab === 'history') {
+        loadAndRenderPersonalLibraryStats(true);
+      }
+    } else if (isDashVisible) {
       loadUserDashboard(true);
     } else if (typeof refreshCurrentLibraryView === 'function') {
       refreshCurrentLibraryView();
@@ -3507,22 +3553,26 @@
   let _activePersonalHubTab = 'my-batches';
 
   function switchPersonalHubTab(tab) {
-    _activePersonalHubTab = (tab === 'import' || tab === 'stats') ? tab : 'my-batches';
+    _activePersonalHubTab = (tab === 'import' || tab === 'stats' || tab === 'history') ? tab : 'my-batches';
     const viewBatches = document.getElementById('dash-subview-my-batches');
     const viewStats = document.getElementById('personal-subview-stats');
+    const viewHistory = document.getElementById('personal-subview-history');
     const viewImport = document.getElementById('personal-subview-import');
     const btnBatches = document.getElementById('btn-personal-tab-batches');
     const btnStats = document.getElementById('btn-personal-tab-stats');
+    const btnHistory = document.getElementById('btn-personal-tab-history');
     const btnImport = document.getElementById('btn-personal-tab-import');
 
-    const act = 'min-h-[38px] px-2 sm:px-3 py-1.5 rounded-lg bg-white text-brand-700 shadow-2xs text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap cursor-pointer transition-all';
-    const inact = 'min-h-[38px] px-2 sm:px-3 py-1.5 rounded-lg text-slate-600 hover:text-brand-700 text-xs sm:text-sm font-bold flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap cursor-pointer transition-all';
+    const act = 'min-h-[42px] sm:min-h-[38px] px-1.5 sm:px-3 py-1.5 rounded-lg bg-white text-brand-700 shadow-2xs text-[11px] sm:text-sm font-extrabold flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 whitespace-nowrap cursor-pointer transition-all';
+    const inact = 'min-h-[42px] sm:min-h-[38px] px-1.5 sm:px-3 py-1.5 rounded-lg text-slate-600 hover:text-brand-700 text-[11px] sm:text-sm font-bold flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 whitespace-nowrap cursor-pointer transition-all';
 
     if (viewBatches) viewBatches.classList.toggle('hidden', _activePersonalHubTab !== 'my-batches');
     if (viewStats) viewStats.classList.toggle('hidden', _activePersonalHubTab !== 'stats');
+    if (viewHistory) viewHistory.classList.toggle('hidden', _activePersonalHubTab !== 'history');
     if (viewImport) viewImport.classList.toggle('hidden', _activePersonalHubTab !== 'import');
     if (btnBatches) btnBatches.className = _activePersonalHubTab === 'my-batches' ? act : inact;
     if (btnStats) btnStats.className = _activePersonalHubTab === 'stats' ? act : inact;
+    if (btnHistory) btnHistory.className = _activePersonalHubTab === 'history' ? act : inact;
     if (btnImport) btnImport.className = _activePersonalHubTab === 'import' ? act : inact;
 
     if (_activePersonalHubTab === 'my-batches') {
@@ -3530,8 +3580,8 @@
         if (typeof loadBatches === 'function') loadBatches(false);
       }
       renderMyBatches();
-    } else if (_activePersonalHubTab === 'stats') {
-      loadAndRenderPersonalLibraryStats();
+    } else if (_activePersonalHubTab === 'stats' || _activePersonalHubTab === 'history') {
+      loadAndRenderPersonalLibraryStats(false);
     }
     if (typeof lucide !== 'undefined') lucide.createIcons();
   }
@@ -3551,8 +3601,8 @@
     return Array.from(map.values());
   }
 
-  function loadAndRenderPersonalLibraryStats() {
-    if (!Array.isArray(currentAttemptsData) || currentAttemptsData.length === 0) {
+  function loadAndRenderPersonalLibraryStats(forceRefresh = false) {
+    if (forceRefresh || !Array.isArray(currentAttemptsData) || currentAttemptsData.length === 0) {
       if (currentUserProfile && !currentUserProfile.isGuest && typeof google !== 'undefined' && google.script?.run) {
         google.script.run
           .withSuccessHandler((res) => {
@@ -5391,11 +5441,12 @@
       elSummary.textContent = `🔥 ${sDays} วัน • แม่นยำ ${stats.avgAccuracy || '0.0%'} • ${stats.avgTimeStr || '-'}/ข้อ`;
     }
 
-    const groupedCount = getGroupedAttempts(attempts).length;
+    const publicAttempts = getPublicOnlyAttempts(attempts);
+    const groupedCount = getGroupedAttempts(publicAttempts).length;
     if (elCountBadge) elCountBadge.textContent = groupedCount + ' ชุด';
     if (elTabBadge) elTabBadge.textContent = groupedCount;
 
-    renderDashboardCategoryInsights(attempts);
+    renderDashboardCategoryInsights(publicAttempts);
     filterDashboardAttempts();
   }
 
@@ -5487,6 +5538,19 @@
     });
   }
 
+  function getPublicOnlyAttempts(attempts) {
+    const excludeIds = new Set();
+    if (typeof _privateTutorState !== 'undefined' && _privateTutorState) {
+      (_privateTutorState.ownedBatches || []).forEach(b => {
+        if (b && b.batchId && b.visibility !== 'public') excludeIds.add(b.batchId);
+      });
+      (_privateTutorState.unlockedBatches || []).forEach(b => {
+        if (b && b.batchId) excludeIds.add(b.batchId);
+      });
+    }
+    return (Array.isArray(attempts) ? attempts : []).filter(a => !a || !a.batchId || !excludeIds.has(a.batchId));
+  }
+
   function filterDashboardAttempts() {
     const searchInput = document.getElementById('dash-attempt-search');
     const sortSelect = document.getElementById('dash-attempt-sort');
@@ -5498,7 +5562,7 @@
     const kw = searchInput ? searchInput.value.toLowerCase().trim() : '';
     const sortBy = sortSelect ? sortSelect.value : 'RECENT_DESC';
 
-    let filtered = getGroupedAttempts(currentAttemptsData || []).filter(item => {
+    let filtered = getGroupedAttempts(getPublicOnlyAttempts(currentAttemptsData || [])).filter(item => {
       const nameMatch = String(item.batchName || '').toLowerCase().includes(kw);
       const userMatch = String(item.userName || '').toLowerCase().includes(kw);
       return !kw || nameMatch || userMatch;
