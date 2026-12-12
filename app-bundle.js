@@ -3227,8 +3227,8 @@
           '<div class="flex items-center gap-2 flex-wrap">' +
             '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500 text-white tracking-wide">ทำค้างไว้</span>' +
             (d.isFlagship
-              ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white">🏆 Flagship • ซิงค์คลาวด์</span>'
-              : (d.isVirtual ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700">ชุดจัดฝึกทำ • ซิงค์คลาวด์</span>' : '')) +
+              ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white">🏆 Flagship</span>'
+              : (d.isVirtual ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700">ชุดจัดฝึกทำ</span>' : '')) +
             '<h4 class="text-sm sm:text-base font-bold text-slate-900">' + escapeHtml(d.batchName) + '</h4>' +
           '</div>' +
           '<div class="flex flex-wrap items-center gap-3 text-xs text-slate-500">' +
@@ -3260,23 +3260,36 @@
       '</div>'
     ) : '';
 
+    const isCollapsed = window.__dashInProgressCollapsed === true;
     container.classList.remove('hidden');
     container.innerHTML = 
-      '<div class="bg-gradient-to-r from-amber-500/10 via-orange-500/10 to-amber-500/10 border-2 border-amber-300/80 rounded-3xl p-5 sm:p-6 shadow-xs">' +
-        '<div class="flex items-center justify-between mb-4">' +
-          '<div class="flex items-center gap-2">' +
-            '<span class="p-1.5 bg-amber-500 text-white rounded-xl flex items-center justify-center text-sm shadow-xs font-bold">⚡</span>' +
-            '<h3 class="text-sm sm:text-base font-extrabold text-slate-800">ชุดข้อสอบที่กำลังทำค้างไว้ (In-Progress)</h3>' +
+      '<div class="bg-gradient-to-r from-amber-500/10 via-orange-500/10 to-amber-500/10 border-2 border-amber-300/80 rounded-3xl p-4 sm:p-5 shadow-xs">' +
+        '<div class="flex items-center justify-between gap-2' + (isCollapsed ? '' : ' mb-3.5') + '">' +
+          '<div class="flex items-center gap-2 min-w-0">' +
+            '<span class="p-1.5 bg-amber-500 text-white rounded-xl flex items-center justify-center text-sm shadow-xs font-bold shrink-0">⚡</span>' +
+            '<h3 class="text-sm sm:text-base font-extrabold text-slate-800 truncate">ชุดข้อสอบที่กำลังทำค้างไว้</h3>' +
           '</div>' +
-          '<span class="text-xs font-bold text-amber-700 bg-amber-100 border border-amber-200 px-2.5 py-1 rounded-full">' + activeDrafts.length + ' ชุด</span>' +
+          '<div class="flex items-center gap-1.5 shrink-0">' +
+            '<span class="text-xs font-extrabold text-amber-800 bg-amber-100 border border-amber-200 px-2.5 py-1 rounded-full whitespace-nowrap">' + activeDrafts.length + ' ชุด</span>' +
+            '<button type="button" onclick="toggleDashInProgressCollapse()" class="px-2.5 py-1 rounded-xl bg-white/90 hover:bg-white text-slate-600 border border-amber-200/90 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap">' +
+              '<span>' + (isCollapsed ? 'ขยาย' : 'ย่อ') + '</span>' +
+              '<i data-lucide="' + (isCollapsed ? 'chevron-down' : 'chevron-up') + '" class="w-3.5 h-3.5"></i>' +
+            '</button>' +
+          '</div>' +
         '</div>' +
-        '<div class="space-y-3">' +
+        '<div class="' + (isCollapsed ? 'hidden' : 'space-y-3') + '">' +
           cardsHtml +
+          guestTipHtml +
         '</div>' +
-        guestTipHtml +
       '</div>';
     if (typeof lucide !== 'undefined') lucide.createIcons();
   }
+
+  function toggleDashInProgressCollapse() {
+    window.__dashInProgressCollapsed = !window.__dashInProgressCollapsed;
+    if (typeof renderInProgressDrafts === 'function') renderInProgressDrafts();
+  }
+  window.toggleDashInProgressCollapse = toggleDashInProgressCollapse;
 
   // ==========================================
   // My Dashboard Logic
@@ -4060,16 +4073,16 @@
   function getMasteryRadarLegendHtml(mode) {
     const isAllPool = isMasteryGoalUsingAllPool();
     if (mode === 'layers3') {
-      const outerText = isAllPool ? 'คลังทั้งหมด (100% ทุกหมวด)' : 'เป้าหมายที่ตั้งไว้ (100% ทุกหมวด)';
+      const outerText = isAllPool ? 'คลัง 100%' : 'เป้า 100%';
       const denomText = isAllPool ? 'คลัง' : 'เป้า';
       return `
-        <div class="bg-white/90 rounded-xl border border-slate-200/80 px-2.5 py-2 space-y-1">
-          <div class="flex items-center justify-center gap-x-3 gap-y-1 flex-wrap text-[10px] font-bold text-slate-600">
-            <span class="inline-flex items-center gap-1"><span class="w-3 h-0.5 border-t-2 border-dashed border-slate-500 inline-block"></span>${outerText}</span>
-            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-500 inline-block"></span>% ทำไปแล้ว</span>
-            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-600 inline-block"></span>% ตอบถูก</span>
+        <div class="bg-white/90 rounded-xl border border-slate-200/80 px-2.5 py-1.5 space-y-0.5 text-center">
+          <div class="flex items-center justify-center gap-2.5 text-[10px] font-bold text-slate-600 whitespace-nowrap">
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-0.5 border-t-2 border-dashed border-slate-500 inline-block"></span>${outerText}</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-sky-500 inline-block"></span>% ทำแล้ว</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-600 inline-block"></span>% ถูก</span>
           </div>
-          <div class="text-[9.5px] text-slate-400 text-center">ตัวเลขปลายแกน = <span class="text-emerald-600 font-bold">ถูก</span> / <span class="text-sky-600 font-bold">ทำแล้ว</span> / <span class="text-slate-500 font-bold">${denomText}</span> • ช่องว่างฟ้า→เขียวคือข้อที่ยังผิด</div>
+          <div class="text-[9.5px] text-slate-400 truncate">ปลายแกน = <span class="text-emerald-600 font-bold">ถูก</span>/<span class="text-sky-600 font-bold">ทำแล้ว</span>/<span class="text-slate-500 font-bold">${denomText}</span> • ช่องว่างฟ้า→เขียวคือข้อผิด</div>
         </div>
       `;
     }
@@ -6319,7 +6332,7 @@
               <div class="flex items-start gap-2.5 min-w-0 flex-1">
                 <span class="w-2.5 h-2.5 rounded-full ${fTheme.bar} shrink-0 mt-1.5"></span>
                 <div class="min-w-0 flex items-center gap-1.5 flex-wrap">
-                  <h3 class="text-sm sm:text-[15px] font-extrabold text-slate-900 leading-snug">${escapeHtml(c.name)}</h3>
+                  <h3 class="text-lg sm:text-xl font-bold text-slate-900 leading-snug">${escapeHtml(c.name)}</h3>
                   ${majorSwitcherPill}
                 </div>
               </div>
@@ -15001,6 +15014,11 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     const reportBtn = document.getElementById('btn-open-flagship-report');
     if (reportBtn) reportBtn.classList.add('hidden');
     document.getElementById('btn-submit-exam').classList.remove('hidden');
+    const pauseBtn = document.getElementById('btn-pause-exam');
+    if (pauseBtn) pauseBtn.classList.remove('hidden');
+    const pauseBtnMobile = document.getElementById('btn-pause-exam-mobile');
+    if (pauseBtnMobile) pauseBtnMobile.classList.remove('hidden');
+    if (typeof setExamGridMobileOpen === 'function') setExamGridMobileOpen(false);
 
     startExamTimer();
     updateExamSidebar();
