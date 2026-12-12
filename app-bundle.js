@@ -1281,6 +1281,7 @@
       mainNav.classList.remove('hidden');
       examIndicator.classList.add('hidden');
       pageLib.classList.remove('hidden');
+      if (typeof updateUserTierAndQuotaUI === 'function') updateUserTierAndQuotaUI();
       tabLib.classList.add(...activeClasses);
       tabUp.classList.add(...inactiveClasses);
       if (tabDash) tabDash.classList.add(...inactiveClasses);
@@ -1292,6 +1293,7 @@
       mainNav.classList.remove('hidden');
       examIndicator.classList.add('hidden');
       pageUp.classList.remove('hidden');
+      if (typeof updateUserTierAndQuotaUI === 'function') updateUserTierAndQuotaUI();
       tabUp.classList.add(...activeClasses);
       tabLib.classList.add(...inactiveClasses);
       if (tabDash) tabDash.classList.add(...inactiveClasses);
@@ -1978,14 +1980,12 @@
       }
     }
 
-    // 2. Dashboard Tier & Quota Card (Merged in Welcome Banner)
+    // 2. Dashboard / Shared Welcome Banner Context-Aware Quota
     const tierIconWrap = document.getElementById('dash-tier-icon-wrap');
     const tierNameBadge = document.getElementById('dash-tier-name-badge');
     const quotaSummaryText = document.getElementById('dash-quota-summary-text');
     const progressContainer = document.getElementById('dash-quota-progress-container');
     const quotaNumbersWrap = document.getElementById('dash-quota-numbers-wrap');
-    const filesText = document.getElementById('dash-quota-files-text');
-    const questionsText = document.getElementById('dash-quota-questions-text');
     const progressBar = document.getElementById('dash-quota-progress-bar');
 
     if (tierNameBadge) {
@@ -1996,33 +1996,62 @@
       tierIconWrap.textContent = (tier.tierId === 'admin' || tier.isPaidActive) ? '👑' : (tier.tierId === 'assistant_admin' ? '⭐' : (tier.tierId === 'guest' ? '👤' : '🎓'));
     }
 
-    if (tier.isUnlimited) {
-      if (quotaSummaryText) quotaSummaryText.textContent = 'โควต้า ไม่จำกัด';
-      if (progressContainer) progressContainer.classList.add('hidden');
-      if (quotaNumbersWrap) quotaNumbersWrap.classList.add('hidden');
-    } else if (prof && prof.isGuest) {
-      if (quotaSummaryText) quotaSummaryText.textContent = 'ล็อกอิน Google ฟรีรับ 2 ไฟล์ (100 ข้อ)';
-      if (progressContainer) progressContainer.classList.add('hidden');
-      if (quotaNumbersWrap) quotaNumbersWrap.classList.add('hidden');
-    } else {
-      const remFiles = Math.max(0, tier.maxFiles - usage.files);
-      const remQuestions = Math.max(0, tier.maxQuestions - usage.questions);
-      if (quotaSummaryText) {
-        quotaSummaryText.textContent = tier.isPaidActive
-          ? `ทำข้อสอบ & AI ไม่จำกัด • อัปโหลดคงเหลือ ${remFiles} ไฟล์`
-          : `ทำฟรี 50 ข้อ/วัน • AI ฟรี 30 ข้อ/วัน • PDF คงเหลือ ${remFiles} ไฟล์`;
+    const isPersonalPageActive = !document.getElementById('page-upload')?.classList.contains('hidden');
+    if (quotaNumbersWrap) quotaNumbersWrap.classList.add('hidden');
+
+    if (isPersonalPageActive) {
+      // Personal Library Context: Show Upload Quota (Files & Questions remaining)
+      if (tier.isUnlimited) {
+        if (quotaSummaryText) quotaSummaryText.textContent = 'อัปโหลดไม่จำกัด';
+        if (progressContainer) progressContainer.classList.add('hidden');
+      } else if (prof && prof.isGuest) {
+        if (quotaSummaryText) quotaSummaryText.textContent = 'ล็อกอิน Google ฟรีรับ 2 ไฟล์ (100 ข้อ)';
+        if (progressContainer) progressContainer.classList.add('hidden');
+      } else {
+        const remFiles = Math.max(0, tier.maxFiles - usage.files);
+        const remQuestions = Math.max(0, tier.maxQuestions - usage.questions);
+        if (quotaSummaryText) {
+          quotaSummaryText.textContent = `อัปโหลดคงเหลือ ${remFiles}/${tier.maxFiles} ไฟล์ • ${remQuestions.toLocaleString()}/${tier.maxQuestions.toLocaleString()} ข้อ`;
+        }
+        if (progressContainer) {
+          progressContainer.classList.remove('hidden');
+          if (progressBar) {
+            const filePct = tier.maxFiles > 0 ? (usage.files / tier.maxFiles) * 100 : 0;
+            const qPct = tier.maxQuestions > 0 ? (usage.questions / tier.maxQuestions) * 100 : 0;
+            const maxPct = Math.min(100, Math.max(filePct, qPct));
+            progressBar.style.width = maxPct + '%';
+            progressBar.className = maxPct >= 100 ? 'h-full bg-rose-400 transition-all duration-500 rounded-full' : (maxPct >= 80 ? 'h-full bg-amber-400 transition-all duration-500 rounded-full' : 'h-full bg-emerald-400 transition-all duration-500 rounded-full');
+          }
+        }
       }
-      if (quotaNumbersWrap) quotaNumbersWrap.classList.remove('hidden');
-      if (progressContainer) {
-        progressContainer.classList.remove('hidden');
-        if (filesText) filesText.textContent = `ไฟล์คงเหลือ: ${remFiles}/${tier.maxFiles} ไฟล์`;
-        if (questionsText) questionsText.textContent = `ข้อคงเหลือ: ${remQuestions}/${tier.maxQuestions} ข้อ`;
-        if (progressBar) {
-          const filePct = (usage.files / tier.maxFiles) * 100;
-          const qPct = (usage.questions / tier.maxQuestions) * 100;
-          const maxPct = Math.min(100, Math.max(filePct, qPct));
-          progressBar.style.width = maxPct + '%';
-          progressBar.className = maxPct >= 100 ? 'h-full bg-rose-400 transition-all duration-500 rounded-full' : (maxPct >= 80 ? 'h-full bg-amber-400 transition-all duration-500 rounded-full' : 'h-full bg-emerald-400 transition-all duration-500 rounded-full');
+    } else {
+      // Public Library & Stats Context: Show Daily Practice Quota
+      if (tier.isUnlimited) {
+        if (quotaSummaryText) quotaSummaryText.textContent = 'โควต้าไม่จำกัด';
+        if (progressContainer) progressContainer.classList.add('hidden');
+      } else if (tier.isPaidActive) {
+        const dLeft = Number(tier.daysLeft || 0);
+        if (quotaSummaryText) {
+          quotaSummaryText.textContent = dLeft > 0
+            ? `ทำข้อสอบ & AI ไม่จำกัด • เหลือ ${dLeft} วัน`
+            : 'ทำข้อสอบ & AI ไม่จำกัด';
+        }
+        if (progressContainer) progressContainer.classList.add('hidden');
+      } else {
+        const usedQ = typeof getTodayQuestionUsage === 'function' ? getTodayQuestionUsage(prof) : 0;
+        const usedAi = typeof getTodayAiUsage === 'function' ? getTodayAiUsage(prof) : 0;
+        const remQ = Math.max(0, 50 - usedQ);
+        const remAi = Math.max(0, 30 - usedAi);
+        if (quotaSummaryText) {
+          quotaSummaryText.textContent = `ทำข้อสอบวันนี้เหลือ ${remQ}/50 ข้อ • AI เฉลยเหลือ ${remAi}/30 ข้อ`;
+        }
+        if (progressContainer) {
+          progressContainer.classList.remove('hidden');
+          if (progressBar) {
+            const pct = Math.min(100, Math.round((usedQ / 50) * 100));
+            progressBar.style.width = pct + '%';
+            progressBar.className = pct >= 100 ? 'h-full bg-rose-400 transition-all duration-500 rounded-full' : (pct >= 80 ? 'h-full bg-amber-400 transition-all duration-500 rounded-full' : 'h-full bg-emerald-400 transition-all duration-500 rounded-full');
+          }
         }
       }
     }
@@ -2238,29 +2267,8 @@
       return;
     }
 
-    const usedQ = getTodayQuestionUsage(prof);
-    const limitQ = Number(tier.dailyQuestionLimit || 50);
-    const usedAi = getTodayAiUsage(prof);
-    const limitAi = Number(tier.dailyAiLimit || 30);
-    const pctQ = Math.min(100, Math.round((usedQ / limitQ) * 100));
-    const barColor = pctQ >= 100 ? 'bg-rose-500' : (pctQ >= 80 ? 'bg-amber-500' : 'bg-brand-600');
-
-    setSlots(`
-      <div class="bg-white border border-slate-200/90 rounded-2xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-2xs">
-        <div class="flex-1 min-w-0 space-y-1.5">
-          <div class="flex items-center gap-2 flex-wrap text-xs font-bold text-slate-700">
-            <i data-lucide="sparkles" class="w-3.5 h-3.5 text-brand-600 shrink-0"></i>
-            <span>โควต้าฟรีวันนี้: ทำข้อสอบ <b class="${pctQ >= 100 ? 'text-rose-600' : 'text-slate-900'}">${usedQ}/${limitQ} ข้อ</b> • AI เฉลย <b>${usedAi}/${limitAi} ข้อ</b></span>
-          </div>
-          <div class="w-full max-w-sm h-1.5 bg-slate-100 rounded-full overflow-hidden">
-            <div class="h-full ${barColor} rounded-full transition-all duration-300" style="width: ${pctQ}%"></div>
-          </div>
-        </div>
-        <button type="button" onclick="switchPage('pricing')" class="shrink-0 px-3.5 py-1.5 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white rounded-xl text-xs font-extrabold transition-all cursor-pointer">
-          อัปเกรดไม่จำกัด
-        </button>
-      </div>
-    `);
+    // Free daily quota is now integrated directly inside the top Welcome Banner
+    setSlots('');
   }
 
   window.getTodayQuestionUsage = getTodayQuestionUsage;
@@ -3511,18 +3519,23 @@
     }
     if (heroName) heroName.textContent = currentUserProfile.name || 'ผู้ฝึกซ้อม';
     if (heroBadge) {
+      const tier = typeof getUserTierInfo === 'function' ? getUserTierInfo(currentUserProfile) : null;
       if (currentUserProfile.role === 'admin') {
         heroBadge.textContent = 'SUPER ADMIN';
-        heroBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-400 text-slate-900 shadow-sm tracking-wide uppercase';
+        heroBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-400 text-slate-900 shadow-sm tracking-wide uppercase shrink-0';
       } else if (currentUserProfile.role === 'assistant_admin') {
         heroBadge.textContent = 'ผู้ช่วย ADMIN';
-        heroBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-200 text-indigo-950 shadow-sm tracking-wide uppercase';
+        heroBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-200 text-indigo-950 shadow-sm tracking-wide uppercase shrink-0';
+      } else if (tier && tier.isPaidActive) {
+        const isTutorPro = String(tier.planCode || '').startsWith('tutor_');
+        heroBadge.textContent = isTutorPro ? 'TUTOR PRO' : 'PRO';
+        heroBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-gradient-to-r from-amber-300 to-amber-400 text-slate-950 shadow-sm tracking-wide uppercase shrink-0';
       } else if (currentUserProfile.isGuest) {
         heroBadge.textContent = 'ผู้เยี่ยมชม (Guest)';
-        heroBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-white/20 border border-white/30 tracking-wide uppercase';
+        heroBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-white/20 border border-white/30 tracking-wide uppercase shrink-0';
       } else {
-        heroBadge.textContent = 'สมาชิกทั่วไป';
-        heroBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-white/20 border border-white/30 tracking-wide uppercase';
+        heroBadge.textContent = 'สมาชิกฟรี';
+        heroBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-white/20 border border-white/30 tracking-wide uppercase shrink-0';
       }
     }
     if (typeof updateUserTierAndQuotaUI === 'function') updateUserTierAndQuotaUI();
@@ -6802,11 +6815,6 @@
               ${!isGuest ? `<div class="h-1 w-full rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full ${subCov >= 100 ? 'bg-emerald-500' : 'bg-brand-500/80'}" style="width:${subCov}%"></div></div>` : ''}
             </div>
             <div class="${subHasWrong ? 'grid grid-cols-2' : 'flex'} sm:flex items-center gap-1.5 shrink-0">
-              ${subHasWrong ? `
-                <button type="button" onclick="openCustomQuizModal('wrong', ['${safeSub}'], ${Math.min(20, sc.wrong)})"
-                  class="min-h-[34px] sm:min-h-0 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-rose-50 hover:bg-rose-600 hover:text-white text-rose-600 border border-rose-200/80 cursor-pointer transition-colors inline-flex items-center justify-center">
-                  ซ่อม ${sc.wrong}
-                </button>` : ''}
               ${sc.unseen > 0 ? `
                 <button type="button" onclick="openCustomQuizModal('${isGuest ? 'all' : 'unseen'}', ['${safeSub}'], ${Math.min(20, sc.unseen)})"
                   class="min-h-[34px] sm:min-h-0 ${subHasWrong ? '' : 'w-full sm:w-auto '}px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-brand-50/70 hover:bg-brand-600 hover:text-white text-brand-700 border border-brand-200/80 cursor-pointer transition-colors inline-flex items-center justify-center">
@@ -6816,6 +6824,11 @@
                   class="min-h-[34px] sm:min-h-0 ${subHasWrong ? '' : 'w-full sm:w-auto '}px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-50/80 hover:bg-emerald-600 hover:text-white text-emerald-700 border border-emerald-200/80 cursor-pointer transition-colors inline-flex items-center justify-center">
                   ทบทวน
                 </button>`}
+              ${subHasWrong ? `
+                <button type="button" onclick="openCustomQuizModal('wrong', ['${safeSub}'], ${Math.min(20, sc.wrong)})"
+                  class="min-h-[34px] sm:min-h-0 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-rose-50 hover:bg-rose-600 hover:text-white text-rose-600 border border-rose-200/80 cursor-pointer transition-colors inline-flex items-center justify-center">
+                  ซ่อม ${sc.wrong}
+                </button>` : ''}
             </div>
           </div>
         `;
@@ -10131,6 +10144,39 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
   /* ------------------------------------------------------------
    * ระบบอัปโหลดไฟล์ & คิวงาน
    * ---------------------------------------------------------- */
+  let _isUploadKruMode = true;
+
+  function setUploadKruMode(isKru) {
+    _isUploadKruMode = Boolean(isKru);
+    const btnYes = document.getElementById('btn-upload-kru-yes');
+    const btnNo = document.getElementById('btn-upload-kru-no');
+    const catSelect = document.getElementById('upload-category');
+    const customBox = document.getElementById('upload-custom-category-box');
+    const customInput = document.getElementById('upload-custom-category-input');
+    const majorBox = document.getElementById('upload-major-box');
+
+    const actCls = 'min-h-[38px] px-3 py-1.5 rounded-xl bg-brand-600 text-white text-xs font-extrabold shadow-xs transition-all cursor-pointer whitespace-nowrap';
+    const inactCls = 'min-h-[38px] px-3 py-1.5 rounded-xl bg-white text-slate-700 border border-slate-200 hover:border-brand-300 text-xs font-bold transition-all cursor-pointer whitespace-nowrap';
+
+    if (btnYes) btnYes.className = _isUploadKruMode ? actCls : inactCls;
+    if (btnNo) btnNo.className = !_isUploadKruMode ? actCls : inactCls;
+
+    if (catSelect) {
+      if (_isUploadKruMode) {
+        catSelect.classList.remove('hidden');
+        if (catSelect.value === 'OTHER') catSelect.value = 'AUTO_AI';
+        if (customBox) customBox.classList.add('hidden');
+        if (majorBox) majorBox.classList.toggle('hidden', catSelect.value !== 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)');
+      } else {
+        catSelect.value = 'OTHER';
+        catSelect.classList.add('hidden');
+        if (customBox) customBox.classList.remove('hidden');
+        if (majorBox) majorBox.classList.add('hidden');
+        if (customInput) customInput.focus();
+      }
+    }
+  }
+
   function setupCategoryDropdownListener() {
     const catSelect = document.getElementById('upload-category');
     const customBox = document.getElementById('upload-custom-category-box');
