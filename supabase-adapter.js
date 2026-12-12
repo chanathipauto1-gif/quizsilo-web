@@ -2787,6 +2787,7 @@ const ExamStatsService = {
       }
 
       if (error) throw error;
+      ExamStatsService._invalidateMasterySummaryCache(client, userId);
       if (total > 0) {
         try {
           const bangkokDate = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
@@ -3047,6 +3048,7 @@ const ExamStatsService = {
         if (error) throw error;
       }
 
+      ExamStatsService._invalidateMasterySummaryCache(requireSupabaseClient(), uId);
       return notifySuccess(this, { success: true, message: 'ลบประวัติการสอบเรียบร้อยแล้ว' });
     } catch (err) {
       console.error('deleteUserExamAttempt error:', err);
@@ -3703,11 +3705,48 @@ const ExamStatsService = {
     return statusMap;
   },
 
-  async getUserMasteryAnalytics(userProfile, sourceScope = 'public') {
+  _invalidateMasterySummaryCache(client, userId) {
+    if (!userId || String(userId).startsWith('guest_')) return;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem('QUIZSILO_MASTERY_SWR_' + userId);
+      }
+    } catch {}
+    if (client) {
+      client
+        .from('profiles')
+        .update({ mastery_summary_json: null, mastery_updated_at: null })
+        .eq('id', userId)
+        .then(() => {})
+        .catch(() => {});
+    }
+  },
+
+  async getUserMasteryAnalytics(userProfile, sourceScope = 'public', forceRefresh = false) {
     try {
       const client = requireSupabaseClient();
       const userId = resolveUserId(userProfile);
       const isMyUploads = sourceScope === 'my_uploads' && Boolean(userProfile);
+      const isRealUser = Boolean(userId && !String(userId).startsWith('guest_'));
+
+      // Level 3 Self-Healing DB Summary Cache (1 tiny ~3KB row from profiles -> fast on ALL devices!)
+      if (!isMyUploads && isRealUser && !forceRefresh) {
+        try {
+          const { data: profRow } = await client
+            .from('profiles')
+            .select('mastery_summary_json, mastery_updated_at')
+            .eq('id', userId)
+            .maybeSingle();
+          const cached = profRow?.mastery_summary_json;
+          const updatedMs = profRow?.mastery_updated_at ? new Date(profRow.mastery_updated_at).getTime() : 0;
+          const isFresh = updatedMs > 0 && (Date.now() - updatedMs) < 24 * 60 * 60 * 1000;
+          if (cached && cached.success && Array.isArray(cached.categories) && isFresh) {
+            return notifySuccess(this, cached);
+          }
+        } catch (cacheErr) {
+          console.warn('Level 3 mastery cache read skipped:', cacheErr?.message || cacheErr);
+        }
+      }
 
       let canonicalQuestions = null;
       let mergedStatusMap = null;
@@ -3870,12 +3909,27 @@ const ExamStatsService = {
           return aWeak - bWeak || b.total - a.total;
         });
 
-      return notifySuccess(this, {
+      const finalResult = {
         success: true,
         summary: { totalPool, uniqueSeen, unseenCount, wrongCount, coveragePct, latestAccuracyPct, duplicateCount },
         categories,
         practiceTrend: trendOpts.practiceTrend || null
-      });
+      };
+
+      // Persist compact ~3KB summary back to profiles.mastery_summary_json for instant cross-device loads
+      if (!isMyUploads && isRealUser) {
+        client
+          .from('profiles')
+          .update({
+            mastery_summary_json: finalResult,
+            mastery_updated_at: new Date().toISOString()
+          })
+          .eq('id', userId)
+          .then(() => {})
+          .catch(() => {});
+      }
+
+      return notifySuccess(this, finalResult);
     } catch (err) {
       console.error('getUserMasteryAnalytics error:', err);
       const fail = { success: false, message: err?.message || String(err), summary: null, categories: [] };

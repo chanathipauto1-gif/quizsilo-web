@@ -5986,7 +5986,7 @@
     // Load global announcement for Library hero banner
     loadGlobalAnnouncement();
     syncCloudDraftsToLocal(Boolean(showSpinner));
-    loadPrivateAndTutorBatches();
+    // Lazy 2-World Loading: only load Tutor/Private batches when user enters Tutor/Classroom mode (saves 7 queries on Public Library!)
     if (!isPublicLibraryAdmin() || libraryViewMode === 'pool') {
       loadPublicPoolView(Boolean(showSpinner));
     }
@@ -6217,26 +6217,49 @@
     if (_publicPoolLoadInFlight && !forceRefresh) return;
     _publicPoolLoadInFlight = true;
 
-    container.innerHTML = getPublicPoolSkeletonHtml();
-    if (typeof lucide !== 'undefined') lucide.createIcons();
+    // 0ms Stale-While-Revalidate paint from localStorage (eliminates skeleton flicker on repeat visits)
+    let paintedFromSwr = false;
+    const swrKey = 'QUIZSILO_MASTERY_SWR_' + uid;
+    if (!forceRefresh) {
+      try {
+        const rawSwr = localStorage.getItem(swrKey);
+        if (rawSwr) {
+          const parsedSwr = JSON.parse(rawSwr);
+          if (parsedSwr && parsedSwr.success && Array.isArray(parsedSwr.categories)) {
+            renderPublicPoolView(parsedSwr);
+            paintedFromSwr = true;
+          }
+        }
+      } catch {}
+    }
+
+    if (!paintedFromSwr) {
+      container.innerHTML = getPublicPoolSkeletonHtml();
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
 
     google.script.run
       .withSuccessHandler(res => {
         _publicPoolLoadInFlight = false;
         if (!res || !res.success) {
-          container.innerHTML = `<div class="bg-white rounded-2xl border border-rose-200 p-8 text-center text-rose-600 text-xs font-bold">โหลดคลังไม่สำเร็จ: ${escapeHtml(res?.message || 'ลองใหม่อีกครั้ง')}</div>`;
+          if (!paintedFromSwr) {
+            container.innerHTML = `<div class="bg-white rounded-2xl border border-rose-200 p-8 text-center text-rose-600 text-xs font-bold">โหลดคลังไม่สำเร็จ: ${escapeHtml(res?.message || 'ลองใหม่อีกครั้ง')}</div>`;
+          }
           return;
         }
         if (typeof _masteryAnalyticsCache !== 'undefined') {
           _masteryAnalyticsCache = { userId: uid, data: res };
         }
+        try { localStorage.setItem(swrKey, JSON.stringify(res)); } catch {}
         renderPublicPoolView(res);
       })
       .withFailureHandler(err => {
         _publicPoolLoadInFlight = false;
-        container.innerHTML = `<div class="bg-white rounded-2xl border border-rose-200 p-8 text-center text-rose-600 text-xs font-bold">เกิดข้อผิดพลาด: ${escapeHtml(err?.message || err)}</div>`;
+        if (!paintedFromSwr) {
+          container.innerHTML = `<div class="bg-white rounded-2xl border border-rose-200 p-8 text-center text-rose-600 text-xs font-bold">เกิดข้อผิดพลาด: ${escapeHtml(err?.message || err)}</div>`;
+        }
       })
-      .getUserMasteryAnalytics(currentUserProfile, 'public');
+      .getUserMasteryAnalytics(currentUserProfile, 'public', Boolean(forceRefresh));
   }
 
   let _lastRawPublicPoolRes = null;

@@ -617,7 +617,7 @@ async function handlePoolMeta(req, res) {
     }
     const verifiedBatches = await bRes.json();
     if (!Array.isArray(verifiedBatches) || verifiedBatches.length === 0) {
-      res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=900');
+      res.setHeader('Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=7200');
       return res.status(200).json({
         success: true,
         generatedAt: new Date().toISOString(),
@@ -715,7 +715,7 @@ async function handlePoolMeta(req, res) {
     });
 
     const duplicateCount = Math.max(0, allQ.length - items.length);
-    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=900');
+    res.setHeader('Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=7200');
     return res.status(200).json({
       success: true,
       generatedAt: new Date().toISOString(),
