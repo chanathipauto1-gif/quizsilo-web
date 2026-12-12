@@ -3262,32 +3262,42 @@
 
     const isCollapsed = window.__dashInProgressCollapsed === true;
     container.classList.remove('hidden');
-    container.innerHTML = 
-      '<div class="bg-gradient-to-r from-amber-500/10 via-orange-500/10 to-amber-500/10 border-2 border-amber-300/80 rounded-3xl p-4 sm:p-5 shadow-xs">' +
-        '<div class="flex items-center justify-between gap-2' + (isCollapsed ? '' : ' mb-3.5') + '">' +
+    container.innerHTML = isCollapsed
+      ? '<div class="bg-gradient-to-r from-amber-500/10 via-orange-500/10 to-amber-500/10 border-2 border-amber-300/80 rounded-2xl px-4 py-3 shadow-xs flex items-center justify-between gap-2">' +
           '<div class="flex items-center gap-2 min-w-0">' +
-            '<span class="p-1.5 bg-amber-500 text-white rounded-xl flex items-center justify-center text-sm shadow-xs font-bold shrink-0">⚡</span>' +
-            '<h3 class="text-sm sm:text-base font-extrabold text-slate-800 truncate">ชุดข้อสอบที่กำลังทำค้างไว้</h3>' +
+            '<span class="p-1.5 bg-amber-500 text-white rounded-xl flex items-center justify-center text-xs shadow-xs font-bold shrink-0">⚡</span>' +
+            '<span class="text-xs sm:text-sm font-extrabold text-slate-800 whitespace-nowrap">ทำค้างอยู่ <b class="text-amber-700">' + activeDrafts.length + ' ชุด</b></span>' +
           '</div>' +
-          '<div class="flex items-center gap-1.5 shrink-0">' +
-            '<span class="text-xs font-extrabold text-amber-800 bg-amber-100 border border-amber-200 px-2.5 py-1 rounded-full whitespace-nowrap">' + activeDrafts.length + ' ชุด</span>' +
-            '<button type="button" onclick="toggleDashInProgressCollapse()" class="px-2.5 py-1 rounded-xl bg-white/90 hover:bg-white text-slate-600 border border-amber-200/90 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap">' +
-              '<span>' + (isCollapsed ? 'ขยาย' : 'ย่อ') + '</span>' +
-              '<i data-lucide="' + (isCollapsed ? 'chevron-down' : 'chevron-up') + '" class="w-3.5 h-3.5"></i>' +
-            '</button>' +
+          '<button type="button" onclick="toggleDashInProgressCollapse()" class="px-2.5 py-1 rounded-xl bg-white/90 hover:bg-white text-slate-600 border border-amber-200/90 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0">' +
+            '<span>ขยาย</span>' +
+            '<i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>' +
+          '</button>' +
+        '</div>'
+      : '<div class="bg-gradient-to-r from-amber-500/10 via-orange-500/10 to-amber-500/10 border-2 border-amber-300/80 rounded-3xl p-4 sm:p-5 shadow-xs">' +
+          '<div class="flex items-center justify-between gap-2 mb-3.5">' +
+            '<div class="flex items-center gap-2 min-w-0">' +
+              '<span class="p-1.5 bg-amber-500 text-white rounded-xl flex items-center justify-center text-sm shadow-xs font-bold shrink-0">⚡</span>' +
+              '<h3 class="text-sm sm:text-base font-extrabold text-slate-800 truncate">ชุดข้อสอบที่กำลังทำค้างไว้</h3>' +
+            '</div>' +
+            '<div class="flex items-center gap-1.5 shrink-0">' +
+              '<span class="text-xs font-extrabold text-amber-800 bg-amber-100 border border-amber-200 px-2.5 py-1 rounded-full whitespace-nowrap">' + activeDrafts.length + ' ชุด</span>' +
+              '<button type="button" onclick="toggleDashInProgressCollapse()" class="px-2.5 py-1 rounded-xl bg-white/90 hover:bg-white text-slate-600 border border-amber-200/90 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap">' +
+                '<span>ย่อ</span>' +
+                '<i data-lucide="chevron-up" class="w-3.5 h-3.5"></i>' +
+              '</button>' +
+            '</div>' +
           '</div>' +
-        '</div>' +
-        '<div class="' + (isCollapsed ? 'hidden' : 'space-y-3') + '">' +
-          cardsHtml +
-          guestTipHtml +
-        '</div>' +
-      '</div>';
+          '<div class="space-y-3">' +
+            cardsHtml +
+            guestTipHtml +
+          '</div>' +
+        '</div>';
     if (typeof lucide !== 'undefined') lucide.createIcons();
   }
 
   function toggleDashInProgressCollapse() {
     window.__dashInProgressCollapsed = !window.__dashInProgressCollapsed;
-    if (typeof renderInProgressDrafts === 'function') renderInProgressDrafts();
+    renderInProgressExams();
   }
   window.toggleDashInProgressCollapse = toggleDashInProgressCollapse;
 
