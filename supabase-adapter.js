@@ -2627,6 +2627,57 @@ const BatchesQuestionsService = {
       console.error('removeTutorMember error:', err);
       return notifyFailure(this, err);
     }
+  },
+
+  async resetTutorBatchStats(batchId, userProfile) {
+    try {
+      const activeProfile = getActiveProfile(userProfile);
+      const userId = resolveUserId(activeProfile) || currentSupabaseUser?.id;
+      if (!userId || !batchId) throw new Error('Missing userId or batchId');
+      const apiRes = await fetchJsonApi('/api/batches?op=reset_tutor_batch_stats', {
+        method: 'POST',
+        body: { userId, batchId }
+      });
+      if (apiRes?.success) return notifySuccess(this, apiRes);
+      throw new Error(apiRes?.error || 'ไม่สามารถรีเซ็ตสถิติชุดข้อสอบได้');
+    } catch (err) {
+      console.error('resetTutorBatchStats error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  async resetTutorStudentStats(studentUserId, userProfile) {
+    try {
+      const activeProfile = getActiveProfile(userProfile);
+      const userId = resolveUserId(activeProfile) || currentSupabaseUser?.id;
+      if (!userId || !studentUserId) throw new Error('Missing userId or studentUserId');
+      const apiRes = await fetchJsonApi('/api/batches?op=reset_tutor_student_stats', {
+        method: 'POST',
+        body: { userId, studentUserId }
+      });
+      if (apiRes?.success) return notifySuccess(this, apiRes);
+      throw new Error(apiRes?.error || 'ไม่สามารถรีเซ็ตสถิตินักเรียนได้');
+    } catch (err) {
+      console.error('resetTutorStudentStats error:', err);
+      return notifyFailure(this, err);
+    }
+  },
+
+  async resetMyClassroomStats(batchId, batchIds, userProfile) {
+    try {
+      const activeProfile = getActiveProfile(userProfile);
+      const userId = resolveUserId(activeProfile) || currentSupabaseUser?.id;
+      if (!userId) throw new Error('User not authenticated');
+      const apiRes = await fetchJsonApi('/api/batches?op=reset_my_classroom_stats', {
+        method: 'POST',
+        body: { userId, batchId: batchId || '', batchIds: Array.isArray(batchIds) ? batchIds : [] }
+      });
+      if (apiRes?.success) return notifySuccess(this, apiRes);
+      throw new Error(apiRes?.error || 'ไม่สามารถล้างสถิติของฉันได้');
+    } catch (err) {
+      console.error('resetMyClassroomStats error:', err);
+      return notifyFailure(this, err);
+    }
   }
 };
 
@@ -5423,6 +5474,9 @@ const adapterImpl = {
   getTutorPanelMembers: BatchesQuestionsService.getTutorPanelMembers,
   setTutorMemberRooms: BatchesQuestionsService.setTutorMemberRooms,
   removeTutorMember: BatchesQuestionsService.removeTutorMember,
+  resetTutorBatchStats: BatchesQuestionsService.resetTutorBatchStats,
+  resetTutorStudentStats: BatchesQuestionsService.resetTutorStudentStats,
+  resetMyClassroomStats: BatchesQuestionsService.resetMyClassroomStats,
 
   // Exam, Custom Quiz & Stats
   recordExamAttempt: ExamStatsService.recordExamAttempt,

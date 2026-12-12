@@ -2298,7 +2298,7 @@ async function handleTutorPanelMembers(req, res) {
       : Promise.resolve({ ok: true, json: async () => [] });
 
     const [profRes, attRes] = await Promise.all([
-      fetch(`${SUPABASE_URL}/rest/v1/user_profiles?id=in.(${stFilter})&select=id,display_name,email,avatar_url,last_active_at`, { headers }),
+      fetch(`${SUPABASE_URL}/rest/v1/profiles?id=in.(${stFilter})&select=id,nickname,display_name,email,avatar,last_active_at`, { headers }),
       attPromise
     ]);
 
@@ -2332,11 +2332,13 @@ async function handleTutorPanelMembers(req, res) {
     const members = [...memberMap.values()].map(m => {
       const p = profMap.get(m.userId) || {};
       const st = attStatsMap.get(m.userId) || { count: 0, pctSum: 0, lastAttemptAt: null };
+      const bestName = p.nickname || p.display_name || (p.email ? String(p.email).split('@')[0] : 'นักเรียน');
       return {
         userId: m.userId,
-        displayName: p.display_name || p.email || 'นักเรียน',
+        nickname: p.nickname || '',
+        displayName: bestName,
         email: p.email || '',
-        avatarUrl: p.avatar_url || '',
+        avatarUrl: p.avatar || '',
         joinedAt: m.joinedAt,
         lastActiveAt: p.last_active_at || st.lastAttemptAt || m.joinedAt,
         roomIds: m.roomIds,
@@ -2436,6 +2438,90 @@ async function handleRemoveTutorMember(req, res, body) {
   }
 }
 
+async function handleResetTutorBatchStats(req, res, body) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
+  const headers = getHeaders(true);
+  const readHeaders = getHeaders(false);
+  const userId = String(body.userId || '').trim();
+  const batchId = String(body.batchId || '').trim();
+  if (!userId || !batchId) return res.status(400).json({ success: false, error: 'Missing userId or batchId' });
+
+  try {
+    const [bRes, callerRole] = await Promise.all([
+      fetch(`${SUPABASE_URL}/rest/v1/batches?id=eq.${encodeURIComponent(batchId)}&select=id,user_id&limit=1`, { headers: readHeaders }),
+      resolveUserRoleServer(userId, readHeaders)
+    ]);
+    const bList = bRes.ok ? await bRes.json() : [];
+    const batch = Array.isArray(bList) && bList[0] ? bList[0] : null;
+    if (!batch) return res.status(404).json({ success: false, error: 'ไม่พบชุดข้อสอบนี้' });
+    const isPrivileged = callerRole === 'admin' || callerRole === 'assistant_admin';
+    if (batch.user_id !== userId && !isPrivileged) {
+      return res.status(403).json({ success: false, error: 'ไม่มีสิทธิ์รีเซ็ตสถิติของชุดข้อสอบนี้' });
+    }
+
+    const delRes = await fetch(
+      `${SUPABASE_URL}/rest/v1/exam_attempts?batch_id=eq.${encodeURIComponent(batchId)}`,
+      { method: 'DELETE', headers }
+    );
+    if (!delRes.ok) return res.status(500).json({ success: false, error: await delRes.text() });
+    return res.status(200).json({ success: true, batchId });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+}
+
+async function handleResetTutorStudentStats(req, res, body) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
+  const headers = getHeaders(true);
+  const readHeaders = getHeaders(false);
+  const userId = String(body.userId || '').trim();
+  const studentUserId = String(body.studentUserId || '').trim();
+  if (!userId || !studentUserId) return res.status(400).json({ success: false, error: 'Missing userId or studentUserId' });
+
+  try {
+    const bRes = await fetch(
+      `${SUPABASE_URL}/rest/v1/batches?user_id=eq.${encodeURIComponent(userId)}&visibility=neq.public&select=id`,
+      { headers: readHeaders }
+    );
+    const ownBatches = bRes.ok ? await bRes.json() : [];
+    const batchIds = (Array.isArray(ownBatches) ? ownBatches : []).map(b => b.id).filter(Boolean);
+    if (batchIds.length > 0) {
+      const bFilter = batchIds.map(id => encodeURIComponent(id)).join(',');
+      const delRes = await fetch(
+        `${SUPABASE_URL}/rest/v1/exam_attempts?user_id=eq.${encodeURIComponent(studentUserId)}&batch_id=in.(${bFilter})`,
+        { method: 'DELETE', headers }
+      );
+      if (!delRes.ok) return res.status(500).json({ success: false, error: await delRes.text() });
+    }
+    return res.status(200).json({ success: true, studentUserId });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+}
+
+async function handleResetMyClassroomStats(req, res, body) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
+  const headers = getHeaders(true);
+  const userId = String(body.userId || '').trim();
+  const batchId = String(body.batchId || '').trim();
+  const batchIds = Array.isArray(body.batchIds) ? body.batchIds.map(x => String(x).trim()).filter(Boolean) : [];
+  if (!userId || userId.startsWith('guest_')) return res.status(401).json({ success: false, error: 'กรุณาเข้าสู่ระบบก่อน' });
+
+  try {
+    const targets = batchId ? [batchId] : batchIds;
+    if (targets.length === 0) return res.status(400).json({ success: false, error: 'กรุณาระบุชุดข้อสอบที่ต้องการล้างสถิติ' });
+    const bFilter = targets.map(id => encodeURIComponent(id)).join(',');
+    const delRes = await fetch(
+      `${SUPABASE_URL}/rest/v1/exam_attempts?user_id=eq.${encodeURIComponent(userId)}&batch_id=in.(${bFilter})`,
+      { method: 'DELETE', headers }
+    );
+    if (!delRes.ok) return res.status(500).json({ success: false, error: await delRes.text() });
+    return res.status(200).json({ success: true, count: targets.length });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+}
+
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -2468,6 +2554,9 @@ module.exports = async function handler(req, res) {
   if (op === 'tutor_panel_members') return handleTutorPanelMembers(req, res);
   if (op === 'set_tutor_member_rooms') return handleSetTutorMemberRooms(req, res, body);
   if (op === 'remove_tutor_member') return handleRemoveTutorMember(req, res, body);
+  if (op === 'reset_tutor_batch_stats') return handleResetTutorBatchStats(req, res, body);
+  if (op === 'reset_tutor_student_stats') return handleResetTutorStudentStats(req, res, body);
+  if (op === 'reset_my_classroom_stats') return handleResetMyClassroomStats(req, res, body);
 
   return res.status(400).json({ success: false, error: `Invalid or missing op parameter: "${op}"` });
 };

@@ -19709,6 +19709,8 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
   let _tutorRoomSearch = '';
   let _tutorStatsMode = 'folder'; // 'folder' | 'batch'
   let _tutorPanelBatchViewMode = 'table'; // 'table' | 'folder'
+  let _tutorRoomLibViewMode = 'table'; // 'table' | 'folder'
+  let _studentRoomLibViewMode = 'table'; // 'table' | 'folder'
   let _tutorPanelBatchSearch = '';
   let _tutorSelectedBatchIds = new Set();
   let _studentActiveRoomId = 'ALL';
@@ -20715,27 +20717,6 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         </div>`
       : '';
 
-    const searchAndFolders = `
-      <div class="bg-white dark:bg-slate-900 p-3.5 sm:p-4 rounded-2xl border border-slate-200/90 dark:border-slate-700 shadow-2xs space-y-3">
-        <div class="flex flex-col sm:flex-row sm:items-center gap-2.5">
-          <div class="relative flex-1">
-            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
-            <input type="text" value="${escapeHtml(_tutorRoomSearch)}" oninput="_tutorRoomSearch=this.value; renderClassroomPage();" placeholder="ค้นหาชุดข้อสอบในห้อง ${escapeHtml(activeRoom.roomName)}..." class="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500">
-          </div>
-          <div class="text-xs font-bold text-slate-500 shrink-0">
-            ทั้งหมด <strong class="text-slate-900">${filtered.length}</strong> / ${roomBatches.length} ชุดในห้องนี้
-          </div>
-        </div>
-        ${folders.length > 0 ? `
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span class="text-[11px] font-extrabold text-slate-400 mr-1">โฟลเดอร์:</span>
-            <button type="button" onclick="setClassroomActiveFolder('ALL')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${_classroomActiveFolder === 'ALL' ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">ทั้งหมด (${roomBatches.length})</button>
-            ${folders.map(f => `<button type="button" onclick="setClassroomActiveFolder('${escapeHtml(f)}')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${_classroomActiveFolder === f ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">${escapeHtml(f)}</button>`).join('')}
-          </div>` : ''
-        }
-      </div>
-    `;
-
     if (roomBatches.length === 0) {
       return announcementBanner + `
         <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center space-y-3">
@@ -20744,41 +20725,137 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
           </div>
           <div class="text-sm font-extrabold text-slate-800">ยังไม่มีชุดข้อสอบในห้อง "${escapeHtml(activeRoom.roomName)}"</div>
           <p class="text-xs text-slate-500 max-w-md mx-auto">อัปโหลดข้อสอบ ตรวจทาน และเลือกส่งเข้าห้องนี้ได้ที่ Tutor Panel</p>
-          <button type="button" onclick="openTutorPanelSubTab('staging')" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold cursor-pointer">ไปที่ Tutor Panel (นำเข้า &amp; แบ่งห้อง)</button>
+          <div class="flex items-center justify-center gap-2 flex-wrap">
+            <button type="button" onclick="launchTutorUploadShortcut()" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold cursor-pointer">+ นำเข้าข้อสอบใหม่</button>
+            <button type="button" onclick="openTutorPanelSubTab('staging')" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold cursor-pointer">ไปที่ Tutor Panel</button>
+          </div>
         </div>`;
     }
 
-    return announcementBanner + searchAndFolders + (filtered.length === 0
-      ? '<div class="bg-white p-6 rounded-2xl border border-slate-200 text-center text-xs text-slate-400">ไม่พบชุดข้อสอบที่ตรงกับคำค้นหา</div>'
-      : `<div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-          ${filtered.map(b => {
-            const isPinned = pinnedSet.has(b.batchId);
-            const safeName = escapeHtml(b.batchName || 'ชุดข้อสอบ');
-            const safeCat = escapeHtml(b.batchCategory || 'ทั่วไป');
-            const safeFolder = escapeHtml(b.personalFolder || '');
-            return `
-              <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border ${isPinned ? 'border-amber-300 ring-1 ring-amber-200/70' : 'border-slate-200/90 dark:border-slate-700'} shadow-2xs flex flex-col justify-between gap-3">
-                <div>
-                  <div class="flex items-start justify-between gap-2">
-                    <div class="font-extrabold text-sm text-slate-800 dark:text-slate-100">${safeName}</div>
-                    ${isPinned
-                      ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-900 border border-amber-200 shrink-0">ปักหมุด</span>'
-                      : '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-brand-50 text-brand-700 border border-brand-200 shrink-0">พร้อมสอบ</span>'
-                    }
-                  </div>
-                  <div class="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
-                    <span>${safeCat}</span>
-                    <span>• ${b.totalQuestions} ข้อ</span>
-                    ${safeFolder ? `<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold">${safeFolder}</span>` : ''}
-                  </div>
-                </div>
-                <div class="flex items-center gap-2 pt-1">
-                  <button type="button" onclick="startExam('${b.batchId}')" class="flex-1 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold cursor-pointer">เริ่มทำข้อสอบ →</button>
-                  <button type="button" onclick="openTutorBatchDetailFromStats('${b.batchId}')" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold cursor-pointer shrink-0 inline-flex items-center gap-1"><i data-lucide="bar-chart-2" class="w-3.5 h-3.5"></i><span>สถิติชุดนี้</span></button>
-                </div>
-              </div>`;
-          }).join('')}
-        </div>`);
+    const selectedCount = [..._tutorSelectedBatchIds].filter(id => filtered.some(b => b.batchId === id)).length;
+    const allChecked = filtered.length > 0 && selectedCount === filtered.length;
+
+    const renderRoomTutorRow = (b, idx) => {
+      const isPinned = pinnedSet.has(b.batchId);
+      const isChecked = _tutorSelectedBatchIds.has(b.batchId);
+      const safeName = escapeHtml(b.batchName || 'ชุดข้อสอบ');
+      const safeFolder = escapeHtml(b.personalFolder || '');
+      return `
+        <tr class="hover:bg-slate-50/80 transition-colors ${isChecked ? 'bg-brand-50/40' : ''}">
+          <td class="py-3 pl-4 pr-2 w-8">
+            <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleTutorBatchSelect('${b.batchId}', this.checked)" class="w-4 h-4 accent-indigo-600 rounded cursor-pointer">
+          </td>
+          <td class="py-3 px-2 text-xs font-bold text-slate-400 w-8">${idx + 1}</td>
+          <td class="py-3 px-3">
+            <div class="flex flex-wrap items-center gap-1.5 mb-0.5">
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">พร้อมสอบ</span>
+              ${isPinned ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-amber-100 text-amber-900 border border-amber-200">ปักหมุด</span>' : ''}
+              ${safeFolder ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-brand-50 text-brand-700 border border-brand-200">${safeFolder}</span>` : ''}
+            </div>
+            <div class="font-extrabold text-xs sm:text-sm text-slate-900">${safeName}</div>
+          </td>
+          <td class="py-3 px-3 text-xs font-black text-slate-800 whitespace-nowrap">${b.totalQuestions} ข้อ</td>
+          <td class="py-3 pl-3 pr-4 whitespace-nowrap text-right">
+            <div class="inline-flex items-center gap-1.5">
+              <button type="button" onclick="startExam('${b.batchId}')" class="px-3 py-1.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-extrabold cursor-pointer shadow-2xs">ทำข้อสอบ</button>
+              <button type="button" onclick="openTutorBatchDetailFromStats('${b.batchId}')" title="สถิติชุดนี้" class="p-2 rounded-xl bg-slate-100 hover:bg-indigo-50 text-slate-600 hover:text-indigo-700 cursor-pointer"><i data-lucide="bar-chart-2" class="w-3.5 h-3.5"></i></button>
+              <button type="button" onclick="openReviewMode('${b.batchId}')" title="แก้เฉลย (Review & Edit)" class="p-2 rounded-xl bg-slate-100 hover:bg-brand-50 text-slate-600 hover:text-brand-700 cursor-pointer"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+              <button type="button" onclick="promptEditBatchRooms('${b.batchId}')" title="เลือกห้องเรียน" class="p-2 rounded-xl bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-700 cursor-pointer"><i data-lucide="door-open" class="w-3.5 h-3.5"></i></button>
+              <button type="button" onclick="promptSetPrivateBatchFolder('${b.batchId}', '${safeFolder}')" title="จัดโฟลเดอร์" class="p-2 rounded-xl bg-slate-100 hover:bg-indigo-50 text-slate-600 hover:text-indigo-700 cursor-pointer"><i data-lucide="folder-input" class="w-3.5 h-3.5"></i></button>
+              <button type="button" onclick="togglePinTutorBatch('${b.batchId}')" title="${isPinned ? 'เลิกปักหมุด' : 'ปักหมุด'}" class="p-2 rounded-xl ${isPinned ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600 hover:bg-amber-50 hover:text-amber-700'} cursor-pointer"><i data-lucide="pin" class="w-3.5 h-3.5"></i></button>
+              <button type="button" onclick="confirmResetTutorBatchStats('${b.batchId}', '${safeName}')" title="รีเซ็ตสถิติชุดนี้ (ล้างข้อมูลผู้เคยทำทั้งหมด)" class="p-2 rounded-xl bg-slate-100 hover:bg-amber-50 text-slate-600 hover:text-amber-700 cursor-pointer"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i></button>
+              <button type="button" onclick="confirmDeleteMyBatch('${b.batchId}', '${safeName}')" title="ลบชุดข้อสอบ" class="p-2 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-500 hover:text-rose-600 cursor-pointer"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+            </div>
+          </td>
+        </tr>`;
+    };
+
+    const toolbarHtml = `
+      <div class="p-4 border-b border-slate-100 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div>
+            <h3 class="text-sm sm:text-base font-black text-slate-900 flex items-center gap-2">
+              <i data-lucide="book-open" class="w-4 h-4 text-brand-600"></i>
+              <span>คลังข้อสอบในห้อง (${filtered.length} / ${roomBatches.length} ชุด)</span>
+            </h3>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold">
+              <button type="button" onclick="_tutorRoomLibViewMode='folder'; renderClassroomPage();" class="px-3 py-1 rounded-lg cursor-pointer inline-flex items-center gap-1 ${_tutorRoomLibViewMode === 'folder' ? 'bg-white text-brand-700 shadow-2xs' : 'text-slate-600'}"><i data-lucide="folder" class="w-3.5 h-3.5"></i><span>โฟลเดอร์</span></button>
+              <button type="button" onclick="_tutorRoomLibViewMode='table'; renderClassroomPage();" class="px-3 py-1 rounded-lg cursor-pointer inline-flex items-center gap-1 ${_tutorRoomLibViewMode === 'table' ? 'bg-white text-brand-700 shadow-2xs' : 'text-slate-600'}"><i data-lucide="list" class="w-3.5 h-3.5"></i><span>ตาราง</span></button>
+            </div>
+            <button type="button" onclick="promptBulkMoveTutorBatchesToFolder()" class="px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer inline-flex items-center gap-1.5 ${selectedCount > 0 ? 'bg-brand-600 hover:bg-brand-700 text-white shadow-xs' : 'bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200'}">
+              <i data-lucide="folder-plus" class="w-3.5 h-3.5"></i>
+              <span>${selectedCount > 0 ? `ย้ายเข้าโฟลเดอร์ (${selectedCount})` : 'จัดโฟลเดอร์'}</span>
+            </button>
+            <button type="button" onclick="launchTutorUploadShortcut()" class="px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-extrabold cursor-pointer inline-flex items-center gap-1.5 shadow-2xs">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>นำเข้าข้อสอบ</span>
+            </button>
+          </div>
+        </div>
+        <div class="relative">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+          <input type="text" value="${escapeHtml(_tutorRoomSearch)}" oninput="_tutorRoomSearch=this.value; renderClassroomPage();" placeholder="ค้นหาชื่อชุดข้อสอบในห้อง ${escapeHtml(activeRoom.roomName)}..." class="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500">
+        </div>
+      </div>
+    `;
+
+    let bodyHtml = '';
+    if (filtered.length === 0) {
+      bodyHtml = '<div class="p-8 text-center text-xs text-slate-400">ไม่พบชุดข้อสอบที่ตรงกับคำค้นหา</div>';
+    } else if (_tutorRoomLibViewMode === 'folder') {
+      const grouped = new Map();
+      filtered.forEach(b => {
+        const key = String(b.personalFolder || '').trim() || 'ยังไม่จัดโฟลเดอร์';
+        if (!grouped.has(key)) grouped.set(key, []);
+        grouped.get(key).push(b);
+      });
+      bodyHtml = `<div class="p-4 space-y-3">
+        ${[...grouped.entries()].map(([fName, items]) => `
+          <div class="rounded-2xl border border-slate-200 overflow-hidden">
+            <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 font-black text-xs sm:text-sm text-slate-800">
+                <i data-lucide="folder" class="w-4 h-4 text-brand-600"></i>
+                <span>${escapeHtml(fName)}</span>
+                <span class="px-2 py-0.5 rounded-full bg-brand-100 text-brand-700 text-[10px] font-extrabold">${items.length} ชุด</span>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <tbody class="divide-y divide-slate-100">
+                  ${items.map((b, i) => renderRoomTutorRow(b, i)).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `).join('')}
+      </div>`;
+    } else {
+      bodyHtml = `
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse min-w-[640px]">
+            <thead class="text-[11px] font-extrabold text-slate-400 uppercase border-b border-slate-200 bg-slate-50/70">
+              <tr>
+                <th class="py-2.5 pl-4 pr-2 w-8"><input type="checkbox" ${allChecked ? 'checked' : ''} onchange="toggleSelectAllRoomTutorBatches('${activeRoom.id}', this.checked)" class="w-4 h-4 accent-indigo-600 rounded cursor-pointer"></th>
+                <th class="py-2.5 px-2 w-8">#</th>
+                <th class="py-2.5 px-3">ชื่อชุดข้อสอบ</th>
+                <th class="py-2.5 px-3">จำนวนข้อ</th>
+                <th class="py-2.5 pl-3 pr-4 text-right">การจัดการ</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${filtered.map((b, i) => renderRoomTutorRow(b, i)).join('')}
+            </tbody>
+          </table>
+        </div>`;
+    }
+
+    return announcementBanner + `
+      <div class="bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden">
+        ${toolbarHtml}
+        ${bodyHtml}
+      </div>`;
   }
 
   // ============================================================================
@@ -21281,6 +21358,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
                         <td class="py-3 px-3 text-slate-500 whitespace-nowrap">${lastDt}</td>
                         <td class="py-3 px-3 text-right whitespace-nowrap space-x-1">
                           <button type="button" onclick="openEditTutorMemberRoomsModal('${m.userId}', '${escapeHtml(m.displayName)}')" class="px-2.5 py-1.5 bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 rounded-lg text-[11px] font-bold cursor-pointer">จัดการห้อง</button>
+                          <button type="button" onclick="confirmResetTutorStudentStats('${m.userId}', '${escapeHtml(m.displayName)}')" class="px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-[11px] font-bold cursor-pointer">รีเซ็ตสถิติ</button>
                           <button type="button" onclick="confirmRemoveTutorMember('${m.userId}', '${escapeHtml(m.displayName)}')" class="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-[11px] font-bold cursor-pointer">เชิญออก</button>
                         </td>
                       </tr>`;
@@ -21566,6 +21644,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
               <button type="button" onclick="promptEditBatchRooms('${b.batchId}')" title="เลือกห้องเรียน" class="p-2 rounded-xl bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-700 cursor-pointer"><i data-lucide="door-open" class="w-3.5 h-3.5"></i></button>
               <button type="button" onclick="promptSetPrivateBatchFolder('${b.batchId}', '${safeFolder}')" title="จัดโฟลเดอร์" class="p-2 rounded-xl bg-slate-100 hover:bg-indigo-50 text-slate-600 hover:text-indigo-700 cursor-pointer"><i data-lucide="folder-input" class="w-3.5 h-3.5"></i></button>
               <button type="button" onclick="togglePinTutorBatch('${b.batchId}')" title="${isPinned ? 'เลิกปักหมุด' : 'ปักหมุด'}" class="p-2 rounded-xl ${isPinned ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600 hover:bg-amber-50 hover:text-amber-700'} cursor-pointer"><i data-lucide="pin" class="w-3.5 h-3.5"></i></button>
+              <button type="button" onclick="confirmResetTutorBatchStats('${b.batchId}', '${safeName}')" title="รีเซ็ตสถิติชุดนี้ (ล้างข้อมูลผู้เคยทำทั้งหมด)" class="p-2 rounded-xl bg-slate-100 hover:bg-amber-50 text-slate-600 hover:text-amber-700 cursor-pointer"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i></button>
               <button type="button" onclick="confirmDeleteMyBatch('${b.batchId}', '${safeName}')" title="ลบชุดข้อสอบ" class="p-2 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-500 hover:text-rose-600 cursor-pointer"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
             </div>
           </td>
@@ -22042,35 +22121,99 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         </div>`
       : '';
 
-    return proCreditBanner + homeBannersHtml + roomBar + folderBar + (filtered.length === 0
-      ? `<div class="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-dashed border-slate-300 text-center text-xs text-slate-500">ยังไม่มีชุดข้อสอบในห้องที่เลือก</div>`
-      : `<div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-          ${filtered.map(b => {
-            const isPinned = pinnedIds.has(b.batchId);
-            return `
-              <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border ${isPinned ? 'border-amber-300 ring-1 ring-amber-200/70' : 'border-indigo-200 dark:border-indigo-800'} flex flex-col justify-between gap-3">
-                <div>
-                  <div class="flex items-start justify-between gap-2">
-                    <div class="font-extrabold text-sm text-slate-800 dark:text-slate-100">${escapeHtml(b.batchName)}</div>
-                    ${b.grantedPro
-                      ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300 shrink-0">PRO</span>'
-                      : '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-100 text-indigo-800 shrink-0">คลาสติวเตอร์</span>'
-                    }
-                  </div>
-                  <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
-                    <span>โดย ${escapeHtml(b.uploader?.name || 'ติวเตอร์')}</span>
-                    <span>• ${escapeHtml(b.batchCategory)}</span>
-                    <span>• ${b.totalQuestions} ข้อ</span>
-                    ${b.personalFolder ? `<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold">${escapeHtml(b.personalFolder)}</span>` : ''}
-                  </div>
-                </div>
-                <div class="flex items-center gap-2 pt-1">
-                  <button type="button" onclick="startExam('${b.batchId}')" class="flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold cursor-pointer">เริ่มทำข้อสอบ →</button>
-                  <button type="button" onclick="openStudentBatchWeaknessModal('${b.batchId}')" class="px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-xs font-bold cursor-pointer shrink-0 inline-flex items-center gap-1"><i data-lucide="bar-chart-2" class="w-3.5 h-3.5"></i><span>จุดอ่อนของฉัน</span></button>
-                </div>
-              </div>`;
-          }).join('')}
-        </div>`);
+    const renderStudentRow = (b, idx) => {
+      const isPinned = pinnedIds.has(b.batchId);
+      const safeName = escapeHtml(b.batchName || 'ชุดข้อสอบ');
+      const safeFolder = escapeHtml(b.personalFolder || '');
+      return `
+        <tr class="hover:bg-slate-50/80 transition-colors">
+          <td class="py-3 pl-4 pr-2 text-xs font-bold text-slate-400 w-8">${idx + 1}</td>
+          <td class="py-3 px-3">
+            <div class="flex flex-wrap items-center gap-1.5 mb-0.5">
+              ${b.grantedPro
+                ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-amber-100 text-amber-900 border border-amber-200">PRO</span>'
+                : '<span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-indigo-50 text-indigo-700 border border-indigo-200">คลาสติวเตอร์</span>'
+              }
+              ${isPinned ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-amber-50 text-amber-800 border border-amber-200">ปักหมุด</span>' : ''}
+              ${safeFolder ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-brand-50 text-brand-700 border border-brand-200">${safeFolder}</span>` : ''}
+            </div>
+            <div class="font-extrabold text-xs sm:text-sm text-slate-900">${safeName}</div>
+          </td>
+          <td class="py-3 px-3 text-xs font-black text-slate-800 whitespace-nowrap">${b.totalQuestions} ข้อ</td>
+          <td class="py-3 pl-3 pr-4 whitespace-nowrap text-right">
+            <div class="inline-flex items-center gap-1.5">
+              <button type="button" onclick="startExam('${b.batchId}')" class="px-3 py-1.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-extrabold cursor-pointer shadow-2xs">ทำข้อสอบ</button>
+              <button type="button" onclick="openStudentBatchWeaknessModal('${b.batchId}')" title="จุดอ่อนของฉัน" class="p-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 cursor-pointer"><i data-lucide="bar-chart-2" class="w-3.5 h-3.5"></i></button>
+              <button type="button" onclick="confirmResetMyClassroomBatchStats('${b.batchId}', '${safeName}')" title="ล้างสถิติของฉันในชุดนี้" class="p-2 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 cursor-pointer"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i></button>
+            </div>
+          </td>
+        </tr>`;
+    };
+
+    const studentToolbar = `
+      <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <h3 class="text-sm sm:text-base font-black text-slate-900 flex items-center gap-2">
+          <i data-lucide="book-open" class="w-4 h-4 text-brand-600"></i>
+          <span>ชุดข้อสอบในห้องเรียน (${filtered.length} ชุด)</span>
+        </h3>
+        <div class="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold self-start sm:self-auto">
+          <button type="button" onclick="_studentRoomLibViewMode='folder'; renderClassroomPage();" class="px-3 py-1 rounded-lg cursor-pointer inline-flex items-center gap-1 ${_studentRoomLibViewMode === 'folder' ? 'bg-white text-brand-700 shadow-2xs' : 'text-slate-600'}"><i data-lucide="folder" class="w-3.5 h-3.5"></i><span>โฟลเดอร์</span></button>
+          <button type="button" onclick="_studentRoomLibViewMode='table'; renderClassroomPage();" class="px-3 py-1 rounded-lg cursor-pointer inline-flex items-center gap-1 ${_studentRoomLibViewMode === 'table' ? 'bg-white text-brand-700 shadow-2xs' : 'text-slate-600'}"><i data-lucide="list" class="w-3.5 h-3.5"></i><span>ตาราง</span></button>
+        </div>
+      </div>`;
+
+    let studentBody = '';
+    if (filtered.length === 0) {
+      studentBody = '<div class="p-8 text-center text-xs text-slate-400">ยังไม่มีชุดข้อสอบในห้องที่เลือก</div>';
+    } else if (_studentRoomLibViewMode === 'folder') {
+      const grouped = new Map();
+      filtered.forEach(b => {
+        const key = String(b.personalFolder || '').trim() || 'ชุดข้อสอบทั่วไป';
+        if (!grouped.has(key)) grouped.set(key, []);
+        grouped.get(key).push(b);
+      });
+      studentBody = `<div class="p-4 space-y-3">
+        ${[...grouped.entries()].map(([fName, items]) => `
+          <div class="rounded-2xl border border-slate-200 overflow-hidden">
+            <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center gap-2 font-black text-xs sm:text-sm text-slate-800">
+              <i data-lucide="folder" class="w-4 h-4 text-brand-600"></i>
+              <span>${escapeHtml(fName)}</span>
+              <span class="px-2 py-0.5 rounded-full bg-brand-100 text-brand-700 text-[10px] font-extrabold">${items.length} ชุด</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <tbody class="divide-y divide-slate-100">
+                  ${items.map((b, i) => renderStudentRow(b, i)).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `).join('')}
+      </div>`;
+    } else {
+      studentBody = `
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse min-w-[540px]">
+            <thead class="text-[11px] font-extrabold text-slate-400 uppercase border-b border-slate-200 bg-slate-50/70">
+              <tr>
+                <th class="py-2.5 pl-4 pr-2 w-8">#</th>
+                <th class="py-2.5 px-3">ชื่อชุดข้อสอบ</th>
+                <th class="py-2.5 px-3">จำนวนข้อ</th>
+                <th class="py-2.5 pl-3 pr-4 text-right">การจัดการ</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${filtered.map((b, i) => renderStudentRow(b, i)).join('')}
+            </tbody>
+          </table>
+        </div>`;
+    }
+
+    return proCreditBanner + homeBannersHtml + roomBar + `
+      <div class="bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden">
+        ${studentToolbar}
+        ${studentBody}
+      </div>`;
   }
 
   // ============================================================================
@@ -22122,13 +22265,19 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
               </div>
               <div class="text-xs text-slate-500 mt-1">คะแนนเฉลี่ยในโฟลเดอร์นี้: <b class="text-slate-900">${f.avgPercent}%</b></div>
             </div>
-            ${wrongCount > 0
-              ? `<button type="button" onclick="startFolderWrongDrill(${idx})" class="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-extrabold cursor-pointer shrink-0 inline-flex items-center gap-1.5 shadow-xs">
-                  <i data-lucide="wrench" class="w-3.5 h-3.5"></i>
-                  <span>ซ่อมข้อที่ผิดในโฟลเดอร์นี้ (${wrongCount} ข้อ)</span>
-                </button>`
-              : '<span class="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold shrink-0">ไม่มีข้อผิดค้างในโฟลเดอร์นี้</span>'
-            }
+            <div class="flex items-center gap-2 flex-wrap shrink-0">
+              ${wrongCount > 0
+                ? `<button type="button" onclick="startFolderWrongDrill(${idx})" class="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-extrabold cursor-pointer inline-flex items-center gap-1.5 shadow-xs">
+                    <i data-lucide="wrench" class="w-3.5 h-3.5"></i>
+                    <span>ซ่อมข้อที่ผิด (${wrongCount} ข้อ)</span>
+                  </button>`
+                : '<span class="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold">ไม่มีข้อผิดค้าง</span>'
+              }
+              <button type="button" onclick="confirmResetMyFolderStats(${idx})" class="px-3 py-2 bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-700 border border-slate-200 rounded-xl text-xs font-bold cursor-pointer inline-flex items-center gap-1">
+                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                <span>ล้างสถิติโฟลเดอร์นี้</span>
+              </button>
+            </div>
           </div>
 
           <div class="space-y-2">
@@ -22232,4 +22381,124 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
   window.loadTutorBillingHistory = loadTutorBillingHistory;
   window.toggleTutorBatchSelect = toggleTutorBatchSelect;
   window.toggleSelectAllTutorBatches = toggleSelectAllTutorBatches;
+  function toggleSelectAllRoomTutorBatches(roomId, checked) {
+    const owned = (_privateTutorState?.ownedBatches || []).filter(b => b.isVerified && Array.isArray(b.roomIds) && b.roomIds.includes(roomId));
+    _tutorSelectedBatchIds.clear();
+    if (checked) owned.forEach(b => _tutorSelectedBatchIds.add(b.batchId));
+    renderClassroomPage();
+  }
+
+  async function confirmResetTutorBatchStats(batchId, batchName) {
+    const res = await Swal.fire({
+      icon: 'warning',
+      title: 'รีเซ็ตสถิติชุดข้อสอบนี้?',
+      html: `ล้างประวัติการทำข้อสอบของ <b>ทุกคน</b> ในชุด <b>${escapeHtml(batchName)}</b> ให้กลับเป็นข้อสอบใหม่ (0 ครั้ง)<br><span class="text-xs text-rose-600">การดำเนินการนี้ไม่สามารถกู้คืนได้</span>`,
+      showCancelButton: true,
+      confirmButtonText: 'ยืนยันรีเซ็ตสถิติ',
+      cancelButtonText: 'ยกเลิก',
+      confirmButtonColor: '#d97706'
+    });
+    if (!res.isConfirmed) return;
+
+    Swal.fire({ title: 'กำลังรีเซ็ตสถิติชุดข้อสอบ...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+    google.script.run
+      .withSuccessHandler(() => {
+        Swal.close();
+        _tutorRoomStatsState = { roomId: '', loading: false, data: null, error: '' };
+        _classroomAnalyticsState = { selectedBatchId: '', loading: false, data: null, error: '' };
+        if (typeof showToast === 'function') showToast('success', `รีเซ็ตสถิติชุด "${batchName}" เรียบร้อยแล้ว`);
+        if (typeof loadPrivateAndTutorBatches === 'function') loadPrivateAndTutorBatches();
+      })
+      .withFailureHandler((err) => {
+        Swal.fire('รีเซ็ตไม่สำเร็จ', err?.message || 'เกิดข้อผิดพลาด', 'error');
+      })
+      .resetTutorBatchStats(batchId, currentUserProfile);
+  }
+
+  async function confirmResetTutorStudentStats(studentUserId, studentName) {
+    const res = await Swal.fire({
+      icon: 'warning',
+      title: `รีเซ็ตสถิติของ ${escapeHtml(studentName)}?`,
+      html: `ล้างประวัติการสอบทั้งหมดของ <b>${escapeHtml(studentName)}</b> ในทุกชุดข้อสอบของคุณ (นักเรียนยังคงอยู่ในห้องเรียนเดิม)`,
+      showCancelButton: true,
+      confirmButtonText: 'ยืนยันรีเซ็ตสถิติ',
+      cancelButtonText: 'ยกเลิก',
+      confirmButtonColor: '#d97706'
+    });
+    if (!res.isConfirmed) return;
+
+    Swal.fire({ title: 'กำลังรีเซ็ตสถิตินักเรียน...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+    google.script.run
+      .withSuccessHandler(() => {
+        Swal.close();
+        _tutorRoomStatsState = { roomId: '', loading: false, data: null, error: '' };
+        if (typeof showToast === 'function') showToast('success', `รีเซ็ตสถิติของ ${studentName} แล้ว`);
+        loadTutorPanelMembers(true);
+      })
+      .withFailureHandler((err) => {
+        Swal.fire('รีเซ็ตไม่สำเร็จ', err?.message || 'เกิดข้อผิดพลาด', 'error');
+      })
+      .resetTutorStudentStats(studentUserId, currentUserProfile);
+  }
+
+  async function confirmResetMyClassroomBatchStats(batchId, batchName) {
+    const res = await Swal.fire({
+      icon: 'warning',
+      title: 'ล้างสถิติของฉันในชุดนี้?',
+      html: `ลบประวัติคะแนนเดิมของคุณในชุด <b>${escapeHtml(batchName)}</b> เพื่อเริ่มทำใหม่ตั้งแต่ต้น`,
+      showCancelButton: true,
+      confirmButtonText: 'ยืนยันล้างสถิติ',
+      cancelButtonText: 'ยกเลิก',
+      confirmButtonColor: '#e11d48'
+    });
+    if (!res.isConfirmed) return;
+
+    Swal.fire({ title: 'กำลังล้างสถิติ...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+    google.script.run
+      .withSuccessHandler(() => {
+        Swal.close();
+        if (typeof showToast === 'function') showToast('success', 'ล้างสถิติของชุดนี้เรียบร้อยแล้ว');
+        if (typeof loadStudentFolderStats === 'function') loadStudentFolderStats();
+        if (typeof loadPrivateAndTutorBatches === 'function') loadPrivateAndTutorBatches();
+      })
+      .withFailureHandler((err) => {
+        Swal.fire('ล้างสถิติไม่สำเร็จ', err?.message || 'เกิดข้อผิดพลาด', 'error');
+      })
+      .resetMyClassroomStats(batchId, [], currentUserProfile);
+  }
+
+  async function confirmResetMyFolderStats(folderIdx) {
+    const f = (_studentFolderStatsCache || [])[folderIdx];
+    const bIds = (f?.batches || []).map(b => b.batchId).filter(Boolean);
+    if (!f || bIds.length === 0) return;
+
+    const res = await Swal.fire({
+      icon: 'warning',
+      title: `ล้างสถิติโฟลเดอร์ "${escapeHtml(f.folderName)}"?`,
+      html: `ลบประวัติคะแนนเดิมของคุณทั้งหมดในโฟลเดอร์นี้ (${bIds.length} ชุด) เพื่อเริ่มฝึกใหม่ตั้งแต่ต้น`,
+      showCancelButton: true,
+      confirmButtonText: 'ยืนยันล้างสถิติ',
+      cancelButtonText: 'ยกเลิก',
+      confirmButtonColor: '#e11d48'
+    });
+    if (!res.isConfirmed) return;
+
+    Swal.fire({ title: 'กำลังล้างสถิติโฟลเดอร์...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+    google.script.run
+      .withSuccessHandler(() => {
+        Swal.close();
+        if (typeof showToast === 'function') showToast('success', `ล้างสถิติโฟลเดอร์ "${f.folderName}" แล้ว`);
+        loadStudentFolderStats();
+      })
+      .withFailureHandler((err) => {
+        Swal.fire('ล้างสถิติไม่สำเร็จ', err?.message || 'เกิดข้อผิดพลาด', 'error');
+      })
+      .resetMyClassroomStats('', bIds, currentUserProfile);
+  }
+
   window.promptBulkMoveTutorBatchesToFolder = promptBulkMoveTutorBatchesToFolder;
+  window.toggleSelectAllRoomTutorBatches = toggleSelectAllRoomTutorBatches;
+  window.confirmResetTutorBatchStats = confirmResetTutorBatchStats;
+  window.confirmResetTutorStudentStats = confirmResetTutorStudentStats;
+  window.confirmResetMyClassroomBatchStats = confirmResetMyClassroomBatchStats;
+  window.confirmResetMyFolderStats = confirmResetMyFolderStats;
