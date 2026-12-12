@@ -84,7 +84,7 @@ module.exports = async function handler(req, res) {
               issueType: p.issue_type || 'ANSWER_WRONG',
               userNote: p.user_note || '',
               reporterName: p.reporter_name || 'ผู้เรียน',
-              reporterAvatar: p.reporter_avatar || '👤',
+              reporterAvatar: p.reporter_avatar || '',
               createdAt: p.created_at || row.created_at,
               status: isResolved ? 'RESOLVED' : 'PENDING',
               resolution: resolvedMap[row.id] || null
@@ -127,7 +127,7 @@ module.exports = async function handler(req, res) {
       // Audit Log for learner/admin deleting attempt
       try {
         const uName = body.userProfile?.nickname || body.userProfile?.name || 'ผู้ใช้';
-        const uAvatar = body.userProfile?.avatar || '👤';
+        const uAvatar = body.userProfile?.avatar || '';
         const uRole = body.userProfile?.role || 'user';
 
         await fetch(`${SUPABASE_URL}/rest/v1/scan_ledger`, {
@@ -467,7 +467,7 @@ module.exports = async function handler(req, res) {
             enabled: Boolean(announcementData.enabled),
             title: String(announcementData.title || '').trim(),
             description: String(announcementData.description || '').trim(),
-            icon: announcementData.icon || '📢',
+            icon: announcementData.icon || 'megaphone',
             imageUrl: String(announcementData.imageUrl || '').trim(),
             buttonText: String(announcementData.buttonText || '').trim(),
             buttonUrl: String(announcementData.buttonUrl || '').trim(),
@@ -489,7 +489,7 @@ module.exports = async function handler(req, res) {
             status: 'LOG: ' + JSON.stringify({
               action: 'SET_ANNOUNCEMENT',
               user_name: adminProfile?.name || 'Admin',
-              user_avatar: adminProfile?.avatar || '👑',
+              user_avatar: adminProfile?.avatar || '',
               user_role: 'admin',
               batch_name: 'ระบบส่วนกลาง',
               batch_category: 'ประกาศ',
@@ -572,7 +572,7 @@ module.exports = async function handler(req, res) {
             status: 'LOG: ' + JSON.stringify({
               action: 'SET_FOOTER_CONFIG',
               user_name: adminProfile?.name || 'Admin',
-              user_avatar: adminProfile?.avatar || '👑',
+              user_avatar: adminProfile?.avatar || '',
               user_role: 'admin',
               batch_name: 'ระบบส่วนกลาง',
               batch_category: 'ตั้งค่าเว็บไซต์',
@@ -602,7 +602,7 @@ module.exports = async function handler(req, res) {
           status: 'RESOLVE_FLAG:' + JSON.stringify({
             flag_ledger_id: flagLedgerId,
             resolution_note: resolutionNote || 'ตรวจสอบและแก้ไขเรียบร้อยแล้ว',
-            resolved_by: adminProfile?.name || adminProfile?.nickname || 'Admin 👑',
+            resolved_by: adminProfile?.name || adminProfile?.nickname || 'Admin',
             resolved_at: new Date().toISOString()
           })
         })
@@ -656,7 +656,7 @@ module.exports = async function handler(req, res) {
             status: 'LOG: ' + JSON.stringify({
               action: 'UNHIDE_BATCH',
               user_name: adminProfile?.name || 'Admin',
-              user_avatar: adminProfile?.avatar || '👑',
+              user_avatar: adminProfile?.avatar || '',
               user_role: 'admin',
               batch_name: batch.batch_name,
               batch_category: batch.batch_category,
@@ -753,7 +753,7 @@ module.exports = async function handler(req, res) {
             status: 'LOG: ' + JSON.stringify({
               action: 'BULK_VERIFY_BATCHES',
               user_name: userProfile?.nickname || userProfile?.name || 'Admin',
-              user_avatar: userProfile?.avatar || '👑',
+              user_avatar: userProfile?.avatar || '',
               user_role: 'admin',
               batch_name: `ตรวจด่วน ${cleanIds.length} ชุดข้อสอบ`,
               details: 'ยืนยันข้อสอบครบทุกข้อและเผยแพร่ลงคลังกลางแบบด่วน',
@@ -801,7 +801,7 @@ module.exports = async function handler(req, res) {
             status: 'LOG: ' + JSON.stringify({
               action: 'BULK_DELETE_BATCHES',
               user_name: userProfile?.nickname || userProfile?.name || 'ผู้ใช้',
-              user_avatar: userProfile?.avatar || '👤',
+              user_avatar: userProfile?.avatar || '',
               user_role: isAdmin ? 'admin' : 'member',
               batch_name: `ลบ ${targetRows.length} ชุดข้อสอบ`,
               details: targetRows.map(r => r.batch_name).slice(0, 5).join(', '),
@@ -1013,7 +1013,7 @@ module.exports = async function handler(req, res) {
         issue_type: issueType || 'ANSWER_WRONG',
         user_note: String(userNote || '').slice(0, 500),
         reporter_name: repName,
-        reporter_avatar: reporterProfile?.avatar || '👤',
+        reporter_avatar: reporterProfile?.avatar || '',
         created_at: new Date().toISOString()
       };
 
@@ -1043,8 +1043,8 @@ module.exports = async function handler(req, res) {
               questions_scanned: batch.total_questions || 0,
               status: 'LOG: ' + JSON.stringify({
                 action: 'AUTO_HIDE_BATCH',
-                user_name: 'ระบบความปลอดภัย QuizSilo 🤖',
-                user_avatar: '🤖',
+                user_name: 'ระบบความปลอดภัย QuizSilo',
+                user_avatar: '',
                 user_role: 'system',
                 batch_name: batch.batch_name,
                 batch_category: batch.batch_category,
@@ -1129,7 +1129,7 @@ module.exports = async function handler(req, res) {
     // Audit Log for Flag change
     try {
       const uName = adminProfile?.nickname || adminProfile?.name || 'ผู้ดูแลระบบ';
-      const uAvatar = adminProfile?.avatar || '👤';
+      const uAvatar = adminProfile?.avatar || '';
       const uRole = adminProfile?.role || 'admin';
 
       let actionName = 'UPDATE_BATCH';

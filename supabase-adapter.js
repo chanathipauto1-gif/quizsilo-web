@@ -820,7 +820,7 @@ function buildGuestProfile() {
     uuid: getOrCreateGuestDeviceId(),
     name: 'ผู้ใช้ทั่วไป (Guest)',
     email: '',
-    avatar: '👤',
+    avatar: '',
     avatarUrl: null,
     role: 'guest',
     scanCredits: 10,
@@ -1124,7 +1124,7 @@ const AuthService = {
         uuid: authUser.id,
         name: authUser.user_metadata?.full_name || authUser.user_metadata?.name || authUser.email?.split('@')[0] || 'ผู้ฝึกซ้อม',
         email: authUser.email || '',
-        avatar: googlePhotoUrl || '👤',
+        avatar: googlePhotoUrl || '',
         avatarUrl: googlePhotoUrl && googlePhotoUrl.startsWith('http') ? googlePhotoUrl : null,
         role: isAdminEmail ? 'admin' : (optPendingRole === 'tutor' ? 'tutor' : 'student'), // CRITICAL: NEVER inherit admin from previous profile!
         scanCredits: 500,
@@ -1171,7 +1171,7 @@ const AuthService = {
               authUser.user_metadata?.full_name ||
               authUser.user_metadata?.name ||
               authUser.email.split('@')[0],
-            avatar: googlePhotoUrl || '👤',
+            avatar: googlePhotoUrl || '',
             role: isAdminEmail ? 'admin' : initialNonAdminRole,
             scan_credits: 500,
             is_onboarded: false,
@@ -1199,7 +1199,7 @@ const AuthService = {
         this.touchHeartbeat(profile.id).catch(() => {});
 
         const effectiveAvatar =
-          profile.avatar?.startsWith('http') ? profile.avatar : googlePhotoUrl || '👤';
+          profile.avatar?.startsWith('http') ? profile.avatar : googlePhotoUrl || '';
         const parsedTarget = parseTargetExamAndMajor(profile.target_exams, profile.major_subject || '');
         if (parsedTarget.major) {
           try {
@@ -1514,7 +1514,7 @@ const BatchesQuestionsService = {
               batchAttemptsMap[a.batch_id].push({
                 userId: a.user_id,
                 name: prof?.nickname || prof?.display_name || 'ผู้ใช้',
-                avatar: prof?.avatar || '👤',
+                avatar: prof?.avatar || '',
                 percent: `${Number(a.percent || 0).toFixed(0)}%`,
                 scoreText: `${a.score || 0}/${a.total_questions || 0}`
               });
@@ -1604,7 +1604,7 @@ const BatchesQuestionsService = {
           visibility: b.visibility || 'public',
           shareCode: b.share_code || null,
           uploader: {
-            avatar: uploader?.avatar?.startsWith('http') ? uploader.avatar : uploader?.avatar || '👤',
+            avatar: uploader?.avatar?.startsWith('http') ? uploader.avatar : uploader?.avatar || '',
             name: uploader?.nickname || uploader?.display_name || 'ระบบส่วนกลาง'
           },
           attemptedProfiles: batchAttemptsMap[b.id] || []
@@ -2358,7 +2358,7 @@ const BatchesQuestionsService = {
           grantedPro: Boolean(b._grantedPro),
           uploader: {
             name: uploader?.nickname || uploader?.display_name || 'ผู้สร้างชุดข้อสอบ',
-            avatar: uploader?.avatar || '👤',
+            avatar: uploader?.avatar || '',
             role: uploader?.role || 'student'
           }
         };
@@ -2741,7 +2741,7 @@ const ExamStatsService = {
         action: 'EXAM_ATTEMPT',
         user_id: userId || null,
         user_name: guestDisplayName,
-        user_avatar: uProfile?.avatar || '👤',
+        user_avatar: uProfile?.avatar || '',
         user_role: isGuestAttempt ? 'guest' : (uProfile?.role || 'member'),
         batch_name: resolvedBatchName,
         question_count: total,
@@ -2961,7 +2961,7 @@ const ExamStatsService = {
           percentNum: pctNum,
           timeSpent: timeStr,
           userName: prof?.nickname || prof?.display_name || 'ผู้ใช้',
-          avatar: prof?.avatar || '👤'
+          avatar: prof?.avatar || ''
         };
       });
 
@@ -3382,7 +3382,7 @@ const ExamStatsService = {
 
       if (targetBatchId && !String(targetBatchId).startsWith('FLAGSHIP-') && !alreadyAutoFlagged) {
         const autoNote = `[AI Cross-Check พบเฉลยอาจคลาดเคลื่อน] ระบบเฉลย: ${dbAns} | ${voteSummary || `AI เสนอ: ${res1.ans}`}`;
-        const reporter = getActiveProfile() || { name: 'ระบบ AI Cross-Check', avatar: '🤖' };
+        const reporter = getActiveProfile() || { name: 'ระบบ AI Cross-Check', avatar: '' };
         AdminAuditService.reportQuestionIssue(
           targetBatchId,
           qData?.origQNo || qData?.row || row || 0,
@@ -4100,7 +4100,7 @@ const ExamStatsService = {
             const fail = {
               success: false,
               error: 'NO_UNSEEN_QUESTIONS',
-              message: 'คุณเก็บข้อสอบใหม่ในหมวดที่เลือกครบทุกข้อแล้ว! 🎉 ลองสลับเป็นโหมด "สุ่มทั้งหมด" หรือ "ซ่อมข้อที่ผิด"'
+              message: 'คุณเก็บข้อสอบใหม่ในหมวดที่เลือกครบทุกข้อแล้ว! ลองสลับเป็นโหมด "สุ่มทั้งหมด" หรือ "ซ่อมข้อที่ผิด"'
             };
             return notifyFailure(this, fail, fail);
           }
@@ -4113,7 +4113,7 @@ const ExamStatsService = {
             const fail = {
               success: false,
               error: 'NO_WRONG_QUESTIONS',
-              message: 'ยอดเยี่ยม! ไม่มีข้อที่ตอบผิดค้างอยู่ในหมวดที่เลือกแล้ว 🎉'
+              message: 'ยอดเยี่ยม! ไม่มีข้อที่ตอบผิดค้างอยู่ในหมวดที่เลือกแล้ว'
             };
             return notifyFailure(this, fail, fail);
           }
@@ -4672,11 +4672,13 @@ function hasVisualQuestionSignals(rawQuestions) {
   return rawQuestions.some((q) => isQuestionVisual(q));
 }
 
+const HAS_LEGACY_IMG_TAG = (t) => /\[(?:\u{1F5BC}\uFE0F?|IMG_NEEDED:)/u.test(String(t || ''));
+
 function flagVisualQuestionsForManualCrop(rawQuestions) {
   if (!Array.isArray(rawQuestions)) return;
   rawQuestions.forEach((q) => {
-    if (isQuestionVisual(q) && !String(q.t || '').includes('[IMG:') && !String(q.t || '').includes('[🖼️')) {
-      q.t = `[🖼️ ข้อนี้มีรูปภาพประกอบ — กด "✂️ ครอปจากไฟล์" ในหน้า Review]\n${q.t || ''}`;
+    if (isQuestionVisual(q) && !String(q.t || '').includes('[IMG:') && !HAS_LEGACY_IMG_TAG(q.t)) {
+      q.t = `[IMG_NEEDED: ข้อนี้มีรูปภาพประกอบ — กด "ครอปจากไฟล์" ในหน้า Review]\n${q.t || ''}`;
     }
   });
 }
@@ -4699,7 +4701,7 @@ const UploadQueueService = {
             icon: 'info',
             title: 'เข้าสู่ระบบด้วย Google เพื่อเริ่มสกัดข้อสอบ',
             html: `ฟีเจอร์แปลงข้อสอบด้วย AI อัตโนมัติ สงวนสิทธิ์สำหรับสมาชิก<br><br><b>เข้าสู่ระบบด้วย Google ฟรี 100% ภายใน 1 คลิก</b><br>เพื่อรับโควต้าอัปโหลดทันที <b>2 ไฟล์ (100 ข้อ)</b> โดยไม่มีค่าใช้จ่าย`,
-            confirmButtonText: '🌐 เข้าสู่ระบบด้วย Google (ฟรีทันที)',
+            confirmButtonText: 'เข้าสู่ระบบด้วย Google (ฟรีทันที)',
             showCancelButton: true,
             cancelButtonText: 'ยกเลิก',
             confirmButtonColor: '#4f46e5',
@@ -4739,19 +4741,31 @@ const UploadQueueService = {
           second: '2-digit'
         }),
         status: 'PENDING',
-        errorMessage: '⏳ อยู่ในคิวรอประมวลผล...',
+        errorMessage: 'อยู่ในคิวรอประมวลผล...',
         fileType: fileTypeLabel,
         totalQuestions: 0,
         uploader: {
           name: activeProfile?.name || 'ผู้ใช้',
-          avatar: activeProfile?.avatar || '👤'
+          avatar: activeProfile?.avatar || ''
         }
       };
 
-      const isPrivileged = activeProfile && (activeProfile.role === 'admin' || activeProfile.role === 'assistant_admin');
-      const resolvedVisibility = selectedVisibility && ['public', 'private', 'tutor_code'].includes(selectedVisibility)
-        ? (selectedVisibility === 'public' && !isPrivileged ? 'private' : selectedVisibility)
+      const isPrivileged = Boolean(activeProfile && (activeProfile.role === 'admin' || activeProfile.role === 'assistant_admin'));
+      const canTutorUpload = isPrivileged || Boolean(
+        activeProfile && (
+          typeof isTutorAccountRole === 'function'
+            ? isTutorAccountRole(activeProfile)
+            : (activeProfile.role === 'tutor' || Number(activeProfile?.subscription?.tutorMaxStudents || 0) > 0)
+        )
+      );
+      let resolvedVisibility = selectedVisibility && ['public', 'private', 'tutor_code'].includes(selectedVisibility)
+        ? selectedVisibility
         : (isPrivileged ? 'public' : 'private');
+      if (resolvedVisibility === 'public' && !isPrivileged) resolvedVisibility = 'private';
+      if (resolvedVisibility === 'tutor_code' && !canTutorUpload) resolvedVisibility = 'private';
+      const normalizedRoomIds = resolvedVisibility === 'tutor_code' && Array.isArray(selectedRoomIds)
+        ? selectedRoomIds.filter(Boolean)
+        : [];
 
       activeQueueJobs.unshift(queueJob);
       pendingExtractionTasks.push({
@@ -4762,7 +4776,7 @@ const UploadQueueService = {
         selectedCategory,
         selectedMajor: cleanMajor,
         selectedVisibility: resolvedVisibility,
-        selectedRoomIds: Array.isArray(selectedRoomIds) ? selectedRoomIds : [],
+        selectedRoomIds: normalizedRoomIds,
         fileTypeLabel,
         isGuest,
         userId
@@ -4992,7 +5006,7 @@ const UploadQueueService = {
         action: 'UPLOAD_BATCH',
         user_id: userId,
         user_name: latestProfile?.name || (isGuest ? 'ผู้เยี่ยมชม (Guest)' : 'ผู้ใช้'),
-        user_avatar: latestProfile?.avatar || '👤',
+        user_avatar: latestProfile?.avatar || '',
         user_role: latestProfile?.role || (isGuest ? 'guest' : 'member'),
         batch_id: batchId,
         batch_name: finalBatchName,
@@ -5045,7 +5059,7 @@ const UploadQueueService = {
             fileType: b.file_type || 'เอกสาร',
             totalQuestions: b.total_questions || 0,
             uploader: {
-              avatar: prof?.avatar || '👤',
+              avatar: prof?.avatar || '',
               name: prof?.nickname || prof?.display_name || 'ผู้ใช้'
             }
           };

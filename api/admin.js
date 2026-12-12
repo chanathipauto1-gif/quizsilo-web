@@ -260,7 +260,7 @@ async function handleStats(req, res) {
                 id: guestKey,
                 name: rawName,
                 email: 'โหมดผู้เยี่ยมชม (Guest)',
-                avatar: logData.user_avatar || '👤',
+                avatar: logData.user_avatar || '',
                 role: 'guest',
                 bonusFiles: 0,
                 bonusQuestions: 0,
@@ -473,7 +473,7 @@ async function handleSetRole(req, res, body) {
             status: 'LOG: ' + JSON.stringify({
               action: 'SET_QUOTA',
               user_name: targetName,
-              user_avatar: targetUser?.avatar || '👤',
+              user_avatar: targetUser?.avatar || '',
               user_role: targetUser?.role || 'member',
               batch_name: 'การจัดการโควต้าอัปโหลด',
               batch_category: 'ระบบจัดการ',
@@ -534,7 +534,7 @@ async function handleSetRole(req, res, body) {
 
     try {
       const targetName = updatedProfile?.nickname || updatedProfile?.display_name || updatedProfile?.email || 'สมาชิก';
-      const roleTxt = newRole === 'assistant_admin' ? 'แต่งตั้งเป็นผู้ช่วย Admin ⭐' : (newRole === 'admin' ? 'แต่งตั้งเป็น Super Admin 👑' : 'ปรับเป็นสมาชิกทั่วไป 🎓');
+      const roleTxt = newRole === 'assistant_admin' ? 'แต่งตั้งเป็นผู้ช่วย Admin' : (newRole === 'admin' ? 'แต่งตั้งเป็น Super Admin' : 'ปรับเป็นสมาชิกทั่วไป');
       await fetch(`${SUPABASE_URL}/rest/v1/scan_ledger`, {
         method: 'POST',
         headers,
@@ -545,7 +545,7 @@ async function handleSetRole(req, res, body) {
           status: 'LOG: ' + JSON.stringify({
             action: 'SET_ROLE',
             user_name: targetName,
-            user_avatar: updatedProfile?.avatar || '👤',
+            user_avatar: updatedProfile?.avatar || '',
             user_role: newRole,
             batch_name: 'การจัดการสิทธิ์สมาชิก',
             batch_category: 'ระบบจัดการ',
@@ -586,7 +586,7 @@ async function handleResetStats(req, res, body) {
       const logPayload = {
         action: 'RESET_STATS',
         user_name: adminProfile?.name || 'Super Admin',
-        user_avatar: adminProfile?.avatar || '👑',
+        user_avatar: adminProfile?.avatar || '',
         user_role: 'admin',
         batch_id: batchId,
         batch_name: batchInfo?.batch_name || 'ชุดข้อสอบ',
@@ -628,7 +628,7 @@ async function handleActivityLogs(req, res, body) {
         status: 'LOG: ' + JSON.stringify({
           action: body.action || 'ACTIVITY',
           user_name: body.user_name || 'ผู้ใช้',
-          user_avatar: body.user_avatar || '👤',
+          user_avatar: body.user_avatar || '',
           user_role: body.user_role || 'member',
           guest_id: body.guest_id || null,
           score: body.score != null ? body.score : null,
@@ -676,7 +676,7 @@ async function handleActivityLogs(req, res, body) {
           const jsonStr = statusStr.replace(/^(LOG: |RESET_STATS: )/, '');
           const parsed = JSON.parse(jsonStr);
           const uName = parsed.user_name || profMap[item.user_id]?.nickname || profMap[item.user_id]?.display_name || 'ผู้ใช้';
-          const uAvatar = parsed.user_avatar || profMap[item.user_id]?.avatar || '👤';
+          const uAvatar = parsed.user_avatar || profMap[item.user_id]?.avatar || '';
           const uRole = parsed.user_role || profMap[item.user_id]?.role || 'member';
           const bName = parsed.batch_name || 'ชุดข้อสอบ';
           const bCat = parsed.batch_category || 'ทั่วไป';
@@ -707,7 +707,7 @@ async function handleActivityLogs(req, res, body) {
     (Array.isArray(batches) ? batches : []).forEach(b => {
       const u = profMap[b.user_id];
       const uName = u?.nickname || u?.display_name || 'ผู้ใช้';
-      const uAvatar = u?.avatar || '👤';
+      const uAvatar = u?.avatar || '';
       const uRole = u?.role || 'member';
       const bName = b.batch_name || 'ชุดข้อสอบ';
       const bCat = b.batch_category || 'ทั่วไป';

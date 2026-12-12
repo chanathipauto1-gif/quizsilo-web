@@ -121,7 +121,7 @@
     uuid: 'guest',
     key: 'guest',
     name: 'ผู้เยี่ยมชม',
-    avatar: '👤',
+    avatar: '',
     avatarUrl: null,
     role: 'guest',
     isGuest: true
@@ -579,30 +579,30 @@
       if (dropEmail) dropEmail.textContent = currentUserProfile.email || '';
       if (dropRole) {
         if (currentUserProfile.role === 'admin') {
-          dropRole.textContent = '👑 Super Admin (Unlimited)';
+          dropRole.textContent = 'Super Admin (Unlimited)';
           dropRole.className = 'text-[9px] text-amber-600 font-extrabold uppercase tracking-wider mt-0.5';
         } else if (currentUserProfile.role === 'assistant_admin') {
-          dropRole.textContent = '⭐ ผู้ช่วย Admin (Unlimited)';
+          dropRole.textContent = 'ผู้ช่วย Admin (Unlimited)';
           dropRole.className = 'text-[9px] text-indigo-600 font-extrabold uppercase tracking-wider mt-0.5';
         } else if (currentUserProfile.isGuest) {
-          dropRole.textContent = '👤 ผู้เยี่ยมชม (โควต้า 0 ไฟล์ / ทดลองทำข้อสอบฟรี)';
+          dropRole.textContent = 'ผู้เยี่ยมชม (โควต้า 0 ไฟล์ / ทดลองทำข้อสอบฟรี)';
           dropRole.className = 'text-[9px] text-slate-500 font-extrabold uppercase tracking-wider mt-0.5';
         } else if (currentUserProfile.subscription && currentUserProfile.subscription.isPaidActive) {
           const tierInfo = typeof getUserTierInfo === 'function' ? getUserTierInfo(currentUserProfile) : null;
-          dropRole.textContent = tierInfo ? tierInfo.badgeText : '👑 สมาชิก PRO';
+          dropRole.textContent = tierInfo ? tierInfo.badgeText : 'สมาชิก PRO';
           dropRole.className = tierInfo && tierInfo.isTutor
             ? 'text-[9px] text-indigo-600 font-extrabold uppercase tracking-wider mt-0.5'
             : 'text-[9px] text-amber-600 font-extrabold uppercase tracking-wider mt-0.5';
         } else if (currentUserProfile.tutorAccessMode === 'basic') {
-          dropRole.textContent = '🎒 นักเรียน Tutor Basic (50 ข้อ/วัน • เห็นชุดติวเตอร์)';
+          dropRole.textContent = 'นักเรียน Tutor Basic (50 ข้อ/วัน • เห็นชุดติวเตอร์)';
           dropRole.className = 'text-[9px] text-sky-600 font-extrabold uppercase tracking-wider mt-0.5';
         } else {
-          dropRole.textContent = '🎓 สมาชิกฟรี (50 ข้อ/วัน • PDF 2 ไฟล์ / 100 ข้อ)';
+          dropRole.textContent = 'สมาชิกฟรี (50 ข้อ/วัน • PDF 2 ไฟล์ / 100 ข้อ)';
           dropRole.className = 'text-[9px] text-brand-600 font-extrabold uppercase tracking-wider mt-0.5';
         }
       }
 
-      // ซ่อนปุ่มแพ็กเกจบน Navbar สำหรับสมาชิกที่ซื้อแพ็กแล้ว, Admin และผู้ช่วย Admin (ยังเข้าผ่าน Sidebar ☰ ได้เสมอ)
+      // ซ่อนปุ่มแพ็กเกจบน Navbar สำหรับสมาชิกที่ซื้อแพ็กแล้ว, Admin และผู้ช่วย Admin (ยังเข้าผ่าน Sidebar ได้เสมอ)
       const navPricingBtn = document.getElementById('btn-nav-pricing');
       if (navPricingBtn) {
         const shouldHideNavPricing = Boolean(
@@ -756,7 +756,7 @@
 
     // 4. Fast-path with cached auth user (default to student, never default to admin)
     if (cachedAuthUser) {
-      const optAvatar = cachedAuthUser.user_metadata?.avatar_url || cachedAuthUser.user_metadata?.picture || '👤';
+      const optAvatar = cachedAuthUser.user_metadata?.avatar_url || cachedAuthUser.user_metadata?.picture || '';
       currentUserProfile = {
         uuid: cachedAuthUser.id,
         name: cachedAuthUser.user_metadata?.full_name || cachedAuthUser.user_metadata?.name || cachedAuthUser.email?.split('@')[0] || 'ผู้ใช้งาน',
@@ -833,7 +833,7 @@
 
     // 1. กลุ่มสีแดง: INVALID (รูปแบบไม่ถูกต้อง / ไม่ตรงช้อยส์ / เลขข้อเกิน)
     if (s.includes('[INVALID]') || s.includes('INVALID_CHOICE') || s.includes('เฉลยไม่ตรงช้อยส์') || s.includes('OUT_OF_RANGE') || s.includes('เลขข้อเกิน')) {
-      const cleanLabel = s.startsWith('⚠️') ? s : '⚠️ ' + s;
+      const cleanLabel = s.replace(/^\u26A0\uFE0F?\s*/, '');
       return {
         type: 'INVALID',
         label: cleanLabel,
@@ -848,7 +848,7 @@
 
     // 2. กลุ่มสีส้ม: AMBIGUOUS, DUPLICATE_KEY, KEY_MISMATCH (ข้อมูลขัดแย้ง / แรเงาหลายช่อง)
     if (s.includes('[AMBIGUOUS]') || s.includes('DUPLICATE_KEY') || s.includes('KEY_MISMATCH') || s.includes('เฉลยขัดแย้ง') || s.includes('AI แนะนำต่างจากไฟล์') || s.includes('AI ท้วงติง')) {
-      const cleanLabel = s.startsWith('⚠️') ? s : '⚠️ ' + s;
+      const cleanLabel = s.replace(/^\u26A0\uFE0F?\s*/, '');
       return {
         type: 'AMBIGUOUS',
         label: cleanLabel,
@@ -863,7 +863,7 @@
 
     // 3. กลุ่มสีส้ม: NO_KEY / MISSING_KEY (ไม่พบเฉลย / AI ช่วยตอบ)
     if (s.includes('[NO_KEY]') || s.includes('MISSING_KEY') || s.includes('ไม่พบเฉลย') || s.includes('ไม่มีเฉลยในเอกสาร') || s.includes('ไม่มีเฉลยในไฟล์') || s.includes('ตาราง/เฉลยไม่ชัดเจน') || s.includes('AI เฉลย') || s.includes('AI ช่วยตอบ')) {
-      const cleanLabel = s.startsWith('⚠️') ? s : '⚠️ ' + s;
+      const cleanLabel = s.replace(/^\u26A0\uFE0F?\s*/, '');
       return {
         type: 'NO_KEY',
         label: cleanLabel,
@@ -878,7 +878,7 @@
 
     // 4. กลุ่มสีส้ม: LOW_CONFIDENCE (ความมั่นใจต่ำ / แรเงาจาง)
     if (s.includes('[LOW_CONFIDENCE]') || s.includes('LOW_CONFIDENCE') || s.includes('ความมั่นใจต่ำ') || s.includes('ช่องแรเงาจาง')) {
-      const cleanLabel = s.startsWith('⚠️') ? s : '⚠️ ' + s;
+      const cleanLabel = s.replace(/^\u26A0\uFE0F?\s*/, '');
       return {
         type: 'LOW_CONFIDENCE',
         label: cleanLabel,
@@ -960,7 +960,7 @@
             const dashPage = document.getElementById('page-dashboard');
             if (dashPage && !dashPage.classList.contains('hidden')) loadUserDashboard(true);
           }
-          showToast('success', `🎉 บันทึกผลสอบ "${pending.batchName}" (${pending.correct || pending.score}/${pending.total}) ลงบัญชีของคุณเรียบร้อยแล้ว!`, 5000);
+          showToast('success', `บันทึกผลสอบ "${pending.batchName}" (${pending.correct || pending.score}/${pending.total}) ลงบัญชีของคุณเรียบร้อยแล้ว!`, 5000);
         })
         .recordExamAttempt(
           pending.batchId,
@@ -1076,7 +1076,7 @@
 
   function goToPractice() {
     switchPage('library');
-    showToast('success', '🚀 ยินดีต้อนรับสู่คลังข้อสอบ QuizSilo เริ่มฝึกทำได้ทันทีครับ!');
+    showToast('success', 'ยินดีต้อนรับสู่คลังข้อสอบ QuizSilo เริ่มฝึกทำได้ทันทีครับ!');
   }
 
   function updateLandingAuthUI() {
@@ -1255,7 +1255,9 @@
     const isTutorDashCheck = page === 'dashboard' && typeof getActiveAppMode === 'function' && getActiveAppMode() === 'tutor' && !(typeof isTutorAccountRole === 'function' && isTutorAccountRole(currentUserProfile));
     const isTutorUploadCheck = page === 'upload' && Boolean(
       (typeof uploadTutorTargetRoomId !== 'undefined' && uploadTutorTargetRoomId) ||
-      (typeof getActiveAppMode === 'function' && getActiveAppMode() === 'tutor')
+      (typeof getUserWorldMode === 'function'
+        ? getUserWorldMode(currentUserProfile) === 'tutor'
+        : (typeof getActiveAppMode === 'function' && getActiveAppMode() === 'tutor'))
     );
     const isPublicWorldPage = page === 'library' || (page === 'dashboard' && !isTutorDashCheck);
     const isPersonalWorldPage = page === 'upload' && !isTutorUploadCheck;
@@ -1447,7 +1449,8 @@
       return {
         tierId: 'guest',
         name: 'ผู้เยี่ยมชม (Guest)',
-        badgeText: '👤 ผู้เยี่ยมชม',
+        badgeText: 'ผู้เยี่ยมชม',
+        lucideIcon: 'user',
         badgeCls: 'bg-white/20 text-white border-white/30',
         maxFiles: 0,
         maxQuestions: 0,
@@ -1461,7 +1464,8 @@
       return {
         tierId: 'admin',
         name: 'Super Admin',
-        badgeText: '👑 Super Admin',
+        badgeText: 'Super Admin',
+        lucideIcon: 'crown',
         badgeCls: 'bg-amber-100 text-amber-900 border-amber-300',
         maxFiles: Infinity,
         maxQuestions: Infinity,
@@ -1475,7 +1479,8 @@
       return {
         tierId: 'assistant_admin',
         name: 'ผู้ช่วย Admin',
-        badgeText: '⭐ ผู้ช่วย Admin',
+        badgeText: 'ผู้ช่วย Admin',
+        lucideIcon: 'star',
         badgeCls: 'bg-indigo-100 text-indigo-900 border-indigo-300',
         maxFiles: Infinity,
         maxQuestions: Infinity,
@@ -1522,11 +1527,12 @@
       const daysLeft = Number(sub.daysLeft || 0);
       const maxFiles = Math.max(pDef.files, Number(sub.maxPdfFiles || 0)) + bonusFiles;
       const maxQuestions = Math.max(pDef.questions, Number(sub.maxPdfQuestions || 0)) + bonusQuestions;
-      const badgeIcon = pDef.isTutor ? (pDef.grantsPro ? '🏫' : '📚') : (pDef.isTutorStudentPro ? '🌟' : '👑');
+      const lucideIcon = pDef.isTutor ? (pDef.grantsPro ? 'school' : 'book-open') : (pDef.isTutorStudentPro ? 'sparkles' : 'crown');
       return {
         tierId: 'paid_' + planCode,
         name: pDef.label,
-        badgeText: daysLeft > 0 ? `${badgeIcon} ${pDef.label} (${daysLeft} วัน)` : `${badgeIcon} ${pDef.label}`,
+        badgeText: daysLeft > 0 ? `${pDef.label} (${daysLeft} วัน)` : pDef.label,
+        lucideIcon,
         badgeCls: pDef.isTutor
           ? 'bg-indigo-100 text-indigo-900 border-indigo-300'
           : 'bg-amber-100 text-amber-900 border-amber-300',
@@ -1552,8 +1558,9 @@
       tierId: isStudentTutorBasic ? 'student_tutor_basic' : 'member',
       name: isStudentTutorBasic ? 'นักเรียน Tutor Basic' : 'สมาชิกฟรี',
       badgeText: isStudentTutorBasic
-        ? '🎒 นักเรียน Tutor Basic (Free)'
-        : (bonusFiles > 0 ? `🎓 สมาชิกฟรี (+${bonusFiles} ไฟล์)` : '🎓 สมาชิกฟรี'),
+        ? 'นักเรียน Tutor Basic (Free)'
+        : (bonusFiles > 0 ? `สมาชิกฟรี (+${bonusFiles} ไฟล์)` : 'สมาชิกฟรี'),
+      lucideIcon: isStudentTutorBasic ? 'backpack' : 'graduation-cap',
       badgeCls: isStudentTutorBasic
         ? 'bg-sky-50 text-sky-800 border-sky-200'
         : 'bg-brand-50 text-brand-700 border-brand-200',
@@ -1781,10 +1788,11 @@
           ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700'
           : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 border border-transparent';
         return `<button type="button" onclick="setAdminViewAs('${p.id}'); closeProfileDropdown();" class="w-full text-left px-2 py-1.5 rounded-lg text-[11px] flex items-center justify-between gap-1.5 transition-colors cursor-pointer ${btnCls}">
-          <span class="truncate font-bold">${p.icon} ${p.label}</span>
-          ${isActive ? '<span class="text-[10px] font-black text-amber-600 dark:text-amber-300 shrink-0">✓</span>' : ''}
+          <span class="truncate font-bold">${p.icon ? p.icon + ' ' : ''}${p.label}</span>
+          ${isActive ? '<i data-lucide="check" class="w-3 h-3 text-amber-600 dark:text-amber-300 shrink-0"></i>' : ''}
         </button>`;
       }).join('');
+      if (window.lucide) lucide.createIcons();
     }
 
     if (bannerEl) {
@@ -1841,6 +1849,15 @@
     if (examPage && !examPage.classList.contains('hidden') && typeof renderExamQuestion === 'function') {
       try { renderExamQuestion(); } catch {}
     }
+    const uploadPage = document.getElementById('page-upload');
+    if (uploadPage && !uploadPage.classList.contains('hidden')) {
+      if (typeof renderUploadTutorRoomsSelector === 'function') {
+        try { renderUploadTutorRoomsSelector(); } catch {}
+      }
+      if (typeof syncPersonalHubOnOpen === 'function') {
+        try { syncPersonalHubOnOpen(); } catch {}
+      }
+    }
 
     const preset = ADMIN_VIEW_AS_PRESETS.find(p => p.id === targetMode);
     if (typeof showToast === 'function' && preset) {
@@ -1848,7 +1865,7 @@
         'info',
         targetMode === 'real'
           ? 'กลับสู่สิทธิ์ Super Admin จริงแล้ว'
-          : `กำลังจำลองมุมมอง: ${preset.icon} ${preset.label}`
+          : `กำลังจำลองมุมมอง: ${preset.label}`
       );
     }
   }
@@ -1957,29 +1974,6 @@
       else guestBanner.classList.add('hidden');
     }
 
-    // 1b. Upload Visibility Selector (Admin -> public, Tutor -> tutor_code, User -> private)
-    const visSelect = document.getElementById('upload-visibility');
-    const visOptPublic = document.getElementById('upload-vis-opt-public');
-    const visHint = document.getElementById('upload-visibility-hint');
-    if (visSelect && visOptPublic) {
-      const canPublishPublic = Boolean(prof && (prof.role === 'admin' || prof.role === 'assistant_admin'));
-      const isTutorProf = typeof isTutorAccountRole === 'function' ? isTutorAccountRole(prof) : (prof?.role === 'tutor');
-      visOptPublic.classList.toggle('hidden', !canPublishPublic);
-      visOptPublic.disabled = !canPublishPublic;
-      if (!canPublishPublic && visSelect.value === 'public') {
-        visSelect.value = isTutorProf ? 'tutor_code' : 'private';
-      } else if (!visSelect.dataset.userTouched) {
-        visSelect.value = canPublishPublic ? 'public' : (isTutorProf ? 'tutor_code' : 'private');
-      }
-      if (visHint) {
-        visHint.textContent = canPublishPublic
-          ? 'Admin สามารถเลือกเผยแพร่เข้าคลังกลาง หรือบันทึกเข้า Tutor Studio / ส่วนตัวได้'
-          : (isTutorProf
-            ? 'ข้อสอบจะถูกบันทึกไปที่ห้องหลัก Tutor Studio โดยนักเรียนจะยังไม่เห็นจนกว่าคุณจะ Review & Edit'
-            : 'ข้อสอบที่อัปโหลดจะถูกแยกออกจากคลังกลาง 100%');
-      }
-    }
-
     // 2. Dashboard / Shared Welcome Banner Context-Aware Quota
     const tierIconWrap = document.getElementById('dash-tier-icon-wrap');
     const tierNameBadge = document.getElementById('dash-tier-name-badge');
@@ -1993,7 +1987,13 @@
       tierNameBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold border ' + tier.badgeCls;
     }
     if (tierIconWrap) {
-      tierIconWrap.textContent = (tier.tierId === 'admin' || tier.isPaidActive) ? '👑' : (tier.tierId === 'assistant_admin' ? '⭐' : (tier.tierId === 'guest' ? '👤' : '🎓'));
+      const tierLucideIcon = tier.lucideIcon || (
+        (tier.tierId === 'admin' || tier.isPaidActive) ? 'crown'
+        : (tier.tierId === 'assistant_admin' ? 'star'
+        : (tier.tierId === 'guest' ? 'user' : 'graduation-cap'))
+      );
+      tierIconWrap.innerHTML = `<i data-lucide="${tierLucideIcon}" class="w-4 h-4"></i>`;
+      if (window.lucide) lucide.createIcons();
     }
 
     const isPersonalPageActive = !document.getElementById('page-upload')?.classList.contains('hidden');
@@ -2075,13 +2075,13 @@
         upInfoText.textContent = 'โควต้าแปลงข้อสอบ: เฉพาะสมาชิก (ล็อกอิน Google ฟรีเพื่อรับ 2 ไฟล์ 100 ข้อ)';
         upInfoText.className = 'text-amber-800 font-bold truncate';
       } else if (tier.isUnlimited) {
-        upInfoText.textContent = 'โควต้าอัปโหลด: ไม่จำกัด (Unlimited 🚀)';
+        upInfoText.textContent = 'โควต้าอัปโหลด: ไม่จำกัด (Unlimited)';
         upInfoText.className = 'text-slate-700 font-bold truncate';
       } else {
         const remFiles = Math.max(0, tier.maxFiles - usage.files);
         const remQuestions = Math.max(0, tier.maxQuestions - usage.questions);
         if (remFiles <= 0 || remQuestions <= 0) {
-          upInfoText.textContent = '⚠️ โควต้าการอัปโหลดสะสมเต็มแล้ว';
+          upInfoText.textContent = 'โควต้าการอัปโหลดสะสมเต็มแล้ว';
           upInfoText.className = 'text-rose-600 font-extrabold truncate';
         } else {
           upInfoText.textContent = `โควต้าคงเหลือ: อัปโหลดได้อีก ${remFiles} ไฟล์ (${remQuestions} ข้อ)`;
@@ -3269,7 +3269,7 @@
           '<div class="flex items-center gap-2 flex-wrap">' +
             '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500 text-white tracking-wide">ทำค้างไว้</span>' +
             (d.isFlagship
-              ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white">🏆 Flagship</span>'
+              ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white"><i data-lucide="trophy" class="w-3 h-3"></i> Flagship</span>'
               : (d.isVirtual ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700">ชุดจัดฝึกทำ</span>' : '')) +
             '<h4 class="text-sm sm:text-base font-bold text-slate-900">' + escapeHtml(d.batchName) + '</h4>' +
           '</div>' +
@@ -3307,7 +3307,7 @@
     container.innerHTML = isCollapsed
       ? '<div class="bg-gradient-to-r from-amber-500/10 via-orange-500/10 to-amber-500/10 border-2 border-amber-300/80 rounded-2xl px-4 py-3 shadow-xs flex items-center justify-between gap-2">' +
           '<div class="flex items-center gap-2 min-w-0">' +
-            '<span class="p-1.5 bg-amber-500 text-white rounded-xl flex items-center justify-center text-xs shadow-xs font-bold shrink-0">⚡</span>' +
+            '<span class="p-1.5 bg-amber-500 text-white rounded-xl flex items-center justify-center text-xs shadow-xs font-bold shrink-0"><i data-lucide="zap" class="w-3.5 h-3.5"></i></span>' +
             '<span class="text-xs sm:text-sm font-extrabold text-slate-800 whitespace-nowrap">ทำค้างอยู่ <b class="text-amber-700">' + activeDrafts.length + ' ชุด</b></span>' +
           '</div>' +
           '<button type="button" onclick="toggleDashInProgressCollapse()" class="px-2.5 py-1 rounded-xl bg-white/90 hover:bg-white text-slate-600 border border-amber-200/90 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0">' +
@@ -3318,7 +3318,7 @@
       : '<div class="bg-gradient-to-r from-amber-500/10 via-orange-500/10 to-amber-500/10 border-2 border-amber-300/80 rounded-3xl p-4 sm:p-5 shadow-xs">' +
           '<div class="flex items-center justify-between gap-2 mb-3.5">' +
             '<div class="flex items-center gap-2 min-w-0">' +
-              '<span class="p-1.5 bg-amber-500 text-white rounded-xl flex items-center justify-center text-sm shadow-xs font-bold shrink-0">⚡</span>' +
+              '<span class="p-1.5 bg-amber-500 text-white rounded-xl flex items-center justify-center text-sm shadow-xs font-bold shrink-0"><i data-lucide="zap" class="w-4 h-4"></i></span>' +
               '<h3 class="text-sm sm:text-base font-extrabold text-slate-800 truncate">ชุดข้อสอบที่กำลังทำค้างไว้</h3>' +
             '</div>' +
             '<div class="flex items-center gap-1.5 shrink-0">' +
@@ -3376,25 +3376,26 @@
         if (heroAvatarImg) heroAvatarImg.classList.add('hidden');
         if (heroAvatarFallback) {
           heroAvatarFallback.classList.remove('hidden');
-          heroAvatarFallback.textContent = currentUserProfile.avatar || '👤';
+          heroAvatarFallback.innerHTML = '<i data-lucide="user" class="w-6 h-6 sm:w-7 sm:h-7"></i>';
         }
       }
       if (heroName) heroName.textContent = currentUserProfile.name || 'ผู้ฝึกซ้อม';
       if (heroBadge) {
         if (currentUserProfile.role === 'admin') {
-          heroBadge.textContent = 'SUPER ADMIN 👑';
+          heroBadge.textContent = 'SUPER ADMIN';
           heroBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-400 text-slate-900 shadow-sm tracking-wide uppercase';
         } else if (currentUserProfile.role === 'assistant_admin') {
-          heroBadge.textContent = 'ผู้ช่วย ADMIN ⭐';
+          heroBadge.textContent = 'ผู้ช่วย ADMIN';
           heroBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-200 text-indigo-950 shadow-sm tracking-wide uppercase';
         } else if (currentUserProfile.isGuest) {
           heroBadge.textContent = 'ผู้เยี่ยมชม (Guest)';
           heroBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-white/20 border border-white/30 tracking-wide uppercase';
         } else {
-          heroBadge.textContent = 'สมาชิกทั่วไป 🎓';
+          heroBadge.textContent = 'สมาชิกทั่วไป';
           heroBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-white/20 border border-white/30 tracking-wide uppercase';
         }
       }
+      if (window.lucide) lucide.createIcons();
 
       updateUserTierAndQuotaUI();
 
@@ -3514,7 +3515,7 @@
       if (heroAvatarImg) heroAvatarImg.classList.add('hidden');
       if (heroAvatarFallback) {
         heroAvatarFallback.classList.remove('hidden');
-        heroAvatarFallback.textContent = currentUserProfile.avatar || '👤';
+        heroAvatarFallback.innerHTML = '<i data-lucide="user" class="w-6 h-6 sm:w-7 sm:h-7"></i>';
       }
     }
     if (heroName) heroName.textContent = currentUserProfile.name || 'ผู้ฝึกซ้อม';
@@ -3538,6 +3539,7 @@
         heroBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-white/20 border border-white/30 tracking-wide uppercase shrink-0';
       }
     }
+    if (window.lucide) lucide.createIcons();
     if (typeof updateUserTierAndQuotaUI === 'function') updateUserTierAndQuotaUI();
   }
 
@@ -3765,7 +3767,9 @@
   function syncPersonalHubOnOpen() {
     const isTutorUploadMode = Boolean(
       (typeof uploadTutorTargetRoomId !== 'undefined' && uploadTutorTargetRoomId) ||
-      (typeof getActiveAppMode === 'function' && getActiveAppMode() === 'tutor')
+      (typeof getUserWorldMode === 'function'
+        ? getUserWorldMode(currentUserProfile) === 'tutor'
+        : (typeof getActiveAppMode === 'function' && getActiveAppMode() === 'tutor'))
     );
     const hubHeader = document.getElementById('personal-hub-header');
     if (hubHeader) hubHeader.classList.toggle('hidden', isTutorUploadMode);
@@ -4045,7 +4049,8 @@
         <div class="text-left space-y-3.5">
           <div class="pr-6">
             <h3 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
-              <span>🎯 กำหนดเป้าหมายความพร้อม</span>
+              <i data-lucide="target" class="w-4 h-4 text-brand-600 shrink-0"></i>
+              <span>กำหนดเป้าหมายความพร้อม</span>
             </h3>
             <p class="text-xs text-slate-500 mt-0.5 leading-relaxed">
               แยก <b>ระดับความพร้อม</b> ออกจากขนาดคลัง — ตัวหารจะนิ่งแม้มีการอัปโหลดข้อสอบใหม่เพิ่ม หรือเลือก <b>ทั้งคลัง</b> ก็ได้
@@ -4073,6 +4078,7 @@
         </div>
       `,
       didOpen: () => {
+        if (window.lucide) lucide.createIcons();
         const popup = Swal.getPopup();
         if (!popup) return;
         const rows = Array.from(popup.querySelectorAll('[data-goal-row]'));
@@ -4665,11 +4671,15 @@
       showCloseButton: true,
       showConfirmButton: false,
       customClass: { popup: 'rounded-3xl p-4 sm:p-6' },
+      didOpen: () => { if (window.lucide) lucide.createIcons(); },
       html: `
         <div class="text-left space-y-4">
           <div class="flex items-center justify-between gap-2 pr-6">
             <div>
-              <h3 class="text-base sm:text-lg font-extrabold text-slate-900">📊 สมดุล 6 ด้าน — ${modeLabel}</h3>
+              <h3 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                <i data-lucide="bar-chart-3" class="w-5 h-5 text-indigo-600 shrink-0"></i>
+                <span>สมดุล 6 ด้าน — ${modeLabel}</span>
+              </h3>
               <p class="text-xs text-slate-500">มุมมองขยายเต็มจอพร้อมตารางสรุปตัวเลขรายหมวด</p>
             </div>
           </div>
@@ -5199,7 +5209,7 @@
           ? `<button type="button" onclick="startSmartRandomDrill('wrong', [decodeURIComponent('${safeSubArg}')], ${Math.min(20, sub.wrong)})" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-[11px] font-bold shrink-0 cursor-pointer">ซ่อม ${sub.wrong} ข้อ</button>`
           : (sub.unseen > 0
             ? `<button type="button" onclick="startSmartRandomDrill('unseen', [decodeURIComponent('${safeSubArg}')], ${Math.min(20, sub.unseen)})" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-brand-50 text-brand-700 border border-brand-200 text-[11px] font-bold shrink-0 cursor-pointer">เก็บใหม่ ${sub.unseen}</button>`
-            : `<span class="text-[10px] font-bold text-emerald-600 shrink-0">ครบแล้ว ✓</span>`);
+            : `<span class="text-[10px] font-bold text-emerald-600 shrink-0">ครบแล้ว</span>`);
         return `
           <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
             <div class="min-w-0">
@@ -5239,7 +5249,7 @@
               </div>
               <!-- Desktop: แยกเป้าความพร้อม vs ขนาดคลังชัดเจน -->
               <div class="hidden sm:flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 tabular-nums">
-                <span>${cat.isFullPool ? 'ทำแล้ว' : 'ความพร้อม'} <b class="text-slate-900">${cat.seen} / ${cat.isFullPool ? '' : 'เป้า '}${cat.goalTarget} ข้อ</b> (${cat.goalPct}%)${cat.isGoalReached ? ' <span class="inline-flex items-center px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-[10px] font-extrabold ml-1">ถึงเป้าแล้ว ✓</span>' : ''}${!cat.isFullPool ? ` <span class="text-[11px] text-slate-400">(คลัง ${cat.total} ข้อ)</span>` : ''}</span>
+                <span>${cat.isFullPool ? 'ทำแล้ว' : 'ความพร้อม'} <b class="text-slate-900">${cat.seen} / ${cat.isFullPool ? '' : 'เป้า '}${cat.goalTarget} ข้อ</b> (${cat.goalPct}%)${cat.isGoalReached ? ' <span class="inline-flex items-center px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-[10px] font-extrabold ml-1">ถึงเป้าแล้ว</span>' : ''}${!cat.isFullPool ? ` <span class="text-[11px] text-slate-400">(คลัง ${cat.total} ข้อ)</span>` : ''}</span>
                 <span>แม่นยำล่าสุด ${accText}</span>
                 ${cat.wrong > 0 ? `<span class="text-rose-600 font-bold">ผิดค้าง ${cat.wrong} ข้อ</span>` : `<span class="text-slate-400">ไม่มีข้อผิดค้าง</span>`}
               </div>
@@ -5451,7 +5461,7 @@
 
     if (elSummary) {
       const sDays = Number(stats.streakDays || 0);
-      elSummary.textContent = `🔥 ${sDays} วัน • แม่นยำ ${stats.avgAccuracy || '0.0%'} • ${stats.avgTimeStr || '-'}/ข้อ`;
+      elSummary.textContent = `ต่อเนื่อง ${sDays} วัน • แม่นยำ ${stats.avgAccuracy || '0.0%'} • ${stats.avgTimeStr || '-'}/ข้อ`;
     }
 
     const publicAttempts = getPublicOnlyAttempts(attempts);
@@ -5610,12 +5620,15 @@
           ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
           : 'bg-rose-50 text-rose-700 border border-rose-200';
 
+        const userAvatarMini = (item.avatar && item.avatar.startsWith('http'))
+          ? `<img src="${typeof escapeHtml === 'function' ? escapeHtml(item.avatar) : item.avatar}" class="w-4 h-4 rounded-full object-cover" alt="">`
+          : '<i data-lucide="user" class="w-3 h-3"></i>';
         const userDisplay = (currentDashScope === 'all' && currentUserProfile && currentUserProfile.role === 'admin')
-          ? `<span class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full mr-2">${item.avatar || ''} ${escapeHtml(item.userName || '')}</span>`
+          ? `<span class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full mr-2">${userAvatarMini} ${escapeHtml(item.userName || '')}</span>`
           : '';
 
         const flagshipBadge = isFlagshipRow
-          ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-600 text-white shadow-2xs">🏆 Flagship</span>`
+          ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-600 text-white shadow-2xs"><i data-lucide="trophy" class="w-3 h-3"></i> Flagship</span>`
           : '';
 
         const repeatBadge = item.attemptCount > 1
@@ -5685,10 +5698,11 @@
       title: 'ลบสถิติการสอบนี้?',
       html: `<div class="text-left text-sm text-slate-600 space-y-2">
         <p>คุณกำลังจะลบสถิติและประวัติการฝึกซ้อมของชุดข้อสอบ:</p>
-        <p class="font-bold text-slate-800 bg-slate-100 p-2.5 rounded-xl border border-slate-200">📚 ${escapeHtml(safeName)}</p>
-        <p class="text-xs text-rose-500 font-semibold pt-1">⚠️ ประวัติการทำ คะแนนสอบ และสถิติที่บันทึกไว้ของโปรไฟล์คุณสำหรับชุดนี้จะถูกรีเซ็ตใหม่ทั้งหมด เสมือนคุณยังไม่เคยทำข้อสอบชุดนี้มาก่อน</p>
+        <p class="font-bold text-slate-800 bg-slate-100 p-2.5 rounded-xl border border-slate-200 flex items-center gap-2"><i data-lucide="book-open" class="w-4 h-4 text-brand-600 shrink-0"></i><span>${escapeHtml(safeName)}</span></p>
+        <p class="text-xs text-rose-500 font-semibold pt-1">ประวัติการทำ คะแนนสอบ และสถิติที่บันทึกไว้ของโปรไฟล์คุณสำหรับชุดนี้จะถูกรีเซ็ตใหม่ทั้งหมด เสมือนคุณยังไม่เคยทำข้อสอบชุดนี้มาก่อน</p>
       </div>`,
       icon: 'warning',
+      didOpen: () => { if (window.lucide) lucide.createIcons(); },
       showCancelButton: true,
       confirmButtonColor: '#ef4444',
       cancelButtonColor: '#94a3b8',
@@ -5758,7 +5772,7 @@
   let selectedMyBatchIds = new Set();
   let lastVisibleMyBatches = [];
   const CUSTOM_PERSONAL_FOLDERS_KEY = 'quizsilo_custom_personal_folders';
-  const UNGROUPED_MY_FOLDER = '📂 ยังไม่ได้จัดโฟลเดอร์';
+  const UNGROUPED_MY_FOLDER = 'ยังไม่ได้จัดโฟลเดอร์';
 
   function getCustomPersonalFolders() {
     try { return JSON.parse(localStorage.getItem(CUSTOM_PERSONAL_FOLDERS_KEY) || '[]'); } catch(e) { return []; }
@@ -5854,7 +5868,7 @@
 
   function createMyFolderModal() {
     Swal.fire({
-      title: '📁 สร้างโฟลเดอร์ส่วนตัวใหม่',
+      title: 'สร้างโฟลเดอร์ส่วนตัวใหม่',
       input: 'text',
       inputPlaceholder: 'เช่น ติวภาค ก, ชุดที่ต้องทบทวน, วิชาเอก',
       showCancelButton: true,
@@ -5878,7 +5892,7 @@
   function renameMyFolderModal(oldName) {
     if (oldName === UNGROUPED_MY_FOLDER) return;
     Swal.fire({
-      title: `✏️ เปลี่ยนชื่อโฟลเดอร์ "${oldName}"`,
+      title: `เปลี่ยนชื่อโฟลเดอร์ "${oldName}"`,
       input: 'text',
       inputValue: oldName,
       showCancelButton: true,
@@ -6198,7 +6212,7 @@
       const isVerified = checkBatchAllVerified(b);
       let fileTypeBadge = '';
       if (b.isCustomQuiz || b.fileType === 'ชุดสุ่ม') {
-        fileTypeBadge = `<span class="px-1.5 py-0.5 bg-amber-50 text-amber-700 border border-amber-300 rounded text-[10px] font-bold shrink-0">🎲 สุ่ม</span>`;
+        fileTypeBadge = `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 bg-amber-50 text-amber-700 border border-amber-300 rounded text-[10px] font-bold shrink-0"><i data-lucide="shuffle" class="w-3 h-3"></i> สุ่ม</span>`;
       } else if (b.fileType === 'PDF') {
         fileTypeBadge = `<span class="px-1.5 py-0.5 bg-red-50 text-red-600 border border-red-200 rounded text-[10px] font-bold shrink-0">PDF</span>`;
       } else if (b.fileType === 'ข้อความ' || b.fileType === 'TXT' || b.fileType === 'MD') {
@@ -6237,7 +6251,7 @@
         </div>`;
       } else if (isVerified) {
         statusBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-300">
-             <i data-lucide="check-circle" class="w-3.5 h-3.5 text-emerald-600"></i> เผยแพร่ในคลังแล้ว (✓ ครบ)
+             <i data-lucide="check-circle" class="w-3.5 h-3.5 text-emerald-600"></i> เผยแพร่ในคลังแล้ว (ครบ)
            </span>`;
       } else {
         statusBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-300">
@@ -6508,7 +6522,7 @@
               currentUserProfile.name = localStorage.getItem('quizsilo_guest_name') || 'ผู้เข้าสอบ';
               currentUserProfile.guestNickname = currentUserProfile.name;
             }
-            showToast('info', `🎯 กำลังเปิดห้องสอบ: ${target.batchName}`, 2500);
+            showToast('info', `กำลังเปิดห้องสอบ: ${target.batchName}`, 2500);
             startExam(target.batchId || target.id);
           }
         }
@@ -6973,7 +6987,7 @@
 
   function createPublicFolderModal() {
     Swal.fire({
-      title: '📁 สร้างโฟลเดอร์กลางใหม่',
+      title: 'สร้างโฟลเดอร์กลางใหม่',
       input: 'text',
       inputPlaceholder: 'เช่น สอบครูผู้ช่วย, ก.พ. ภาค ก, TOEIC',
       showCancelButton: true,
@@ -6996,7 +7010,7 @@
 
   function renamePublicFolderModal(oldName) {
     Swal.fire({
-      title: `✏️ เปลี่ยนชื่อโฟลเดอร์ "${oldName}"`,
+      title: `เปลี่ยนชื่อโฟลเดอร์ "${oldName}"`,
       input: 'text',
       inputValue: oldName,
       showCancelButton: true,
@@ -7092,7 +7106,7 @@
     ).join('');
 
     Swal.fire({
-      title: `📁 ย้าย ${batchIds.length} ชุดข้อสอบเข้าโฟลเดอร์`,
+      title: `ย้าย ${batchIds.length} ชุดข้อสอบเข้าโฟลเดอร์`,
       html: `
         <div class="text-left space-y-3">
           ${existingFolders.length > 0 ? `<div><p class="text-xs font-bold text-slate-600 mb-1.5">เลือกโฟลเดอร์ที่มีอยู่:</p><div class="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto">${chipsHtml}</div></div>` : ''}
@@ -7149,11 +7163,11 @@
     const ids = [...selectedLibBatchIds];
     if (ids.length === 0) return;
     Swal.fire({
-      title: `⚡ ตรวจด่วน ${ids.length} ชุดข้อสอบ?`,
+      title: `ตรวจด่วน ${ids.length} ชุดข้อสอบ?`,
       html: `ยืนยันว่าข้อสอบทั้ง <b>${ids.length} ชุด</b> ที่เลือกถูกต้องครบทุกข้อ และเผยแพร่ลงคลังกลางทันที`,
       icon: 'question',
       showCancelButton: true,
-      confirmButtonText: `⚡ ยืนยันตรวจด่วน (${ids.length} ชุด)`,
+      confirmButtonText: `ยืนยันตรวจด่วน (${ids.length} ชุด)`,
       cancelButtonText: 'ยกเลิก',
       confirmButtonColor: '#10b981'
     }).then(res => {
@@ -7170,7 +7184,7 @@
           });
           clearLibSelection();
           Swal.close();
-          showToast('success', `⚡ ตรวจด่วนและเผยแพร่ ${ids.length} ชุดเรียบร้อยแล้ว!`);
+          showToast('success', `ตรวจด่วนและเผยแพร่ ${ids.length} ชุดเรียบร้อยแล้ว!`);
           filterBatches();
           if (typeof renderMyBatches === 'function') renderMyBatches();
         })
@@ -7381,7 +7395,7 @@
         categoryDisplay = `
           <div class="flex flex-col items-start gap-0.5">
             <span class="px-2 py-1 rounded-lg text-[11px] font-bold bg-brand-50 text-brand-700 border border-brand-100">${escapeHtml(mainCat)}</span>
-            <span class="text-[10px] text-slate-400 font-medium ml-1">✨ ผสมหลายหมวด</span>
+            <span class="inline-flex items-center gap-1 text-[10px] text-slate-400 font-medium ml-1"><i data-lucide="sparkles" class="w-3 h-3 text-amber-500"></i> ผสมหลายหมวด</span>
           </div>`;
       } else {
         categoryDisplay = `<div class="px-2 py-1 rounded-lg text-[11px] font-bold bg-brand-50 text-brand-700 border border-brand-100 break-words whitespace-normal leading-snug max-w-[140px]">${escapeHtml(b.batchCategory)}</div>`;
@@ -7397,7 +7411,7 @@
         vTotal = parseInt(parts[1], 10) || 0;
         if (vTotal > 0 && vCount === vTotal) {
           isAllVerified = true;
-          verifiedBadge = `<span class="px-1.5 py-0.5 bg-sky-50 text-sky-700 border border-sky-300 rounded text-[10px] font-bold shrink-0 shadow-xs" title="ผู้ใช้ตรวจสอบครบแล้ว">✓ ครบ</span>`;
+          verifiedBadge = `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 bg-sky-50 text-sky-700 border border-sky-300 rounded text-[10px] font-bold shrink-0 shadow-xs" title="ผู้ใช้ตรวจสอบครบแล้ว"><i data-lucide="check" class="w-3 h-3"></i> ครบ</span>`;
         } else if (vCount > 0) {
           verifiedBadge = `<span class="px-1.5 py-0.5 bg-amber-50 text-amber-700 border border-amber-300 rounded text-[10px] font-medium shrink-0" title="ตรวจสอบแล้ว ${vCount}/${vTotal} ข้อ">รอตรวจ ${vCount}/${vTotal}</span>`;
         } else {
@@ -7418,8 +7432,8 @@
           <div class="flex items-center -space-x-2 overflow-hidden py-1">
             ${shown.map(p => {
               const avContent = (p.avatar && p.avatar.startsWith('http'))
-                ? `<img src="${p.avatar}" class="w-full h-full rounded-full object-cover" alt="avatar">`
-                : (p.avatar || '👤');
+                ? `<img src="${typeof escapeHtml === 'function' ? escapeHtml(p.avatar) : p.avatar}" class="w-full h-full rounded-full object-cover" alt="avatar">`
+                : '<i data-lucide="user" class="w-3.5 h-3.5 text-slate-400"></i>';
               return `
               <div class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-white border-2 border-slate-200 shadow-2xs text-xs cursor-help transition-transform hover:scale-120 hover:z-20 shrink-0 overflow-hidden" 
                    title="${escapeHtml(p.name)} (${p.scoreText || p.percent})">
@@ -7445,13 +7459,9 @@
       let btnAction = `startExam('${b.batchId}')`;
 
       const uploaderName = (b.uploader && b.uploader.name) ? b.uploader.name : 'ผู้ดูแลระบบ';
-      let uploaderAvatarHtml = '👤';
-      if (b.uploader && b.uploader.avatar) {
-        if (b.uploader.avatar.startsWith('http')) {
-          uploaderAvatarHtml = `<img src="${b.uploader.avatar}" class="w-full h-full rounded-full object-cover" alt="avatar">`;
-        } else {
-          uploaderAvatarHtml = b.uploader.avatar;
-        }
+      let uploaderAvatarHtml = '<i data-lucide="user" class="w-4 h-4 text-slate-400"></i>';
+      if (b.uploader && b.uploader.avatar && b.uploader.avatar.startsWith('http')) {
+        uploaderAvatarHtml = `<img src="${typeof escapeHtml === 'function' ? escapeHtml(b.uploader.avatar) : b.uploader.avatar}" class="w-full h-full rounded-full object-cover" alt="avatar">`;
       }
       const uploaderFull = uploaderName;
 
@@ -7483,7 +7493,7 @@
       // ป้ายประเภทไฟล์
       let fileTypeBadge = '';
       if (b.isCustomQuiz || b.fileType === 'ชุดสุ่ม') {
-        fileTypeBadge = `<span class="px-1.5 py-0.5 bg-amber-50 text-amber-700 border border-amber-300 rounded text-[10px] font-bold shrink-0">🎲 สุ่ม</span>`;
+        fileTypeBadge = `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 bg-amber-50 text-amber-700 border border-amber-300 rounded text-[10px] font-bold shrink-0"><i data-lucide="shuffle" class="w-3 h-3"></i> สุ่ม</span>`;
       } else if (b.fileType === 'PDF') {
         fileTypeBadge = `<span class="px-1.5 py-0.5 bg-red-50 text-red-600 border border-red-200 rounded text-[10px] font-bold shrink-0">PDF</span>`;
       } else if (b.fileType === 'ข้อความ' || b.fileType === 'TXT' || b.fileType === 'MD') {
@@ -7516,9 +7526,9 @@
           </span>`;
       }
 
-      // ไอคอน ℹ️ สำหรับชุดสุ่มในคลัง
+      // ไอคอนข้อมูลสำหรับชุดสุ่มในคลัง
       const infoBtn = b.isCustomQuiz ? `
-        <button onclick="showCustomQuizLibraryInfo('${b.batchId}', event)" class="p-0.5 text-amber-600 hover:text-amber-700 hover:bg-amber-100/60 rounded-md transition-colors shrink-0" title="ดูแหล่งที่มาของชุดสุ่มนี้ (ℹ️)">
+        <button onclick="showCustomQuizLibraryInfo('${b.batchId}', event)" class="p-0.5 text-amber-600 hover:text-amber-700 hover:bg-amber-100/60 rounded-md transition-colors shrink-0" title="ดูแหล่งที่มาของชุดสุ่มนี้">
           <i data-lucide="info" class="w-3.5 h-3.5"></i>
         </button>
       ` : '';
@@ -7643,7 +7653,7 @@
                 <span class="font-mono text-slate-400 text-[11px]">(รหัสชุด: #${b.batchId})</span>
               </div>
               <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1.5 pt-1">
-                <div>• ผู้นำเข้าชุดข้อสอบ: <span class="inline-flex items-center gap-1.5"><span class="w-5 h-5 rounded-full inline-block overflow-hidden align-middle bg-slate-100">${uploaderAvatarHtml}</span> <b class="text-slate-800">${escapeHtml(uploaderName)}</b></span></div>
+                <div>• ผู้นำเข้าชุดข้อสอบ: <span class="inline-flex items-center gap-1.5"><span class="w-5 h-5 rounded-full inline-flex items-center justify-center overflow-hidden align-middle bg-slate-100">${uploaderAvatarHtml}</span> <b class="text-slate-800">${escapeHtml(uploaderName)}</b></span></div>
                 <div>• แหล่งเฉลย: <b class="${isAllVerified ? 'text-sky-700' : 'text-slate-700'}">${escapeHtml(sourceDisplay)}</b></div>
                 <div>• วันที่นำเข้าสู่ระบบ: <b>${uploadDateDisplay}</b></div>
                 <div>• สถานะการตรวจสอบ: <b class="${isAllVerified ? 'text-sky-700' : 'text-amber-700'}">${b.verifiedSummary ? (isAllVerified ? 'ตรวจครบแล้ว (' + b.verifiedSummary + ' ข้อ)' : 'รอตรวจ (' + b.verifiedSummary + ' ข้อ)') : 'ยังไม่เคยตรวจสอบ'}</b></div>
@@ -7691,12 +7701,12 @@
   // ฟังก์ชันยืนยันลบชุดข้อสอบ
   function confirmDeleteBatch(batchId, batchName) {
     if (currentUserProfile && currentUserProfile.role !== 'admin') {
-      Swal.fire('ไม่มีสิทธิ์เข้าถึง', 'เฉพาะผู้ดูแลระบบ (Admin 👑) เท่านั้นที่สามารถลบชุดข้อสอบได้', 'warning');
+      Swal.fire('ไม่มีสิทธิ์เข้าถึง', 'เฉพาะผู้ดูแลระบบ (Admin) เท่านั้นที่สามารถลบชุดข้อสอบได้', 'warning');
       return;
     }
     Swal.fire({
       title: 'ยืนยันลบชุดข้อสอบ?',
-      html: 'คุณต้องการลบชุด <b>"' + escapeHtml(batchName) + '"</b> ออกจากระบบถาวรใช่หรือไม่?<br><span class="text-xs text-rose-500 mt-2 block">⚠️ ข้อสอบ สถิติ และไฟล์ต้นฉบับจะถูกลบทั้งหมด ไม่สามารถกู้คืนได้</span>',
+      html: 'คุณต้องการลบชุด <b>"' + escapeHtml(batchName) + '"</b> ออกจากระบบถาวรใช่หรือไม่?<br><span class="text-xs text-rose-500 mt-2 block">ข้อสอบ สถิติ และไฟล์ต้นฉบับจะถูกลบทั้งหมด ไม่สามารถกู้คืนได้</span>',
       icon: 'warning',
       showCancelButton: true,
       confirmButtonColor: '#ef4444',
@@ -7709,7 +7719,7 @@
         google.script.run
           .withSuccessHandler(r => {
             if (r.success) {
-              showToast('success', '🗑️ ลบชุดข้อสอบเรียบร้อยแล้ว');
+              showToast('success', 'ลบชุดข้อสอบเรียบร้อยแล้ว');
               loadBatches(true);
             } else {
               Swal.fire('เกิดข้อผิดพลาด', r.message, 'error');
@@ -7724,7 +7734,7 @@
   function confirmDeleteMyBatch(batchId, batchName) {
     Swal.fire({
       title: 'ลบชุดข้อสอบของคุณ?',
-      html: `คุณกำลังจะลบชุดข้อสอบ <b>"${escapeHtml(batchName)}"</b> พร้อมคำถามและประวัติทั้งหมดออกจากระบบอย่างถาวร<br><br><span class="text-xs text-rose-500 font-bold">⚠️ การกระทำนี้ไม่สามารถย้อนคืนได้</span>`,
+      html: `คุณกำลังจะลบชุดข้อสอบ <b>"${escapeHtml(batchName)}"</b> พร้อมคำถามและประวัติทั้งหมดออกจากระบบอย่างถาวร<br><br><span class="text-xs text-rose-500 font-bold">การกระทำนี้ไม่สามารถย้อนคืนได้</span>`,
       icon: 'warning',
       showCancelButton: true,
       confirmButtonColor: '#ef4444',
@@ -7736,7 +7746,7 @@
         Swal.fire({ title: 'กำลังลบชุดข้อสอบ...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
         google.script.run
           .withSuccessHandler(r => {
-            showToast('success', '🗑️ ลบชุดข้อสอบเรียบร้อยแล้ว');
+            showToast('success', 'ลบชุดข้อสอบเรียบร้อยแล้ว');
             loadBatches(true);
             loadUserDashboard(true);
           })
@@ -7762,7 +7772,7 @@
         el.select();
         document.execCommand('copy');
         document.body.removeChild(el);
-        showToast('success', `📋 คัดลอกลิงก์ตรงสำหรับ "${name}" เรียบร้อยแล้ว!`);
+        showToast('success', `คัดลอกลิงก์ตรงสำหรับ "${name}" เรียบร้อยแล้ว!`);
       } catch (err) {
         Swal.fire({
           title: 'ลิงก์ตรงสำหรับแชร์',
@@ -7774,7 +7784,7 @@
 
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(directUrl).then(() => {
-        showToast('success', `📋 คัดลอกลิงก์ตรงสำหรับ "${batchName}" เรียบร้อยแล้ว! นำไปแชร์ได้ทันที`);
+        showToast('success', `คัดลอกลิงก์ตรงสำหรับ "${batchName}" เรียบร้อยแล้ว! นำไปแชร์ได้ทันที`);
       }).catch(() => fallbackCopy(directUrl, batchName));
     } else {
       fallbackCopy(directUrl, batchName);
@@ -7783,12 +7793,12 @@
 
   function confirmResetStats(batchId, batchName) {
     if (!currentUserProfile || currentUserProfile.role !== 'admin') {
-      Swal.fire('ไม่มีสิทธิ์เข้าถึง', 'เฉพาะ Super Admin (Admin 👑) เท่านั้นที่สามารถล้างสถิติชุดข้อสอบได้', 'warning');
+      Swal.fire('ไม่มีสิทธิ์เข้าถึง', 'เฉพาะ Super Admin (Admin) เท่านั้นที่สามารถล้างสถิติชุดข้อสอบได้', 'warning');
       return;
     }
     Swal.fire({
       title: 'ล้างสถิติชุดข้อสอบ?',
-      html: `ต้องการล้างประวัติการทำ, ผู้เคยทำ, คะแนน และสถานะทำค้างของชุด <b>"${escapeHtml(batchName)}"</b> ใช่หรือไม่?<br><br><span class="text-xs text-rose-500 font-bold">⚠️ ข้อมูลสถิติของชุดนี้จะหายไปจากประวัติของผู้ใช้ทุกคนเหมือนชุดที่เพิ่งอัปโหลดใหม่</span>`,
+      html: `ต้องการล้างประวัติการทำ, ผู้เคยทำ, คะแนน และสถานะทำค้างของชุด <b>"${escapeHtml(batchName)}"</b> ใช่หรือไม่?<br><br><span class="text-xs text-rose-500 font-bold">ข้อมูลสถิติของชุดนี้จะหายไปจากประวัติของผู้ใช้ทุกคนเหมือนชุดที่เพิ่งอัปโหลดใหม่</span>`,
       icon: 'warning',
       showCancelButton: true,
       confirmButtonColor: '#ef4444',
@@ -7814,13 +7824,13 @@
     });
   }
 
-  // ฟังก์ชัน ปักหมุด / ปลดหมุด ข้อสอบเด่น 📌 (Pinned)
+  // ฟังก์ชัน ปักหมุด / ปลดหมุด ข้อสอบเด่น (Pinned)
   function toggleBatchFeatured(batchId, targetState) {
     if (!currentUserProfile || currentUserProfile.role !== 'admin') {
-      Swal.fire('ไม่มีสิทธิ์เข้าถึง', 'เฉพาะผู้ดูแลระบบ (Admin 👑) เท่านั้นที่สามารถปักหมุดข้อสอบเด่นได้', 'warning');
+      Swal.fire('ไม่มีสิทธิ์เข้าถึง', 'เฉพาะผู้ดูแลระบบ (Admin) เท่านั้นที่สามารถปักหมุดข้อสอบเด่นได้', 'warning');
       return;
     }
-    const actionText = targetState ? 'ปักหมุดเป็นข้อสอบเด่น 📌' : 'ยกเลิกการปักหมุด';
+    const actionText = targetState ? 'ปักหมุดเป็นข้อสอบเด่น' : 'ยกเลิกการปักหมุด';
     const descText = targetState 
       ? 'ชุดข้อสอบนี้จะถูกปักหมุดไว้ด้านบนสุดของคลังข้อสอบเพื่อให้ผู้เรียนมองเห็นได้ง่าย' 
       : 'ชุดข้อสอบนี้จะกลับไปแสดงตามลำดับการจัดเรียงปกติ';
@@ -7831,7 +7841,7 @@
       icon: 'question',
       showCancelButton: true,
       confirmButtonColor: targetState ? '#6366f1' : '#64748b',
-      confirmButtonText: targetState ? '📌 ปักหมุดเลย' : 'ยกเลิกหมุด',
+      confirmButtonText: targetState ? 'ปักหมุดเลย' : 'ยกเลิกหมุด',
       cancelButtonText: 'กลับ'
     }).then(res => {
       if (res.isConfirmed) {
@@ -7839,7 +7849,7 @@
         google.script.run
           .withSuccessHandler(r => {
             if (r && r.success) {
-              showToast('success', targetState ? '📌 ปักหมุดข้อสอบเด่นเรียบร้อยแล้ว' : 'ปลดหมุดข้อสอบเด่นเรียบร้อยแล้ว');
+              showToast('success', targetState ? 'ปักหมุดข้อสอบเด่นเรียบร้อยแล้ว' : 'ปลดหมุดข้อสอบเด่นเรียบร้อยแล้ว');
               loadBatches(true);
             } else {
               Swal.fire('เกิดข้อผิดพลาด', (r && r.message) || 'ไม่สามารถเปลี่ยนสถานะได้', 'error');
@@ -7851,13 +7861,13 @@
     });
   }
 
-  // ฟังก์ชัน ซ่อน / แสดง ชุดข้อสอบในคลังสาธารณะ 👁️ (Visibility Toggle)
+  // ฟังก์ชัน ซ่อน / แสดง ชุดข้อสอบในคลังสาธารณะ (Visibility Toggle)
   function toggleBatchVisibility(batchId, targetHidden) {
     if (!currentUserProfile || currentUserProfile.role !== 'admin') {
-      Swal.fire('ไม่มีสิทธิ์เข้าถึง', 'เฉพาะผู้ดูแลระบบ (Admin 👑) เท่านั้นที่สามารถซ่อน/แสดงชุดข้อสอบได้', 'warning');
+      Swal.fire('ไม่มีสิทธิ์เข้าถึง', 'เฉพาะผู้ดูแลระบบ (Admin) เท่านั้นที่สามารถซ่อน/แสดงชุดข้อสอบได้', 'warning');
       return;
     }
-    const actionText = targetHidden ? 'ซ่อนชุดข้อสอบจากคลัง 🚫' : 'แสดงชุดข้อสอบในคลัง 👁️';
+    const actionText = targetHidden ? 'ซ่อนชุดข้อสอบจากคลัง' : 'แสดงชุดข้อสอบในคลัง';
     const descText = targetHidden 
       ? 'เมื่อซ่อนแล้ว สมาชิกทั่วไปจะไม่เห็นชุดข้อสอบนี้ในคลัง (Admin ยังคงเห็นและแก้ไขได้ตามปกติ)' 
       : 'ชุดข้อสอบจะกลับมาแสดงให้สมาชิกทั่วไปมองเห็นและทำข้อสอบได้ในคลังกลาง';
@@ -7868,7 +7878,7 @@
       icon: targetHidden ? 'warning' : 'question',
       showCancelButton: true,
       confirmButtonColor: targetHidden ? '#ef4444' : '#10b981',
-      confirmButtonText: targetHidden ? '🚫 ยืนยันซ่อน' : '👁️ ยืนยันแสดง',
+      confirmButtonText: targetHidden ? 'ยืนยันซ่อน' : 'ยืนยันแสดง',
       cancelButtonText: 'ยกเลิก'
     }).then(res => {
       if (res.isConfirmed) {
@@ -7876,7 +7886,7 @@
         google.script.run
           .withSuccessHandler(r => {
             if (r && r.success) {
-              showToast('success', targetHidden ? '🚫 ซ่อนชุดข้อสอบจากคลังแล้ว' : '👁️ แสดงชุดข้อสอบในคลังแล้ว');
+              showToast('success', targetHidden ? 'ซ่อนชุดข้อสอบจากคลังแล้ว' : 'แสดงชุดข้อสอบในคลังแล้ว');
               loadBatches(true);
             } else {
               Swal.fire('เกิดข้อผิดพลาด', (r && r.message) || 'ไม่สามารถเปลี่ยนสถานะได้', 'error');
@@ -7978,12 +7988,14 @@
       const simMode = prof?._isSimulated ? prof._simulatedMode : null;
       if (simMode === 'tutor_basic' || simMode === 'tutor_pro') {
         const isProTutor = simMode === 'tutor_pro';
-        simBanner.innerHTML = `<span>${isProTutor ? '🏫' : '📚'} <b>โหมดจำลอง ${isProTutor ? 'Tutor Premium' : 'Tutor Basic'}</b>: จำกัดห้อง ≤ ${tier?.tutorMaxStudents || 30} คน • นักเรียนที่กรอกโค้ด${isProTutor ? 'จะได้รับสิทธิ์ <b>PRO อัตโนมัติ</b>' : 'ใช้โควตา <b>Free (50 ข้อ/วัน)</b>'}</span>`;
+        simBanner.innerHTML = `<span class="inline-flex items-center gap-1.5"><i data-lucide="${isProTutor ? 'school' : 'book-open'}" class="w-4 h-4 shrink-0"></i><span><b>โหมดจำลอง ${isProTutor ? 'Tutor Premium' : 'Tutor Basic'}</b>: จำกัดห้อง ≤ ${tier?.tutorMaxStudents || 30} คน • นักเรียนที่กรอกโค้ด${isProTutor ? 'จะได้รับสิทธิ์ <b>PRO อัตโนมัติ</b>' : 'ใช้โควตา <b>Free (50 ข้อ/วัน)</b>'}</span></span>`;
         simBanner.classList.remove('hidden');
+        if (window.lucide) lucide.createIcons();
       } else if (simMode === 'student_tutor_basic' || simMode === 'student_tutor_pro') {
         const isProSt = simMode === 'student_tutor_pro';
-        simBanner.innerHTML = `<span>${isProSt ? '🌟' : '🎒'} <b>โหมดจำลองนักเรียนของ ${isProSt ? 'Tutor Premium' : 'Tutor Basic'}</b>: ${isProSt ? 'ได้รับสิทธิ์ PRO (ไม่จำกัดข้อ/AI Layer 2)' : 'ใช้โควตา Free (50 ข้อ/วัน / AI 30 ข้อ/วัน)'} และเห็นชุดข้อสอบจากโค้ดติวเตอร์ด้านล่าง</span>`;
+        simBanner.innerHTML = `<span class="inline-flex items-center gap-1.5"><i data-lucide="${isProSt ? 'sparkles' : 'graduation-cap'}" class="w-4 h-4 shrink-0"></i><span><b>โหมดจำลองนักเรียนของ ${isProSt ? 'Tutor Premium' : 'Tutor Basic'}</b>: ${isProSt ? 'ได้รับสิทธิ์ PRO (ไม่จำกัดข้อ/AI Layer 2)' : 'ใช้โควตา Free (50 ข้อ/วัน / AI 30 ข้อ/วัน)'} และเห็นชุดข้อสอบจากโค้ดติวเตอร์ด้านล่าง</span></span>`;
         simBanner.classList.remove('hidden');
+        if (window.lucide) lucide.createIcons();
       } else {
         simBanner.classList.add('hidden');
       }
@@ -8014,9 +8026,11 @@
 
     if (_privateTutorState.migrationPending) {
       grid.innerHTML = `
-        <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
-          ⏳ กรุณารันไฟล์ SQL <code>docs/sql/step4_private_tutor_batches.sql</code> ใน Supabase SQL Editor เพื่อเปิดใช้งานคลังส่วนตัวและโค้ดติวเตอร์เต็มรูปแบบ
+        <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-center gap-2">
+          <i data-lucide="clock" class="w-4 h-4 shrink-0"></i>
+          <span>กรุณารันไฟล์ SQL <code>docs/sql/step4_private_tutor_batches.sql</code> ใน Supabase SQL Editor เพื่อเปิดใช้งานคลังส่วนตัวและโค้ดติวเตอร์เต็มรูปแบบ</span>
         </div>`;
+      if (window.lucide) lucide.createIcons();
       return;
     }
 
@@ -8034,7 +8048,7 @@
     if (owned.length > 0) {
       html += `
         <div class="space-y-2">
-          <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">📁 ชุดข้อสอบที่คุณสร้าง (${owned.length})</div>
+          <div class="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400"><i data-lucide="folder" class="w-3.5 h-3.5"></i><span>ชุดข้อสอบที่คุณสร้าง (${owned.length})</span></div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
             ${owned.map(b => {
               const isShared = b.visibility === 'tutor_code';
@@ -8042,8 +8056,8 @@
               const safeCat = escapeHtml(b.batchCategory || 'ทั่วไป');
               const safeCode = escapeHtml(b.shareCode || '');
               const visBadge = isShared
-                ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">🔗 แชร์ด้วยรหัส</span>`
-                : `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-100 text-slate-600 border border-slate-200">🔒 ส่วนตัว</span>`;
+                ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200"><i data-lucide="link-2" class="w-3 h-3"></i> แชร์ด้วยรหัส</span>`
+                : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-100 text-slate-600 border border-slate-200"><i data-lucide="lock" class="w-3 h-3"></i> ส่วนตัว</span>`;
               const codeBar = isShared && safeCode
                 ? `<div class="mt-2 flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-indigo-50/80 dark:bg-indigo-950/50 border border-indigo-200/80 dark:border-indigo-800">
                     <div class="flex items-center gap-1.5 min-w-0">
@@ -8053,7 +8067,7 @@
                     </div>
                     <div class="flex items-center gap-1 shrink-0">
                       <button type="button" onclick="copyTutorShareCode('${safeCode}')" class="px-2 py-0.5 bg-white dark:bg-slate-800 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-700 rounded-md text-[10px] font-bold cursor-pointer">คัดลอก</button>
-                      <button type="button" onclick="togglePrivateBatchVisibility('${b.batchId}', 'tutor_code', true)" class="px-1.5 py-0.5 text-slate-500 hover:text-indigo-700 text-[10px] font-bold cursor-pointer" title="สุ่มรหัสใหม่">↻</button>
+                      <button type="button" onclick="togglePrivateBatchVisibility('${b.batchId}', 'tutor_code', true)" class="inline-flex items-center justify-center p-1 text-slate-500 hover:text-indigo-700 text-[10px] font-bold cursor-pointer" title="สุ่มรหัสใหม่"><i data-lucide="rotate-cw" class="w-3 h-3"></i></button>
                     </div>
                   </div>`
                 : '';
@@ -8080,7 +8094,7 @@
                       : `<button type="button" onclick="togglePrivateBatchVisibility('${b.batchId}', 'tutor_code', false)" class="px-2 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-[11px] font-bold cursor-pointer">สร้างรหัสแชร์</button>`
                     }
                     ${isAdmin
-                      ? `<button type="button" onclick="togglePrivateBatchVisibility('${b.batchId}', 'public', false)" class="px-2 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-[11px] font-bold cursor-pointer" title="ย้ายเข้าคลังกลาง">🌐 เผยแพร่คลังกลาง</button>`
+                      ? `<button type="button" onclick="togglePrivateBatchVisibility('${b.batchId}', 'public', false)" class="inline-flex items-center gap-1 px-2 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-[11px] font-bold cursor-pointer" title="ย้ายเข้าคลังกลาง"><i data-lucide="globe" class="w-3 h-3"></i> เผยแพร่คลังกลาง</button>`
                       : ''
                     }
                     <button type="button" onclick="confirmDeleteMyBatch('${b.batchId}', '${safeName}')" class="ml-auto px-2 py-1.5 text-rose-600 hover:bg-rose-50 rounded-lg text-[11px] font-bold cursor-pointer">ลบ</button>
@@ -8094,7 +8108,7 @@
     if (unlocked.length > 0) {
       html += `
         <div class="space-y-2">
-          <div class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">🎓 ชุดข้อสอบจากโค้ดติวเตอร์ (${unlocked.length})</div>
+          <div class="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400"><i data-lucide="graduation-cap" class="w-3.5 h-3.5"></i><span>ชุดข้อสอบจากโค้ดติวเตอร์ (${unlocked.length})</span></div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
             ${unlocked.map(b => {
               const safeName = escapeHtml(b.batchName || 'ชุดข้อสอบ');
@@ -8106,8 +8120,8 @@
                     <div class="flex items-start justify-between gap-2">
                       <div class="font-bold text-xs sm:text-sm text-slate-800 dark:text-slate-100 leading-snug line-clamp-2">${safeName}</div>
                       ${b.grantedPro
-                        ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300 shrink-0">🌟 PRO จากติวเตอร์</span>'
-                        : '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-100 text-indigo-800 border border-indigo-200 shrink-0">🎓 คลาสติวเตอร์</span>'
+                        ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300 shrink-0"><i data-lucide="sparkles" class="w-3 h-3"></i> PRO จากติวเตอร์</span>'
+                        : '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-100 text-indigo-800 border border-indigo-200 shrink-0"><i data-lucide="graduation-cap" class="w-3 h-3"></i> คลาสติวเตอร์</span>'
                       }
                     </div>
                     <div class="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
@@ -8224,7 +8238,7 @@ const QUIZSILO_FLAGSHIP_MANIFESTS = {
   'FLAGSHIP-2568-30': {
     id: 'FLAGSHIP-2568-30',
     size: 30,
-    badge: '⭐ แนะนำ',
+    badge: 'แนะนำ',
     headline: 'เช็กจุดอ่อนไว • 43 นาที',
     recommendText: '',
     estMinutes: 20,
@@ -9048,8 +9062,9 @@ function getFlagshipHeroCardHtml() {
           <span>เริ่มจำลองสอบจริง</span>
           <i data-lucide="arrow-right" class="w-4 h-4"></i>
         </button>
-        <div class="text-[11px] text-amber-200/95 font-bold text-center lg:text-right">
-          ⭐ แนะนำเริ่มที่ 30 ข้อ • ใช้เวลาแค่ ~20 นาที
+        <div class="text-[11px] text-amber-200/95 font-bold text-center lg:text-right inline-flex items-center justify-center lg:justify-end gap-1">
+          <i data-lucide="star" class="w-3 h-3 text-amber-300 fill-amber-300 shrink-0"></i>
+          <span>แนะนำเริ่มที่ 30 ข้อ • ใช้เวลาแค่ ~20 นาที</span>
         </div>
       </div>
     `;
@@ -9068,7 +9083,8 @@ function getFlagshipHeroCardHtml() {
           <div class="min-w-0 flex-1 space-y-1.5">
             <div class="flex items-center justify-between gap-1.5 flex-nowrap">
               <span class="px-2.5 py-0.5 rounded-full text-[10px] sm:text-[10.5px] font-extrabold bg-amber-400/20 text-amber-200 border border-amber-300/40 inline-flex items-center gap-1 truncate min-w-0">
-                <span class="truncate">🎯 วัดระดับก่อนลงสนามจริง • สัดส่วน สพฐ.</span>
+                <i data-lucide="target" class="w-3 h-3 text-amber-300 shrink-0"></i>
+                <span class="truncate">วัดระดับก่อนลงสนามจริง • สัดส่วน สพฐ.</span>
               </span>
               <button type="button" onclick="toggleFlagshipHeroCollapse(true)"
                 class="lg:hidden px-2 py-0.5 rounded-lg text-[10.5px] font-bold bg-white/10 hover:bg-white/20 text-indigo-100 border border-white/20 cursor-pointer inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
@@ -9515,7 +9531,7 @@ function renderFlagshipAdminInspectorList() {
     const choicesHtml = ['ก', 'ข', 'ค', 'ง'].map((k, ci) => {
       const val = [q.a, q.b, q.c, q.d][ci] || '';
       const isCorr = q.answer === k;
-      return `<div class="px-2.5 py-1 rounded-lg text-[11.5px] ${isCorr ? 'bg-emerald-50 border border-emerald-300 text-emerald-900 font-bold' : 'bg-slate-50 border border-slate-200/70 text-slate-700'}">${k}. ${escapeHtml(val)} ${isCorr ? '✅' : ''}</div>`;
+      return `<div class="px-2.5 py-1 rounded-lg text-[11.5px] flex items-center justify-between gap-1.5 ${isCorr ? 'bg-emerald-50 border border-emerald-300 text-emerald-900 font-bold' : 'bg-slate-50 border border-slate-200/70 text-slate-700'}"><span>${k}. ${escapeHtml(val)}</span>${isCorr ? '<i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-600 shrink-0"></i>' : ''}</div>`;
     }).join('');
     return `
       <div class="p-3.5 rounded-2xl border border-slate-200 bg-white space-y-2">
@@ -9537,6 +9553,7 @@ function renderFlagshipAdminInspectorList() {
       </div>
     `;
   }).join('');
+  if (window.lucide) lucide.createIcons();
 }
 
 function openFlagshipAdminInspector(flagshipId = FLAGSHIP_DEFAULT_ID, majorKey = null) {
@@ -9565,7 +9582,7 @@ function openFlagshipAdminInspector(flagshipId = FLAGSHIP_DEFAULT_ID, majorKey =
           <div class="px-5 py-3.5 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
             <div>
               <div class="flex items-center gap-2 flex-wrap">
-                <h3 class="text-sm sm:text-base font-extrabold text-slate-900">🔍 Admin Quality Inspector — ${_inspectorQuestionsCache.length}/${orderedIds.length} ข้อ</h3>
+                <h3 class="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-1.5"><i data-lucide="search" class="w-4 h-4 text-indigo-600 shrink-0"></i><span>Admin Quality Inspector — ${_inspectorQuestionsCache.length}/${orderedIds.length} ข้อ</span></h3>
                 <div class="flex items-center gap-1">${setSwitcherHtml}</div>
               </div>
               <p class="text-[11px] text-slate-500 mt-0.5">ตรวจสอบโจทย์ ช้อยส์ เฉลย และกดเปิดแก้รายข้อแบบ Quick Edit ได้ทันทีโดยไม่ซ้ำซ้อนในคลัง</p>
@@ -9752,7 +9769,7 @@ function startFlagshipWrongRepairDrill() {
   const diag = computeFlagshipDiagnostics(_currentDiagAttempt);
   const wrongIds = diag.wrongQuestionIds || [];
   if (wrongIds.length === 0) {
-    showToast('success', '🎉 คุณตอบถูกครบทุกข้อในชุดนี้แล้ว ไม่มีข้อผิดให้ซ่อม!');
+    showToast('success', 'คุณตอบถูกครบทุกข้อในชุดนี้แล้ว ไม่มีข้อผิดให้ซ่อม!');
     return;
   }
   closeFlagshipDiagnosticModal();
@@ -10022,7 +10039,7 @@ function openFlagshipDiagnosticModal(attemptObj, allAttemptIds = []) {
       <div class="px-5 py-4 bg-white border-b border-slate-200 flex items-start justify-between gap-3 shrink-0">
         <div class="space-y-1 min-w-0">
           <div class="flex items-center gap-2 flex-wrap">
-            <span class="px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold bg-indigo-600 text-white">📊 รายงานวิเคราะห์เฉพาะชุด Flagship</span>
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold bg-indigo-600 text-white"><i data-lucide="bar-chart-3" class="w-3 h-3"></i><span>รายงานวิเคราะห์เฉพาะชุด Flagship</span></span>
             <span class="text-[11px] text-slate-400 font-medium">${escapeHtml(attemptObj.createdAt || 'เพิ่งส่งคำตอบ')}</span>
           </div>
           <h3 class="text-sm sm:text-lg font-extrabold text-slate-900 truncate">${escapeHtml(attemptObj.batchName || `Flagship สพฐ. 2568 • ชุด ${manifest.size} ข้อ (เอก${majorKey})`)}</h3>
@@ -10107,7 +10124,7 @@ function openFlagshipDiagnosticModal(attemptObj, allAttemptIds = []) {
           <button type="button" onclick="startFlagshipWrongRepairDrill()" ${wrongCount === 0 ? 'disabled' : ''}
             class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-xs sm:text-sm font-extrabold shadow-xs cursor-pointer inline-flex items-center gap-1.5">
             <i data-lucide="wrench" class="w-4 h-4"></i>
-            <span>${wrongCount > 0 ? `ซ่อมข้อที่ผิดเฉพาะชุดนี้ (${wrongCount} ข้อ)` : 'ตอบถูกครบทั้งหมด! 🎉'}</span>
+            <span>${wrongCount > 0 ? `ซ่อมข้อที่ผิดเฉพาะชุดนี้ (${wrongCount} ข้อ)` : 'ตอบถูกครบทั้งหมด!'}</span>
           </button>
         </div>
       </div>
@@ -10337,7 +10354,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         html: `ฟีเจอร์แปลงข้อสอบด้วย AI อัตโนมัติ สงวนสิทธิ์สำหรับสมาชิก<br><br><b>เข้าสู่ระบบด้วย Google ฟรี 100% ภายใน 1 คลิก</b><br>เพื่อรับโควต้าแปลงข้อสอบทันที <b>2 ไฟล์ (100 ข้อ)</b> โดยไม่มีค่าใช้จ่าย`,
         icon: 'info',
         showCancelButton: true,
-        confirmButtonText: '🌐 เข้าสู่ระบบด้วย Google (ฟรีทันที)',
+        confirmButtonText: 'เข้าสู่ระบบด้วย Google (ฟรีทันที)',
         cancelButtonText: 'ไว้คราวหน้า',
         confirmButtonColor: '#4f46e5',
         cancelButtonColor: '#94a3b8',
@@ -10428,20 +10445,40 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         orders.push({ files: imageFiles, batchName: customName.trim() });
       }
 
-      const visSelect = document.getElementById('upload-visibility');
       const isUploadAdmin = Boolean(currentUserProfile && (currentUserProfile.role === 'admin' || currentUserProfile.role === 'assistant_admin'));
-      const isTutorUploadMode = typeof getActiveAppMode === 'function' && getActiveAppMode() === 'tutor';
-      let selectedVisibility = isTutorUploadMode
+      const canUseTutorTarget = typeof isTutorAccountRole === 'function'
+        ? isTutorAccountRole(currentUserProfile)
+        : Boolean(currentUserProfile && (
+            currentUserProfile.role === 'tutor' ||
+            currentUserProfile.role === 'admin' ||
+            currentUserProfile.role === 'assistant_admin' ||
+            Number(currentUserProfile?.subscription?.tutorMaxStudents || 0) > 0
+          ));
+      const hasTutorTargetRoom = canUseTutorTarget && typeof uploadTutorTargetRoomId !== 'undefined' && Boolean(uploadTutorTargetRoomId);
+      const isTutorWorld = typeof getUserWorldMode === 'function'
+        ? getUserWorldMode(currentUserProfile) === 'tutor'
+        : (typeof getActiveAppMode === 'function' && getActiveAppMode() === 'tutor' && canUseTutorTarget);
+      const isTutorUploadMode = Boolean(hasTutorTargetRoom || isTutorWorld);
+      const selectedVisibility = isTutorUploadMode
         ? 'tutor_code'
-        : (visSelect ? visSelect.value : (isUploadAdmin ? 'public' : 'private'));
-      if (selectedVisibility === 'public' && !isUploadAdmin) selectedVisibility = 'private';
+        : (isUploadAdmin ? 'public' : 'private');
 
-      let selectedRoomIds = [...document.querySelectorAll('#upload-tutor-rooms-list input[type="checkbox"]:checked')]
-        .map(cb => cb.value)
-        .filter(Boolean);
-      if (isTutorUploadMode && typeof getPendingTutorUploadRoomId === 'function') {
-        const targetRid = getPendingTutorUploadRoomId();
-        if (targetRid) selectedRoomIds = [targetRid];
+      let selectedRoomIds = [];
+      if (isTutorUploadMode) {
+        if (hasTutorTargetRoom) {
+          selectedRoomIds = [uploadTutorTargetRoomId];
+        } else if (typeof getPendingTutorUploadRoomId === 'function') {
+          const targetRid = getPendingTutorUploadRoomId();
+          selectedRoomIds = targetRid
+            ? [targetRid]
+            : [...document.querySelectorAll('#upload-tutor-rooms-list input[type="checkbox"]:checked')]
+                .map(cb => cb.value)
+                .filter(Boolean);
+        } else {
+          selectedRoomIds = [...document.querySelectorAll('#upload-tutor-rooms-list input[type="checkbox"]:checked')]
+            .map(cb => cb.value)
+            .filter(Boolean);
+        }
       }
 
       let lastBatchId = null;
@@ -10466,7 +10503,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       const customCatInput = document.getElementById('upload-custom-category-input'); if (customCatInput) customCatInput.value = '';
       if (majorSelect) majorSelect.value = '';
       loadQueueStatus(true);
-      showToast('success', `✅ ส่งเข้าคิวสำเร็จ (${uploadCount} ไฟล์ • ${orders.length} คิวงาน)`);
+      showToast('success', `ส่งเข้าคิวสำเร็จ (${uploadCount} ไฟล์ • ${orders.length} คิวงาน)`);
 
     } catch (e) {
       btn.disabled = false;
@@ -10514,7 +10551,9 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
                 timer: 3000,
                 timerProgressBar: false
               });
-              const isTutorUploadToast = typeof isTutorAccountRole === 'function' && isTutorAccountRole(currentUserProfile);
+              const isTutorUploadToast = typeof getUserWorldMode === 'function'
+                ? getUserWorldMode(currentUserProfile) === 'tutor'
+                : (typeof getActiveAppMode === 'function' && getActiveAppMode() === 'tutor' && typeof isTutorAccountRole === 'function' && isTutorAccountRole(currentUserProfile));
               Toast.fire({
                 icon: 'success',
                 html: `
@@ -10577,13 +10616,13 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       let dispCat = (item.category === 'AUTO_AI' || !item.category) ? '<span class="text-slate-400 italic">คุณไม่ได้เลือก</span>' : escapeHtml(item.category);
 
       let uName = 'ผู้ใช้';
-      let uAvatarHtml = '👤';
+      let uAvatarHtml = '<i data-lucide="user" class="w-3.5 h-3.5 text-slate-400"></i>';
       if (item.uploader) {
         uName = item.uploader.name || 'ผู้ใช้';
         if (item.uploader.avatar && item.uploader.avatar.startsWith('http')) {
           uAvatarHtml = `<img src="${item.uploader.avatar}" class="w-full h-full rounded-full object-cover" alt="avatar">`;
         } else {
-          uAvatarHtml = item.uploader.avatar || '👤';
+          uAvatarHtml = '<i data-lucide="user" class="w-3.5 h-3.5 text-slate-400"></i>';
         }
       }
 
@@ -10616,7 +10655,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
   }
 
   /* ------------------------------------------------------------
-   * ระบบห้องสอบ & สัญลักษณ์ Flag ⚠️
+   * ระบบห้องสอบ & สัญลักษณ์ Flag
    * ---------------------------------------------------------- */
   function buildCurrentExamDraftPayload() {
     if (!currentExamBatch) return null;
@@ -10743,10 +10782,10 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     if (batch && (batch.autoHidden || Number(batch.flagCount) > 10)) {
       Swal.fire({
         icon: 'warning',
-        title: 'ชุดข้อสอบนี้ถูกระงับชั่วคราว ⚠️',
+        title: 'ชุดข้อสอบนี้ถูกระงับชั่วคราว',
         html: `ชุดข้อสอบ <b>"${escapeHtml(batch.batchName)}"</b> มีรายงานข้อผิดพลาดสะสมเกิน 10 ครั้ง<br><br><span class="text-xs text-slate-600">ระบบจึงระงับการเข้าสอบชั่วคราวเพื่อรักษามาตรฐานคุณภาพ กรุณาเข้าสู่โหมด Review & Edit เพื่อตรวจสอบและแก้ไขเฉลยให้ครบ 100% จึงจะสามารถปลดระงับได้ครับ</span>`,
         confirmButtonColor: '#e11d48',
-        confirmButtonText: '✏️ เข้าสู่หน้าแก้ไขข้อสอบ',
+        confirmButtonText: 'เข้าสู่หน้าแก้ไขข้อสอบ',
         showCancelButton: true,
         cancelButtonText: 'ปิด',
         customClass: { popup: 'rounded-3xl' }
@@ -10899,7 +10938,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         displayEl.className = 'font-bold text-xs sm:text-sm text-rose-600 dark:text-rose-400 font-mono tracking-wide';
         if (!_flagshipOvertimeNotified) {
           _flagshipOvertimeNotified = true;
-          showToast('warning', `⏰ ครบเวลามาตรฐาน ${Math.round(limitSecs / 60)} นาทีแล้ว สามารถทำต่อจนจบได้ ระบบจะบันทึกเวลาจริงไว้ในผลวิเคราะห์`, 5500);
+          showToast('warning', `ครบเวลามาตรฐาน ${Math.round(limitSecs / 60)} นาทีแล้ว สามารถทำต่อจนจบได้ ระบบจะบันทึกเวลาจริงไว้ในผลวิเคราะห์`, 5500);
         }
       }
     } else {
@@ -10947,7 +10986,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         }
       }
       stopExamTimer();
-      showToast('info', '⏸️ พักการทำข้อสอบและซิงค์ขึ้นเซิร์ฟเวอร์แล้ว ทำต่อได้จากหน้าแดชบอร์ดครับ');
+      showToast('info', 'พักการทำข้อสอบและซิงค์ขึ้นเซิร์ฟเวอร์แล้ว ทำต่อได้จากหน้าแดชบอร์ดครับ');
       switchPage('dashboard');
       if (typeof renderInProgressExams === 'function') renderInProgressExams();
       if (currentExamBatch && !currentExamBatch.isVirtual) {
@@ -11018,11 +11057,11 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     let selectedRating = 5; // default 5 stars
 
     const starDesc = {
-      1: '1 ดาว - ควรปรับปรุง ⚠️',
-      2: '2 ดาว - พอใช้ได้ 😐',
-      3: '3 ดาว - ปานกลาง เหมาะแก่การฝึกซ้อม 👍',
-      4: '4 ดาว - ข้อสอบดีมาก เฉลยเข้าใจง่าย ⭐',
-      5: '5 ดาว - ยอดเยี่ยมมาก แนะนำให้ทุกคนทำ! 🌟'
+      1: '1 ดาว - ควรปรับปรุง',
+      2: '2 ดาว - พอใช้ได้',
+      3: '3 ดาว - ปานกลาง เหมาะแก่การฝึกซ้อม',
+      4: '4 ดาว - ข้อสอบดีมาก เฉลยเข้าใจง่าย',
+      5: '5 ดาว - ยอดเยี่ยมมาก แนะนำให้ทุกคนทำ!'
     };
 
     Swal.fire({
@@ -11031,21 +11070,22 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         <div class="text-xs text-slate-500 mb-2 font-medium truncate max-w-xs mx-auto">"${escapeHtml(batchName)}"</div>
         <div class="text-xs text-slate-600 mb-3">คุณพึงพอใจกับคุณภาพและความถูกต้องของชุดข้อสอบนี้กี่ดาวครับ?</div>
         <div id="swal-star-picker" class="flex justify-center items-center gap-2.5 my-3 text-3xl select-none">
-          <span class="swal-star cursor-pointer transition-transform hover:scale-125 text-amber-400" data-val="1">★</span>
-          <span class="swal-star cursor-pointer transition-transform hover:scale-125 text-amber-400" data-val="2">★</span>
-          <span class="swal-star cursor-pointer transition-transform hover:scale-125 text-amber-400" data-val="3">★</span>
-          <span class="swal-star cursor-pointer transition-transform hover:scale-125 text-amber-400" data-val="4">★</span>
-          <span class="swal-star cursor-pointer transition-transform hover:scale-125 text-amber-400" data-val="5">★</span>
+          <span class="swal-star cursor-pointer transition-transform hover:scale-125 text-amber-400 inline-flex" data-val="1"><i data-lucide="star" class="w-7 h-7 fill-current"></i></span>
+          <span class="swal-star cursor-pointer transition-transform hover:scale-125 text-amber-400 inline-flex" data-val="2"><i data-lucide="star" class="w-7 h-7 fill-current"></i></span>
+          <span class="swal-star cursor-pointer transition-transform hover:scale-125 text-amber-400 inline-flex" data-val="3"><i data-lucide="star" class="w-7 h-7 fill-current"></i></span>
+          <span class="swal-star cursor-pointer transition-transform hover:scale-125 text-amber-400 inline-flex" data-val="4"><i data-lucide="star" class="w-7 h-7 fill-current"></i></span>
+          <span class="swal-star cursor-pointer transition-transform hover:scale-125 text-amber-400 inline-flex" data-val="5"><i data-lucide="star" class="w-7 h-7 fill-current"></i></span>
         </div>
-        <div id="swal-star-desc" class="text-xs font-bold text-amber-600 min-h-[20px] transition-all">5 ดาว - ยอดเยี่ยมมาก แนะนำให้ทุกคนทำ! 🌟</div>
+        <div id="swal-star-desc" class="text-xs font-bold text-amber-600 min-h-[20px] transition-all">5 ดาว - ยอดเยี่ยมมาก แนะนำให้ทุกคนทำ!</div>
       `,
       showCancelButton: true,
-      confirmButtonText: '⭐ ส่งรีวิวและออก',
+      confirmButtonText: 'ส่งรีวิวและออก',
       cancelButtonText: 'ข้ามและออก',
       confirmButtonColor: '#f59e0b',
       cancelButtonColor: '#94a3b8',
       customClass: { popup: 'rounded-3xl' },
       didOpen: () => {
+        if (window.lucide) lucide.createIcons();
         const stars = document.querySelectorAll('#swal-star-picker .swal-star');
         const descEl = document.getElementById('swal-star-desc');
         
@@ -11089,7 +11129,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       if (res.isConfirmed) {
         google.script.run
           .withSuccessHandler(() => {
-            showToast('success', 'ขอบคุณสำหรับคะแนนรีวิว ' + selectedRating + ' ดาวครับ ⭐');
+            showToast('success', 'ขอบคุณสำหรับคะแนนรีวิว ' + selectedRating + ' ดาวครับ');
             loadBatches(false);
           })
           .withFailureHandler(() => {})
@@ -11488,7 +11528,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
 
   function toggleExamShuffleQuestions() {
     const next = !isShuffleQuestions;
-    applyExamShuffleToggle(next, next ? '🔀 สุ่มลำดับข้อสอบเรียบร้อยแล้ว' : 'เรียงลำดับข้อสอบตามต้นฉบับแล้ว');
+    applyExamShuffleToggle(next, next ? 'สุ่มลำดับข้อสอบเรียบร้อยแล้ว' : 'เรียงลำดับข้อสอบตามต้นฉบับแล้ว');
   }
 
   function jumpToQuestion(idx) {
@@ -11548,7 +11588,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         if (!s) return '';
         let hadBracketDesc = false;
         let cleaned = s
-          .replace(/\[🖼️[^\]]*\]\s*/g, '')
+          .replace(/\[(?:\u{1F5BC}\uFE0F?[^\]]*|IMG_NEEDED:[^\]]*)\]\s*/gu, '')
           .replace(/\[(?:Image|Picture|Illustration|Diagram|Chart|Graph|Photo)\s+(?:of|showing|depicting)[^\]]*\]/gi, () => {
             hadBracketDesc = true;
             return '';
@@ -11787,7 +11827,9 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
 
     if (passageText) {
       const parsedPassage = formatPassageContentHtml(passageText, highlightNo);
-      const passageTitle = parsedPassage.hasTable ? '📊 ตารางข้อมูลอ้างอิง' : '📖 บทความ / บทสนทนาอ้างอิง';
+      const passageTitle = parsedPassage.hasTable
+        ? '<i data-lucide="table" class="w-3.5 h-3.5 shrink-0"></i><span>ตารางข้อมูลอ้างอิง</span>'
+        : '<i data-lucide="book-open" class="w-3.5 h-3.5 shrink-0"></i><span>บทความ / บทสนทนาอ้างอิง</span>';
       const bodyCls = parsedPassage.hasTable
         ? 'p-3.5 text-sm sm:text-[15px] leading-relaxed text-slate-700 dark:text-slate-200 max-h-72 overflow-y-auto space-y-2 font-normal'
         : 'p-3.5 text-sm sm:text-[15px] leading-relaxed text-slate-700 dark:text-slate-200 max-h-48 sm:max-h-64 overflow-y-auto whitespace-pre-line font-normal';
@@ -11859,15 +11901,15 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     if (sourceBadge) {
       if (isBatchVerified) {
         sourceBadge.className = 'text-[11px] px-2.5 py-0.5 rounded-full font-bold bg-emerald-600 text-white shadow-sm';
-        sourceBadge.textContent = '🛡️ ผู้ใช้ตรวจสอบเรียบร้อย';
+        sourceBadge.textContent = 'ผู้ใช้ตรวจสอบเรียบร้อย';
       } else {
         const flagMeta = getSourceFlagMeta(q.sourceType);
         sourceBadge.className = flagMeta.examBadgeCls;
-        sourceBadge.textContent = (flagMeta.type === 'VERIFIED') ? '📖 เฉลยจากไฟล์' : flagMeta.label;
+        sourceBadge.textContent = (flagMeta.type === 'VERIFIED') ? 'เฉลยจากไฟล์' : flagMeta.label;
       }
     }
 
-    // Double-Checkmark Verification Badge (✓✓ = ผู้อัปโหลด + Admin/AI Cross-Check, ✓ = ตรวจทานเบื้องต้น)
+    // Double-Checkmark Verification Badge (2 ชั้น = ผู้อัปโหลด + Admin/AI Cross-Check, 1 ชั้น = ตรวจทานเบื้องต้น)
     const verifyBadgeEl = document.getElementById('current-q-verify-badge');
     if (verifyBadgeEl) {
       const isFlagshipExam = Boolean(currentExamBatch && (currentExamBatch.isFlagship || String(currentExamBatch.batchId || '').startsWith('FLAGSHIP')));
@@ -11920,15 +11962,15 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         const pStatus = getQuestionPromoStatus(bId, qId);
         if (pStatus.isPromoted) {
           examPromoBtn.className = 'w-full px-3.5 py-2.5 text-left text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-slate-800 flex items-center gap-2 transition-colors cursor-pointer';
-          if (examPromoLabel) examPromoLabel.textContent = '✅ โปรโมทแล้ว';
+          if (examPromoLabel) examPromoLabel.textContent = 'โปรโมทแล้ว';
           examPromoBtn.title = `โปรโมทแล้วเมื่อ ${pStatus.dateStr} (คลิกเพื่อเปิดสตูดิโอ/จัดการ)`;
         } else if (pStatus.isQueued) {
           examPromoBtn.className = 'w-full px-3.5 py-2.5 text-left text-xs font-bold text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-slate-800 flex items-center gap-2 transition-colors cursor-pointer';
-          if (examPromoLabel) examPromoLabel.textContent = '⏳ ในคิวโปรโมท';
+          if (examPromoLabel) examPromoLabel.textContent = 'ในคิวโปรโมท';
           examPromoBtn.title = 'อยู่ในคิวเตรียมโปรโมทแล้ว (คลิกเพื่อเปิดสตูดิโอ/จัดการ)';
         } else {
           examPromoBtn.className = 'w-full px-3.5 py-2.5 text-left text-xs font-bold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-slate-800 flex items-center gap-2 transition-colors cursor-pointer';
-          if (examPromoLabel) examPromoLabel.textContent = '📌 เตรียมโปรโมท';
+          if (examPromoLabel) examPromoLabel.textContent = 'เตรียมโปรโมท';
           examPromoBtn.title = 'เพิ่มข้อนี้เข้าคิวเตรียมโปรโมท';
         }
       } else {
@@ -11945,7 +11987,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         originText.textContent = q.originBatchName;
         originBadge.classList.remove('hidden');
         if (originMobile) {
-          originMobile.textContent = `🏷️ ${q.originBatchName}`;
+          originMobile.textContent = q.originBatchName;
           originMobile.classList.remove('hidden');
         }
       } else {
@@ -11963,7 +12005,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     if (isFree) {
       document.getElementById('current-q-choices').innerHTML = `
         <div class="p-5 bg-emerald-50 dark:bg-emerald-950/40 border-2 border-emerald-300 dark:border-emerald-600/60 rounded-2xl flex items-center gap-3.5 text-emerald-900 dark:text-emerald-100 shadow-xs">
-          <div class="w-12 h-12 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-2xl shrink-0 shadow-sm">🎁</div>
+          <div class="w-12 h-12 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm"><i data-lucide="gift" class="w-6 h-6"></i></div>
           <div class="space-y-1">
             <div class="text-sm font-extrabold text-emerald-800 dark:text-emerald-200 flex items-center gap-1.5">
               <span>ข้อนี้ได้รับคะแนนฟรี!</span>
@@ -12045,11 +12087,11 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     if (isRevealed) {
       feedback.classList.remove('hidden');
       if (isFree) {
-        document.getElementById('current-q-result-badge').innerHTML = `<span class="text-emerald-600 font-bold">🎁 ข้อนี้ได้รับคะแนนฟรี (+1 คะแนน)</span>`;
+        document.getElementById('current-q-result-badge').innerHTML = `<span class="text-emerald-600 font-bold inline-flex items-center gap-1.5"><i data-lucide="gift" class="w-4 h-4"></i><span>ข้อนี้ได้รับคะแนนฟรี (+1 คะแนน)</span></span>`;
       } else {
         document.getElementById('current-q-result-badge').innerHTML = (userAns === q.answer) 
-          ? `<span class="text-emerald-600 font-bold">✅ ถูกต้อง</span>` 
-          : `<span class="text-rose-600 font-bold">❌ ตอบผิด (เฉลยที่ถูกต้อง: ข้อ ${q.answer})</span>`;
+          ? `<span class="text-emerald-600 font-bold inline-flex items-center gap-1.5"><i data-lucide="check-circle" class="w-4 h-4"></i><span>ถูกต้อง</span></span>` 
+          : `<span class="text-rose-600 font-bold inline-flex items-center gap-1.5"><i data-lucide="x-circle" class="w-4 h-4"></i><span>ตอบผิด (เฉลยที่ถูกต้อง: ข้อ ${q.answer})</span></span>`;
       }
       const expBox = document.getElementById('current-q-explanation');
       const cleanExp = typeof q.explanation === 'string' ? q.explanation.trim() : '';
@@ -12249,7 +12291,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
           btnReviewExit.innerHTML = '<i data-lucide="log-out" class="w-4 h-4"></i><span>ออกจากห้องสอบ</span>';
         } else {
           btnReviewExit.className = 'w-full mt-2 py-2.5 px-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 shadow-sm shadow-amber-500/20 cursor-pointer';
-          btnReviewExit.innerHTML = '<i data-lucide="star" class="w-4 h-4 fill-white"></i><span>⭐ รีวิวและออก</span>';
+          btnReviewExit.innerHTML = '<i data-lucide="star" class="w-4 h-4 fill-white"></i><span>รีวิวและออก</span>';
         }
       }
       if (guestConvBox) guestConvBox.classList.add('hidden');
@@ -12678,8 +12720,8 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     }
 
     const aiLabel = isMajorCat && activeMajor
-      ? `✨ ให้ AI วิเคราะห์สาระย่อยของเอก${activeMajor} (ตอนบันทึก)`
-      : '✨ ให้ AI วิเคราะห์หมวดย่อยอัตโนมัติ (ตอนบันทึก)';
+      ? `ให้ AI วิเคราะห์สาระย่อยของเอก${activeMajor} (ตอนบันทึก)`
+      : 'ให้ AI วิเคราะห์หมวดย่อยอัตโนมัติ (ตอนบันทึก)';
     let html = `<option value="__AUTO_AI__">${escapeHtml(aiLabel)}</option>`;
     list.forEach(s => {
       const display = (isMajorCat && s.includes(' : ')) ? s.split(' : ').slice(1).join(' : ') : s;
@@ -12816,7 +12858,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
           const opts = Array.from(subSel.options).map(o => o.value);
           if (opts.includes(res.subCategory)) {
             subSel.value = res.subCategory;
-            showToast('success', `✨ AI แนะนำ: ${res.subCategory}`);
+            showToast('success', `AI แนะนำ: ${res.subCategory}`);
           }
         }
       })
@@ -12860,7 +12902,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
 
     const changedFields = [];
     if (newCat !== (q.category || '')) changedFields.push(`หมวดหลัก → ${newCat}`);
-    if (isAutoAiSub) changedFields.push('หมวดย่อย → ✨ AI วิเคราะห์ตอนบันทึก');
+    if (isAutoAiSub) changedFields.push('หมวดย่อย → AI วิเคราะห์ตอนบันทึก');
     else if (newSub !== (q.subCategory || '')) changedFields.push(`หมวดย่อย → ${newSub}`);
     if (newText !== (q.text || '')) changedFields.push('โจทย์');
     if (newA !== (q.a || '') || newB !== (q.b || '') || newC !== (q.c || '') || newD !== (q.d || '') || newE !== (q.e || '') || newF !== (q.f || '') || newG !== (q.g || '') || newH !== (q.h || '')) {
@@ -12916,7 +12958,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     closeExamQuickEditDrawer();
     renderCurrentQuestion();
     updateExamSidebar();
-    showToast('success', `✅ เก็บข้อ #${currentQuestionIndex + 1} เข้าคิวรอบันทึกแล้ว (${Object.keys(pendingAdminQuickEdits).length} ข้อ)`);
+    showToast('success', `เก็บข้อ #${currentQuestionIndex + 1} เข้าคิวรอบันทึกแล้ว (${Object.keys(pendingAdminQuickEdits).length} ข้อ)`);
   }
 
   function guardExitWithPendingQuickEdits(proceedFn) {
@@ -12942,7 +12984,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       icon: 'question',
       showCancelButton: true,
       showDenyButton: true,
-      confirmButtonText: `💾 บันทึกทั้งหมด (${items.length} ข้อ)`,
+      confirmButtonText: `บันทึกทั้งหมด (${items.length} ข้อ)`,
       denyButtonText: 'ไม่บันทึกแล้วออก',
       cancelButtonText: 'อยู่หน้านี้ต่อ',
       confirmButtonColor: '#4f46e5',
@@ -12958,7 +13000,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
               pendingAdminQuickEdits = {};
               _savePendingQuickEditsToSession();
               if (typeof _masteryAnalyticsCache !== 'undefined') _masteryAnalyticsCache = null;
-              showToast('success', `💾 บันทึกการแก้ไข ${saveRes.updatedCount || items.length} ข้อลงฐานข้อมูลเรียบร้อยแล้ว!`);
+              showToast('success', `บันทึกการแก้ไข ${saveRes.updatedCount || items.length} ข้อลงฐานข้อมูลเรียบร้อยแล้ว!`);
               if (typeof proceedFn === 'function') proceedFn();
             } else {
               Swal.fire('บันทึกไม่สำเร็จ', saveRes?.error || 'กรุณาลองใหม่อีกครั้ง', 'error');
@@ -13091,7 +13133,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     }
     if (counts) {
       counts.innerHTML = `
-        <span class="text-emerald-700 dark:text-emerald-400">ผ่าน ✓✓ ${passed}${skipped > 0 ? ` (+ข้าม ${skipped})` : ''}</span>
+        <span class="text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/></svg><span>ผ่าน ${passed}${skipped > 0 ? ` (+ข้าม ${skipped})` : ''}</span></span>
         <span class="${flagged > 0 ? 'text-amber-700 dark:text-amber-400 font-extrabold' : 'text-slate-400'}">รอตรวจ ${flagged} ข้อ</span>
       `;
     }
@@ -13214,7 +13256,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     });
 
     if (queue.length === 0) {
-      showToast('success', 'ข้อสอบทุกข้อในชุดนี้ผ่านการยืนยัน 2 ชั้น (✓✓) ครบแล้ว');
+      showToast('success', 'ข้อสอบทุกข้อในชุดนี้ผ่านการยืนยัน 2 ชั้นครบแล้ว');
       return;
     }
 
@@ -13325,7 +13367,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         if (typeof renderCurrentQuestion === 'function') renderCurrentQuestion();
         showToast(
           flagged > 0 ? 'warning' : 'success',
-          `Cross-Check เสร็จสิ้น: ผ่าน ✓✓ ${passed} ข้อ • รอตรวจ ${flagged} ข้อ`
+          `Cross-Check เสร็จสิ้น: ผ่าน (ยืนยัน 2 ชั้น) ${passed} ข้อ • รอตรวจ ${flagged} ข้อ`
         );
       }
     }
@@ -13355,7 +13397,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
           <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/></svg>
           <span>Gemini 3.1 ยืนยันตรงเฉลย (ข้อ ${escapeHtml(res.dbAns)})</span>
         </div>
-        <div class="text-[11px] text-emerald-900/80 dark:text-emerald-200/80">บันทึกยืนยัน 2 ชั้น (✓✓) เรียบร้อยแล้ว</div>
+        <div class="text-[11px] text-emerald-900/80 dark:text-emerald-200/80">บันทึกยืนยัน 2 ชั้นเรียบร้อยแล้ว</div>
       `;
       return;
     }
@@ -13404,8 +13446,9 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
           </button>
         </div>
         <div class="pt-0.5">
-          <button type="button" onclick="confirmQuickEditDoubleVerify(${idx})" class="w-full px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-600 hover:text-white text-emerald-700 border border-emerald-300 text-[11px] font-extrabold cursor-pointer transition">
-            ✓✓ ยืนยันข้อนี้ถูกต้องแล้ว (บันทึกตามฟอร์มด้านล่าง)
+          <button type="button" onclick="confirmQuickEditDoubleVerify(${idx})" class="w-full px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-600 hover:text-white text-emerald-700 border border-emerald-300 text-[11px] font-extrabold cursor-pointer transition inline-flex items-center justify-center gap-1.5">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/></svg>
+            <span>ยืนยันข้อนี้ถูกต้องแล้ว (บันทึกตามฟอร์มด้านล่าง)</span>
           </button>
         </div>
       `}
@@ -13533,7 +13576,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     renderQuickEditCrossCheckReport(idx);
     if (typeof updateExamSidebar === 'function') updateExamSidebar();
     if (typeof renderCurrentQuestion === 'function') renderCurrentQuestion();
-    showToast('success', 'ยืนยัน 2 ชั้น (✓✓) และบันทึกเฉลยเรียบร้อยแล้ว');
+    showToast('success', 'ยืนยัน 2 ชั้น และบันทึกเฉลยเรียบร้อยแล้ว');
   }
   window.confirmQuickEditDoubleVerify = confirmQuickEditDoubleVerify;
 
@@ -13544,11 +13587,11 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
   // ==========================================
   function getIssueTypeLabel(type) {
     const map = {
-      'ANSWER_WRONG': '❌ เฉลยไม่ถูกต้อง (ผิดข้อ)',
-      'QUESTION_UNCLEAR': '❓ โจทย์ไม่ชัดเจน / ข้อมูลตกหล่น',
-      'TYPO_ERROR': '🔤 พิมพ์ผิด / ตัวเลือกไม่ครบ',
-      'CHOICE_DUPLICATE': '🔄 ตัวเลือกซ้ำ / ไม่มีข้อที่ถูก',
-      'OTHER': '📝 อื่นๆ'
+      'ANSWER_WRONG': 'เฉลยไม่ถูกต้อง (ผิดข้อ)',
+      'QUESTION_UNCLEAR': 'โจทย์ไม่ชัดเจน / ข้อมูลตกหล่น',
+      'TYPO_ERROR': 'พิมพ์ผิด / ตัวเลือกไม่ครบ',
+      'CHOICE_DUPLICATE': 'ตัวเลือกซ้ำ / ไม่มีข้อที่ถูก',
+      'OTHER': 'อื่นๆ'
     };
     return map[type] || type || 'ข้อบกพร่อง';
   }
@@ -13600,11 +13643,11 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
           <div>
             <label class="block font-bold text-slate-700 mb-1.5">เลือกประเภทปัญหาที่พบ <span class="text-rose-500">*</span></label>
             <select id="flag-issue-type" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500">
-              <option value="ANSWER_WRONG">❌ เฉลยไม่ถูกต้อง (ผิดข้อ)</option>
-              <option value="QUESTION_UNCLEAR">❓ โจทย์ไม่ชัดเจน / ข้อมูลตกหล่น</option>
-              <option value="TYPO_ERROR">🔤 พิมพ์ผิด / ตัวเลือกไม่ครบ</option>
-              <option value="CHOICE_DUPLICATE">🔄 ตัวเลือกซ้ำ / ไม่มีข้อที่ถูก</option>
-              <option value="OTHER">📝 อื่นๆ (ระบุในรายละเอียด)</option>
+              <option value="ANSWER_WRONG">เฉลยไม่ถูกต้อง (ผิดข้อ)</option>
+              <option value="QUESTION_UNCLEAR">โจทย์ไม่ชัดเจน / ข้อมูลตกหล่น</option>
+              <option value="TYPO_ERROR">พิมพ์ผิด / ตัวเลือกไม่ครบ</option>
+              <option value="CHOICE_DUPLICATE">ตัวเลือกซ้ำ / ไม่มีข้อที่ถูก</option>
+              <option value="OTHER">อื่นๆ (ระบุในรายละเอียด)</option>
             </select>
           </div>
 
@@ -13613,14 +13656,14 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
             <textarea id="flag-user-note" rows="3" placeholder="เช่น ข้อนี้เฉลย ก. แต่ที่ถูกต้องควรเป็น ค. ตาม พ.ร.บ. มาตรา 12..." class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 resize-none"></textarea>
           </div>
           <div class="text-[11px] text-slate-400 leading-relaxed">
-            💡 ขอบคุณที่ร่วมพัฒนาคลังข้อสอบ รายงานของคุณจะถูกส่งไปยังผู้ดูแลระบบเพื่อตรวจสอบแก้ไข
+            ขอบคุณที่ร่วมพัฒนาคลังข้อสอบ รายงานของคุณจะถูกส่งไปยังผู้ดูแลระบบเพื่อตรวจสอบแก้ไข
           </div>
         </div>
       `,
       showCancelButton: true,
       confirmButtonColor: '#e11d48',
       cancelButtonColor: '#64748b',
-      confirmButtonText: '🚩 ส่งรายงาน',
+      confirmButtonText: 'ส่งรายงาน',
       cancelButtonText: 'ยกเลิก',
       customClass: { popup: 'rounded-3xl' },
       didOpen: () => {
@@ -13648,14 +13691,14 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
               if (r.isAutoHidden) {
                 Swal.fire({
                   icon: 'warning',
-                  title: 'ขอบคุณสำหรับการรายงาน 🙏',
+                  title: 'ขอบคุณสำหรับการรายงาน',
                   html: `รายงานของคุณถูกบันทึกแล้ว<br><br><span class="text-xs text-slate-600">เนื่องจากชุดข้อสอบนี้มีผู้ใช้รายงานสะสมครบ ${r.flagCount} ครั้ง ระบบจึงได้ซ่อนชุดข้อสอบนี้จากคลังชั่วคราวเพื่อรอให้ Admin เข้ามาตรวจสอบแก้ไข</span>`,
                   confirmButtonColor: '#4f46e5',
                   confirmButtonText: 'รับทราบ',
                   customClass: { popup: 'rounded-3xl' }
                 });
               } else {
-                showToast('success', '🚩 ส่งรายงานเรียบร้อยแล้ว ขอบคุณที่ช่วยตรวจทานครับ!', 4000);
+                showToast('success', 'ส่งรายงานเรียบร้อยแล้ว ขอบคุณที่ช่วยตรวจทานครับ!', 4000);
               }
             } else {
               Swal.fire('เกิดข้อผิดพลาด', (r && r.error) || 'ไม่สามารถส่งรายงานได้', 'error');
@@ -14009,7 +14052,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       const meta = getSourceFlagMeta(q.sourceType);
       if (meta.type === 'INVALID') countInvalid++;
       else if (meta.isFlag) countAmber++;
-      if (String(q.text || '').includes('[🖼️') && parseQuestionRichContent(q.text).imageUrls.length === 0) countNeedImg++;
+      if (/\[(?:\u{1F5BC}\uFE0F?|IMG_NEEDED:)/u.test(String(q.text || '')) && parseQuestionRichContent(q.text).imageUrls.length === 0) countNeedImg++;
       if (q.sourceType && q.sourceType.includes('OMR')) isOmrDetected = true;
     });
 
@@ -14029,7 +14072,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
           bannerHtml += `<div>• <b>ตรวจพบตารางแรเงา (OMR):</b> ตรวจสอบระดับความเข้มของช่องแรเงาเทียบกับไฟล์ทางซ้าย</div>`;
         }
         if (countNeedImg > 0) {
-          bannerHtml += `<div>• <b>ข้อที่ต้องแนบรูปภาพ (สัญลักษณ์ 🖼️):</b> พบ ${countNeedImg} ข้อ (กด <b>✂️ ครอปจากไฟล์</b> หรือ <b>🖼️ อัปโหลดรูป</b> ได้เลย)</div>`;
+          bannerHtml += `<div>• <b>ข้อที่ต้องแนบรูปภาพ:</b> พบ ${countNeedImg} ข้อ (กด <b>ครอปจากไฟล์</b> หรือ <b>อัปโหลดรูป</b> ได้เลย)</div>`;
         }
         if (countInvalid > 0) {
           bannerHtml += `<div>• <b>ข้อผิดพลาด/ไม่ตรงช้อยส์ (ปุ่มสีแดง):</b> พบ ${countInvalid} ข้อ (โปรดระบุช้อยส์ที่ถูกต้อง)</div>`;
@@ -14038,7 +14081,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
           bannerHtml += `<div>• <b>ข้อที่ต้องตรวจทาน/ไม่มีเฉลยในเอกสาร (ปุ่มสีส้ม):</b> พบ ${countAmber} ข้อ (AI แนะนำคำตอบเบื้องต้น)</div>`;
         }
         bannerHtml += `
-            <div class="text-[10px] text-amber-700 font-medium pt-0.5">💡 คลิกหมายเลขข้อในแถบ Mini Grid ด้านล่างเพื่อเลื่อนไปยังข้อนั้นได้ทันที</div>
+            <div class="text-[10px] text-amber-700 font-medium pt-0.5">คลิกหมายเลขข้อในแถบ Mini Grid ด้านล่างเพื่อเลื่อนไปยังข้อนั้นได้ทันที</div>
           </div>
         `;
         bannerEl.innerHTML = bannerHtml;
@@ -14055,11 +14098,11 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       const isVer = !!q.isVerified;
       const isFlagged = Boolean(q.flaggedReport || (q.flagReports && q.flagReports.length > 0));
       const flagCountOnQ = q.flagCount || (q.flagReports ? q.flagReports.length : (q.flaggedReport ? 1 : 0));
-      const needsImgFlag = String(q.text || '').includes('[🖼️') && parseQuestionRichContent(q.text).imageUrls.length === 0;
+      const needsImgFlag = /\[(?:\u{1F5BC}\uFE0F?|IMG_NEEDED:)/u.test(String(q.text || '')) && parseQuestionRichContent(q.text).imageUrls.length === 0;
       const flagBadge = isFlagged
         ? `<span class="absolute -top-1.5 -right-1.5 text-[9px] font-black bg-rose-600 text-white rounded-full w-4 h-4 flex items-center justify-center shadow-xs ring-1 ring-white" title="ข้อนี้ถูกรายงานข้อบกพร่อง ${flagCountOnQ} ครั้ง">${flagCountOnQ}</span>`
-        : (meta.isFlag ? ('<span class="absolute -top-1 -right-1 text-[10px]" title="' + meta.tooltip + '">⚠️</span>') : '');
-      const imgGridBadge = `<span id="review-grid-img-badge-${idx}" class="${needsImgFlag ? '' : 'hidden '}absolute -top-1.5 -left-1.5 text-[10px] bg-amber-400 text-amber-950 rounded-full w-4 h-4 flex items-center justify-center shadow-xs ring-1 ring-white" title="ข้อนี้ต้องแนบรูปภาพประกอบ">🖼️</span>`;
+        : (meta.isFlag ? ('<span class="absolute -top-1 -right-1 text-amber-600 bg-white rounded-full p-0.5 shadow-2xs" title="' + meta.tooltip + '"><i data-lucide="alert-triangle" class="w-2.5 h-2.5"></i></span>') : '');
+      const imgGridBadge = `<span id="review-grid-img-badge-${idx}" class="${needsImgFlag ? '' : 'hidden '}absolute -top-1.5 -left-1.5 bg-amber-400 text-amber-950 rounded-full w-4 h-4 flex items-center justify-center shadow-xs ring-1 ring-white" title="ข้อนี้ต้องแนบรูปภาพประกอบ"><i data-lucide="image" class="w-2.5 h-2.5"></i></span>`;
       let bgClass = isFlagged
         ? 'bg-rose-50 text-rose-700 border-rose-300 ring-2 ring-rose-400 font-black'
         : (isVer ? 'bg-sky-500 text-white border-sky-600' : meta.gridCls);
@@ -14081,9 +14124,9 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         ? 'border-rose-400 bg-rose-50/20 ring-1 ring-rose-300'
         : (isVer ? 'border-sky-400 bg-sky-50/40' : meta.cardBorder);
       let flagBadge = isFlagged
-        ? `<span class="px-2 py-0.5 rounded text-[10px] font-black bg-rose-100 text-rose-800 border border-rose-300 animate-pulse">🚩 ถูกรายงาน ${flagCountOnQ} ครั้ง</span>`
+        ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-black bg-rose-100 text-rose-800 border border-rose-300 animate-pulse"><i data-lucide="flag" class="w-3 h-3"></i> ถูกรายงาน ${flagCountOnQ} ครั้ง</span>`
         : `<span class="px-2 py-0.5 rounded text-[10px] border ${meta.badgeCls}">${meta.label}</span>`;
-      let freeBadge = `<span id="review-free-badge-${idx}" class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 ${isFree ? '' : 'hidden'}">🎁 ข้อฟรี</span>`;
+      let freeBadge = `<span id="review-free-badge-${idx}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 ${isFree ? '' : 'hidden'}"><i data-lucide="gift" class="w-3 h-3"></i> ข้อฟรี</span>`;
 
       // Three-Tier Auto-Detection Engine (กฎตรวจจับ 3 ชั้น)
       // Tier 1: ดึงจากฟิลด์ q.a - q.h
@@ -14125,20 +14168,22 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         if (pStatus.isPromoted) {
           promoBtnReviewHtml = `
             <button type="button" onclick="togglePromoQueueFromReview(${idx})" class="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-300 hover:bg-emerald-200 flex items-center gap-1 transition-all cursor-pointer" title="โปรโมทแล้วเมื่อ ${pStatus.dateStr} (คลิกเพื่อเปิดสตูดิโอ)">
-              <span>✅ โปรโมทแล้ว</span>
+              <i data-lucide="check-circle-2" class="w-3 h-3 text-emerald-700"></i>
+              <span>โปรโมทแล้ว</span>
             </button>
           `;
         } else if (pStatus.isQueued) {
           promoBtnReviewHtml = `
             <button type="button" onclick="togglePromoQueueFromReview(${idx})" class="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300 hover:bg-amber-200 flex items-center gap-1 transition-all cursor-pointer" title="อยู่ในคิวเตรียมโปรโมท (คลิกเพื่อเปิดสตูดิโอ)">
-              <span>⏳ ในคิวโปรโมท</span>
+              <i data-lucide="clock" class="w-3 h-3 text-amber-700"></i>
+              <span>ในคิวโปรโมท</span>
             </button>
           `;
         } else {
           promoBtnReviewHtml = `
             <button type="button" onclick="togglePromoQueueFromReview(${idx})" class="px-2 py-0.5 rounded text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 flex items-center gap-1 transition-all cursor-pointer" title="เพิ่มข้อนี้เข้าคิวเตรียมโปรโมท">
               <i data-lucide="pin" class="w-3 h-3 text-indigo-600"></i>
-              <span>📌 เตรียมโปรโมท</span>
+              <span>เตรียมโปรโมท</span>
             </button>
           `;
         }
@@ -14157,7 +14202,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
               
               <button id="btn-free-toggle-${idx}" type="button" onclick="toggleFreeQuestionItem(${idx})" class="px-2 py-0.5 rounded text-[11px] font-medium ${isFree ? 'bg-emerald-600 text-white border border-emerald-700 shadow-xs' : 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'} flex items-center gap-1 transition-all" title="กำหนดเป็นข้อฟรี (กรณีโจทย์เขียน/จับคู่/รูปเสีย)">
                 <i data-lucide="gift" class="w-3 h-3"></i>
-                <span>${isFree ? 'ข้อฟรีแล้ว' : '🎁 ข้อฟรี'}</span>
+                <span>${isFree ? 'ข้อฟรีแล้ว' : 'ข้อฟรี'}</span>
               </button>
 
               <button type="button" onclick="deleteQuestionItem(${idx}, ${q.row})" class="px-2 py-0.5 rounded text-[11px] font-medium bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 flex items-center gap-1 transition-all" title="ลบข้อนี้ทิ้งถาวร">
@@ -14183,8 +14228,8 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
               ${(currentUserProfile && (currentUserProfile.role === 'admin' || currentUserProfile.role === 'assistant_admin')) ? `
                 <button type="button" id="review-v2-btn-${idx}" onclick="toggleAdminDoubleVerify(${idx})"
                   class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10.5px] font-extrabold border transition-all cursor-pointer ${(Number(q.verifyLevel || 0) >= 2 || q.sourceType === 'ยืนยันแล้ว (2 ชั้น)') ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs' : 'bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50'}"
-                  title="ยืนยันความถูกต้อง 2 ชั้น (แสดงสัญลักษณ์ ✓✓ ในห้องสอบ)">
-                  <span>✓✓</span><span>${(Number(q.verifyLevel || 0) >= 2 || q.sourceType === 'ยืนยันแล้ว (2 ชั้น)') ? 'ยืนยัน 2 ชั้นแล้ว' : 'ยืนยัน 2 ชั้น'}</span>
+                  title="ยืนยันความถูกต้อง 2 ชั้น (แสดงสัญลักษณ์ยืนยันในห้องสอบ)">
+                  <i data-lucide="check-check" class="w-3.5 h-3.5"></i><span>${(Number(q.verifyLevel || 0) >= 2 || q.sourceType === 'ยืนยันแล้ว (2 ชั้น)') ? 'ยืนยัน 2 ชั้นแล้ว' : 'ยืนยัน 2 ชั้น'}</span>
                 </button>
                 <button type="button" id="review-cc-btn-${idx}" onclick="runAdminAiCrossCheck(${idx})"
                   class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10.5px] font-extrabold bg-indigo-50 hover:bg-indigo-600 hover:text-white text-indigo-700 border border-indigo-200 transition-all cursor-pointer"
@@ -14202,11 +14247,11 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
             <div class="p-3.5 bg-gradient-to-r from-rose-50 to-orange-50 border border-rose-300 rounded-2xl text-xs space-y-2 shadow-2xs">
               <div class="flex items-center justify-between flex-wrap gap-2">
                 <div class="flex items-center gap-1.5 font-black text-rose-800 text-xs sm:text-sm">
-                  <span class="text-base">🚩</span>
+                  <i data-lucide="flag" class="w-4 h-4 text-rose-600 shrink-0"></i>
                   <span>ข้อนี้ถูกรายงานข้อบกพร่องสะสม <span class="px-2 py-0.5 rounded-full bg-rose-200 text-rose-900 font-black">${flagCountOnQ} ครั้ง</span></span>
                 </div>
-                <span class="text-[10px] text-rose-600 font-bold bg-white/80 px-2 py-0.5 rounded-md border border-rose-200">
-                  ⚠️ ปลดสถานะตรวจแล้ว โปรดตรวจทานและแก้ไข
+                <span class="inline-flex items-center gap-1 text-[10px] text-rose-600 font-bold bg-white/80 px-2 py-0.5 rounded-md border border-rose-200">
+                  <i data-lucide="alert-triangle" class="w-3 h-3 shrink-0"></i> ปลดสถานะตรวจแล้ว โปรดตรวจทานและแก้ไข
                 </span>
               </div>
               <div class="space-y-1.5 mt-1">
@@ -14224,7 +14269,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
           ` : ''}
 
           <div id="review-free-banner-${idx}" class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs flex items-center gap-2 ${isFree ? '' : 'hidden'}">
-            <span class="text-base">🎁</span>
+            <i data-lucide="gift" class="w-4 h-4 text-emerald-600 shrink-0"></i>
             <span class="font-medium">ข้อนี้ถูกกำหนดเป็น <b>ข้อฟรี</b> (ในห้องสอบระบบจะให้คะแนนเต็ม 1 คะแนนแก่ผู้เรียนทุกคนโดยอัตโนมัติ)</span>
           </div>
 
@@ -14232,13 +14277,13 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
             <div class="flex items-center justify-between gap-2 mb-1 flex-wrap">
               <div class="flex items-center gap-1.5 flex-wrap">
                 <label class="block text-[11px] font-semibold text-slate-600">โจทย์ปัญหา</label>
-                <span id="review-q-need-img-badge-${idx}" class="${String(q.text || '').includes('[🖼️') && parseQuestionRichContent(q.text).imageUrls.length === 0 ? '' : 'hidden '}text-[10px] font-bold text-amber-800 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full">🖼️ ข้อนี้ต้องแนบรูป</span>
+                <span id="review-q-need-img-badge-${idx}" class="${/\[(?:\u{1F5BC}\uFE0F?|IMG_NEEDED:)/u.test(String(q.text || '')) && parseQuestionRichContent(q.text).imageUrls.length === 0 ? '' : 'hidden '}inline-flex items-center gap-1 text-[10px] font-bold text-amber-800 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full"><i data-lucide="image" class="w-3 h-3"></i> ข้อนี้ต้องแนบรูป</span>
               </div>
               <div class="flex items-center gap-1.5 flex-wrap">
-                <button type="button" onclick="startCropFromReviewSource(${idx})" class="text-[11px] font-bold text-amber-700 hover:text-amber-800 bg-amber-50 hover:bg-amber-100 px-2 py-0.5 rounded-lg border border-amber-200/80 transition-colors cursor-pointer">✂️ ครอปจากไฟล์</button>
-                <button type="button" onclick="attachImageToReviewQuestion(${idx})" class="text-[11px] font-bold text-indigo-600 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-2 py-0.5 rounded-lg border border-indigo-200/80 transition-colors cursor-pointer">🖼️ อัปโหลดรูป</button>
-                <button type="button" id="btn-apply-review-img-${idx}" onclick="openApplyReviewImageModal(${idx})" class="${parseQuestionRichContent(q.text).imageUrls.length > 0 ? '' : 'hidden '}text-[11px] font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded-lg border border-emerald-200/80 transition-colors cursor-pointer">📋 ใช้รูปนี้กับข้ออื่น</button>
-                <button type="button" id="btn-remove-review-img-${idx}" onclick="removeImageFromReviewQuestion(${idx})" class="${parseQuestionRichContent(q.text).imageUrls.length > 0 ? '' : 'hidden '}text-[11px] font-bold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-2 py-0.5 rounded-lg border border-rose-200/80 transition-colors cursor-pointer">🗑️ ลบรูป</button>
+                <button type="button" onclick="startCropFromReviewSource(${idx})" class="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 hover:text-amber-800 bg-amber-50 hover:bg-amber-100 px-2 py-0.5 rounded-lg border border-amber-200/80 transition-colors cursor-pointer"><i data-lucide="scissors" class="w-3 h-3"></i> ครอปจากไฟล์</button>
+                <button type="button" onclick="attachImageToReviewQuestion(${idx})" class="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-600 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-2 py-0.5 rounded-lg border border-indigo-200/80 transition-colors cursor-pointer"><i data-lucide="image" class="w-3 h-3"></i> อัปโหลดรูป</button>
+                <button type="button" id="btn-apply-review-img-${idx}" onclick="openApplyReviewImageModal(${idx})" class="${parseQuestionRichContent(q.text).imageUrls.length > 0 ? '' : 'hidden '}inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded-lg border border-emerald-200/80 transition-colors cursor-pointer"><i data-lucide="copy" class="w-3 h-3"></i> ใช้รูปนี้กับข้ออื่น</button>
+                <button type="button" id="btn-remove-review-img-${idx}" onclick="removeImageFromReviewQuestion(${idx})" class="${parseQuestionRichContent(q.text).imageUrls.length > 0 ? '' : 'hidden '}inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-2 py-0.5 rounded-lg border border-rose-200/80 transition-colors cursor-pointer"><i data-lucide="trash-2" class="w-3 h-3"></i> ลบรูป</button>
               </div>
             </div>
             <div id="review-q-img-preview-${idx}" class="mb-2 flex flex-wrap gap-2 ${parseQuestionRichContent(q.text).imageUrls.length > 0 ? '' : 'hidden'}">
@@ -14304,7 +14349,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
                 <option value="ฉ" ${ansUpper === 'ฉ' ? 'selected' : ''}>ข้อ ฉ</option>
                 <option value="ช" ${ansUpper === 'ช' ? 'selected' : ''}>ข้อ ช</option>
                 <option value="ซ" ${ansUpper === 'ซ' ? 'selected' : ''}>ข้อ ซ</option>
-                <option value="FREE" ${isFree || ansUpper === 'FREE' ? 'selected' : ''}>🎁 ข้อฟรี (ให้คะแนนทุกคน)</option>
+                <option value="FREE" ${isFree || ansUpper === 'FREE' ? 'selected' : ''}>ข้อฟรี (ให้คะแนนทุกคน)</option>
               </select>
             </div>
             <div class="text-[10px] text-slate-400 font-mono flex items-center gap-1">
@@ -14362,11 +14407,11 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       toggleVerifyItem(idx);
     });
     updateVerifyCountDisplay();
-    showToast('success', '✅ ยืนยันตรวจสอบครบทุกข้อแล้ว');
+    showToast('success', 'ยืนยันตรวจสอบครบทุกข้อแล้ว');
   }
 
   // ==========================================
-  // Admin 2-Pass Double-Verify (✓✓) & Lazy 2-Pass AI Cross-Check
+  // Admin 2-Pass Double-Verify & Lazy 2-Pass AI Cross-Check
   // ==========================================
   async function toggleAdminDoubleVerify(idx, forceOn = null) {
     if (!currentUserProfile || (currentUserProfile.role !== 'admin' && currentUserProfile.role !== 'assistant_admin')) return;
@@ -14387,7 +14432,8 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       btn.className = nextV2
         ? 'inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10.5px] font-extrabold border transition-all cursor-pointer bg-emerald-600 text-white border-emerald-600 shadow-2xs'
         : 'inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10.5px] font-extrabold border transition-all cursor-pointer bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50';
-      btn.innerHTML = `<span>✓✓</span><span>${nextV2 ? 'ยืนยัน 2 ชั้นแล้ว' : 'ยืนยัน 2 ชั้น'}</span>`;
+      btn.innerHTML = `<i data-lucide="check-check" class="w-3.5 h-3.5"></i><span>${nextV2 ? 'ยืนยัน 2 ชั้นแล้ว' : 'ยืนยัน 2 ชั้น'}</span>`;
+      if (window.lucide) lucide.createIcons();
     }
 
     const item = document.getElementById(`review-q-item-${idx}`);
@@ -14418,7 +14464,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
             .eq('id', q.id);
         }
         window.__quizsiloPoolMetaCache = null;
-        showToast('success', nextV2 ? '✓✓ บันทึกยืนยัน 2 ชั้นแล้ว' : 'ปรับเป็นตรวจทาน 1 ชั้นแล้ว');
+        showToast('success', nextV2 ? 'บันทึกยืนยัน 2 ชั้นแล้ว' : 'ปรับเป็นตรวจทาน 1 ชั้นแล้ว');
       } catch (err) {
         console.warn('toggleAdminDoubleVerify DB save warning:', err);
       }
@@ -14503,7 +14549,8 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     const dbAns = String(snap.answer || 'ก').trim();
 
     box.className = 'rounded-xl border border-indigo-200 bg-indigo-50/70 p-3 text-xs space-y-2';
-    box.innerHTML = `<div class="flex items-center gap-2 font-bold text-indigo-700"><span class="animate-spin inline-block">⏳</span><span>${usePerplexity ? 'กำลังตรวจเชิงลึกด้วย Perplexity Sonar...' : 'กำลังให้ AI 2 โมเดล (Gemini 2.5 + 3.1 Flash Lite) ทำโจทย์แบบไม่ดูเฉลย...'}</span></div>`;
+    box.innerHTML = `<div class="flex items-center gap-2 font-bold text-indigo-700"><i data-lucide="loader-2" class="w-4 h-4 animate-spin shrink-0"></i><span>${usePerplexity ? 'กำลังตรวจเชิงลึกด้วย Perplexity Sonar...' : 'กำลังให้ AI 2 โมเดล (Gemini 2.5 + 3.1 Flash Lite) ทำโจทย์แบบไม่ดูเฉลย...'}</span></div>`;
+    if (window.lucide) lucide.createIcons();
     if (btn) btn.disabled = true;
 
     try {
@@ -14521,16 +14568,18 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
           : 'rounded-xl border border-rose-300 bg-rose-50/90 p-3 text-xs space-y-2';
         box.innerHTML = `
           <div class="flex items-center justify-between gap-2 flex-wrap">
-            <span class="font-extrabold ${matchPplx ? 'text-emerald-800' : 'text-rose-800'}">
-              ${matchPplx ? `✅ Perplexity ยืนยันตรงเฉลย (ข้อ ${dbAns})` : `⚠️ Perplexity ตอบ "ข้อ ${rPplx.answer}" (ต่างจาก DB: ข้อ ${dbAns})`}
+            <span class="inline-flex items-center gap-1.5 font-extrabold ${matchPplx ? 'text-emerald-800' : 'text-rose-800'}">
+              <i data-lucide="${matchPplx ? 'check-circle-2' : 'alert-triangle'}" class="w-3.5 h-3.5 shrink-0"></i>
+              <span>${matchPplx ? `Perplexity ยืนยันตรงเฉลย (ข้อ ${dbAns})` : `Perplexity ตอบ "ข้อ ${rPplx.answer}" (ต่างจาก DB: ข้อ ${dbAns})`}</span>
             </span>
             <div class="flex items-center gap-1.5">
               ${!matchPplx && ['ก', 'ข', 'ค', 'ง'].includes(rPplx.answer) ? `<button type="button" onclick="applyCrossCheckAnswer(${idx}, '${rPplx.answer}')" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold cursor-pointer">แก้เป็นข้อ ${rPplx.answer}</button>` : ''}
-              <button type="button" onclick="toggleAdminDoubleVerify(${idx}, true)" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold cursor-pointer">✓✓ ยืนยัน 2 ชั้น</button>
+              <button type="button" onclick="toggleAdminDoubleVerify(${idx}, true)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold cursor-pointer"><i data-lucide="check-check" class="w-3.5 h-3.5"></i> ยืนยัน 2 ชั้น</button>
             </div>
           </div>
           <p class="text-[11px] text-slate-700 leading-relaxed"><b>Perplexity Sonar:</b> ${escapeHtml(rPplx.reason || '-')}</p>
         `;
+        if (window.lucide) lucide.createIcons();
         return;
       }
 
@@ -14550,16 +14599,17 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
 
       box.innerHTML = `
         <div class="flex items-center justify-between gap-2 flex-wrap">
-          <span class="font-extrabold ${allAgree ? 'text-emerald-800' : 'text-amber-900'}">
-            ${allAgree
-              ? `✅ ตรงกัน 2/2 โมเดล (เฉลย DB: ข้อ ${dbAns})`
-              : `⚠️ พบความขัดแย้ง — DB: ข้อ ${dbAns} | AI#1: ข้อ ${r1.answer} | AI#2: ข้อ ${r2.answer}`}
+          <span class="inline-flex items-center gap-1.5 font-extrabold ${allAgree ? 'text-emerald-800' : 'text-amber-900'}">
+            <i data-lucide="${allAgree ? 'check-circle-2' : 'alert-triangle'}" class="w-3.5 h-3.5 shrink-0"></i>
+            <span>${allAgree
+              ? `ตรงกัน 2/2 โมเดล (เฉลย DB: ข้อ ${dbAns})`
+              : `พบความขัดแย้ง — DB: ข้อ ${dbAns} | AI#1: ข้อ ${r1.answer} | AI#2: ข้อ ${r2.answer}`}</span>
           </span>
           <div class="flex items-center gap-1.5 flex-wrap">
             ${allAgree
-              ? `<button type="button" onclick="toggleAdminDoubleVerify(${idx}, true)" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold cursor-pointer">✓✓ ยืนยัน 2 ชั้นทันที</button>`
+              ? `<button type="button" onclick="toggleAdminDoubleVerify(${idx}, true)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold cursor-pointer"><i data-lucide="check-check" class="w-3.5 h-3.5"></i> ยืนยัน 2 ชั้นทันที</button>`
               : `${bothAgreeNew ? `<button type="button" onclick="applyCrossCheckAnswer(${idx}, '${r1.answer}')" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-extrabold cursor-pointer">แก้เป็นข้อ ${r1.answer}</button>` : ''}
-                 <button type="button" onclick="runAdminAiCrossCheck(${idx}, true)" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-extrabold cursor-pointer">🔍 ตรวจลึกด้วย Perplexity</button>`}
+                 <button type="button" onclick="runAdminAiCrossCheck(${idx}, true)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-extrabold cursor-pointer"><i data-lucide="search" class="w-3.5 h-3.5"></i> ตรวจลึกด้วย Perplexity</button>`}
           </div>
         </div>
         <div class="space-y-1 text-[11px] text-slate-700">
@@ -14567,9 +14617,10 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
           <div><b>Gemini 3.1 Lite (ตอบ ${escapeHtml(r2.answer)}):</b> ${escapeHtml(r2.reason || '-')}</div>
         </div>
       `;
+      if (window.lucide) lucide.createIcons();
     } catch (err) {
       box.className = 'rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700 font-bold';
-      box.textContent = `❌ AI Cross-Check ไม่สำเร็จ: ${err?.message || err}`;
+      box.textContent = `AI Cross-Check ไม่สำเร็จ: ${err?.message || err}`;
     } finally {
       if (btn) btn.disabled = false;
     }
@@ -14583,7 +14634,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     if (el) {
       if (checked === total && total > 0) {
         el.className = 'text-xs px-2.5 py-0.5 bg-emerald-100 text-emerald-800 rounded-full font-bold';
-        el.textContent = '✅ ตรวจครบแล้ว (' + total + ' ข้อ)';
+        el.textContent = 'ตรวจครบแล้ว (' + total + ' ข้อ)';
       } else {
         el.className = 'text-xs px-2.5 py-0.5 bg-slate-100 text-slate-600 rounded-full font-medium';
         el.textContent = 'ตรวจแล้ว ' + checked + '/' + total + ' ข้อ';
@@ -14616,14 +14667,14 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         cb.checked = true;
         toggleVerifyItem(idx);
       }
-      showToast('info', '🎁 กำหนดข้อนี้เป็นข้อฟรีแล้ว (ผู้สอบทุกคนจะได้รับ 1 คะแนน)');
+      showToast('info', 'กำหนดข้อนี้เป็นข้อฟรีแล้ว (ผู้สอบทุกคนจะได้รับ 1 คะแนน)');
     } else {
       if (ansSelect && ansSelect.value === 'FREE') ansSelect.value = 'ก';
       if (freeCard) freeCard.classList.add('hidden');
       if (freeBadge) freeBadge.classList.add('hidden');
       if (btnFree) {
         btnFree.className = 'px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 flex items-center gap-1 transition-all';
-        btnFree.innerHTML = '<i data-lucide="gift" class="w-3 h-3"></i><span>🎁 ข้อฟรี</span>';
+        btnFree.innerHTML = '<i data-lucide="gift" class="w-3 h-3"></i><span>ข้อฟรี</span>';
       }
     }
     if (typeof lucide !== 'undefined') lucide.createIcons();
@@ -14705,7 +14756,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       }
     }
     const flagNote = res.resolvedFlagsCount > 0 ? ` (ล้างรายงาน ${res.resolvedFlagsCount} รายการแล้ว)` : '';
-    showToast('success', `🗑️ ลบข้อสอบ ${deletedCount} ข้อเรียบร้อยแล้ว${flagNote}`);
+    showToast('success', `ลบข้อสอบ ${deletedCount} ข้อเรียบร้อยแล้ว${flagNote}`);
     if (res.newTotal > 0) {
       openReviewMode(currentExamBatch.batchId);
     } else {
@@ -14737,7 +14788,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       icon: 'warning',
       showCancelButton: true,
       confirmButtonColor: '#ef4444',
-      confirmButtonText: `🗑️ ลบทั้ง ${items.length} ข้อ`,
+      confirmButtonText: `ลบทั้ง ${items.length} ข้อ`,
       cancelButtonText: 'ยกเลิก'
     }).then(result => {
       if (result.isConfirmed) {
@@ -14765,7 +14816,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       icon: 'warning',
       showCancelButton: true,
       confirmButtonColor: '#ef4444',
-      confirmButtonText: '🗑️ ลบข้อสอบ',
+      confirmButtonText: 'ลบข้อสอบ',
       cancelButtonText: 'ยกเลิก'
     }).then(result => {
       if (result.isConfirmed) {
@@ -14886,14 +14937,14 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
           if (res.unhidden || res.wasAutoHidden) {
             Swal.fire({
               icon: 'success',
-              title: 'ตรวจทานครบ 100% เรียบร้อย! 🎉',
+              title: 'ตรวจทานครบ 100% เรียบร้อย!',
               html: `ชุดข้อสอบ <b>"${escapeHtml(res.updatedBatchName || currentExamBatch.batchName)}"</b> ได้รับการตรวจทานเฉลยครบทุกข้อแล้ว<br><br><span class="text-xs text-emerald-700 font-semibold">ระบบได้ปลดการระงับ คืนสถานะแสดงผลในคลังสาธารณะ และรีเซ็ตคะแนนรายงานข้อผิดพลาดเป็น 0 ให้อัตโนมัติแล้วครับ</span>`,
               confirmButtonColor: '#10b981',
               confirmButtonText: 'ยอดเยี่ยม!',
               customClass: { popup: 'rounded-3xl' }
             });
           } else {
-            showToast('success', '✅ บันทึกการแก้ไขและข้อมูลชุดข้อสอบเรียบร้อย!');
+            showToast('success', 'บันทึกการแก้ไขและข้อมูลชุดข้อสอบเรียบร้อย!');
           }
 
           if (res.updatedBatchName && currentExamBatch) {
@@ -15049,8 +15100,8 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       .withSuccessHandler(res => {
         if (!res || !res.success || !res.categories || res.categories.length === 0) {
           const emptyMsg = currentQuizSourceScope === 'my_uploads'
-            ? '⚠️ ยังไม่พบข้อสอบที่ผ่านการ Review ในชุดที่คุณอัปโหลด กรุณาตรวจเฉลยในหน้า My Dashboard อย่างน้อย 1 ชุด'
-            : '⚠️ ยังไม่พบข้อสอบที่ผ่านการ Review ในคลัง กรุณาตรวจทานข้อสอบในหน้า Review & Edit อย่างน้อย 1 ชุด';
+            ? 'ยังไม่พบข้อสอบที่ผ่านการ Review ในชุดที่คุณอัปโหลด กรุณาตรวจเฉลยในหน้า My Dashboard อย่างน้อย 1 ชุด'
+            : 'ยังไม่พบข้อสอบที่ผ่านการ Review ในคลัง กรุณาตรวจทานข้อสอบในหน้า Review & Edit อย่างน้อย 1 ชุด';
           container.innerHTML = `
             <div class="p-3 text-center text-xs text-amber-700 bg-amber-50 rounded-xl border border-amber-200">
               ${emptyMsg}
@@ -15670,9 +15721,9 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
           class="w-full py-2.5 px-3.5 rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 transition cursor-pointer ${uncheckedCount === 0 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm'}"
           ${isRunningCc ? 'disabled' : ''}>
           <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
-          <span>${isRunningCc ? 'กำลัง Cross-Check ในพื้นหลัง...' : (uncheckedCount === 0 ? 'ทุกข้อในชุดนี้ยืนยัน 2 ชั้น (✓✓) ครบแล้ว' : `Cross-Check ทั้งชุดในพื้นหลัง (${uncheckedCount} ข้อที่ยังไม่ตรวจ)`)}</span>
+          <span>${isRunningCc ? 'กำลัง Cross-Check ในพื้นหลัง...' : (uncheckedCount === 0 ? 'ทุกข้อในชุดนี้ยืนยัน 2 ชั้นครบแล้ว' : `Cross-Check ทั้งชุดในพื้นหลัง (${uncheckedCount} ข้อที่ยังไม่ตรวจ)`)}</span>
         </button>
-        <p class="text-[10.5px] text-slate-400 text-center mt-1.5">ข้ามข้อที่เป็น ✓✓ แล้ว • ตรงกัน 2/2 บันทึก ✓✓ + เฉลยอัตโนมัติ • ขัดแย้งส่งต่อ Perplexity และขึ้นธงใน Mini Grid</p>
+        <p class="text-[10.5px] text-slate-400 text-center mt-1.5">ข้ามข้อที่ยืนยัน 2 ชั้นแล้ว • ตรงกัน 2/2 บันทึกยืนยัน 2 ชั้น + เฉลยอัตโนมัติ • ขัดแย้งส่งต่อ Perplexity และขึ้นธงใน Mini Grid</p>
       </div>
     ` : '';
 
@@ -15798,7 +15849,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     if (!modal) return;
     const title = document.getElementById('onboard-modal-title');
     if (title) {
-      title.textContent = isEditMode ? 'แก้ไขข้อมูลส่วนตัว & เป้าหมายสอบ ✨' : 'ยินดีต้อนรับสู่ QuizSilo! ✨';
+      title.textContent = isEditMode ? 'แก้ไขข้อมูลส่วนตัว & เป้าหมายสอบ' : 'ยินดีต้อนรับสู่ QuizSilo!';
     }
 
     if (currentUserProfile) {
@@ -15916,7 +15967,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     if (typeof rerenderMasteryForCurrentMajor === 'function') rerenderMasteryForCurrentMajor();
     if (typeof rerenderPublicPoolForCurrentMajor === 'function') rerenderPublicPoolForCurrentMajor();
     if (typeof renderFlagshipHeroSlot === 'function') renderFlagshipHeroSlot();
-    showToast('success', 'บันทึกข้อมูลส่วนตัวและวิชาเอกเรียบร้อยแล้วครับ 🎉');
+    showToast('success', 'บันทึกข้อมูลส่วนตัวและวิชาเอกเรียบร้อยแล้วครับ');
   }
 
   function handleInlineMajorSwitch(newMajor) {
@@ -16388,9 +16439,9 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     }
 
     tbody.innerHTML = filtered.map(u => {
-      const avatarHtml = u.avatar 
-        ? `<img src="${u.avatar}" class="w-8 h-8 rounded-full border border-slate-200 object-cover" alt="avatar">` 
-        : `<div class="w-8 h-8 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-xs">👤</div>`;
+      const avatarHtml = (u.avatar && u.avatar.startsWith('http'))
+        ? `<img src="${typeof escapeHtml === 'function' ? escapeHtml(u.avatar) : u.avatar}" class="w-8 h-8 rounded-full border border-slate-200 object-cover" alt="avatar">` 
+        : `<div class="w-8 h-8 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center"><i data-lucide="user" class="w-4 h-4"></i></div>`;
 
       const statusBadge = u.isOnline
         ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -16451,8 +16502,8 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     const u = allAdminUsers.find(x => x.id === userId);
     if (!u) return;
     const avatarImg = (u.avatar && u.avatar.startsWith('http')) 
-      ? `<img src="${u.avatar}" class="w-12 h-12 rounded-full border border-slate-200 object-cover shadow-xs" alt="avatar">` 
-      : `<div class="w-12 h-12 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-lg shadow-xs">👤</div>`;
+      ? `<img src="${typeof escapeHtml === 'function' ? escapeHtml(u.avatar) : u.avatar}" class="w-12 h-12 rounded-full border border-slate-200 object-cover shadow-xs" alt="avatar">` 
+      : `<div class="w-12 h-12 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center shadow-xs"><i data-lucide="user" class="w-6 h-6"></i></div>`;
 
     Swal.fire({
       title: `<div class="flex items-center gap-3 text-left pb-1">
@@ -16482,7 +16533,8 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
           ${u.isGuest || u.role === 'guest' ? `
             <div class="p-3 rounded-xl bg-purple-50 text-purple-900 border border-purple-200 text-xs">
               <div class="font-bold flex items-center gap-1.5 mb-1">
-                <span>👤 ข้อมูลผู้เยี่ยมชม (Guest Profile)</span>
+                <i data-lucide="user" class="w-3.5 h-3.5"></i>
+                <span>ข้อมูลผู้เยี่ยมชม (Guest Profile)</span>
               </div>
               <p class="text-[11px] text-purple-700 leading-relaxed">
                 ผู้ใช้นี้เข้าทดลองฝึกทำข้อสอบในเซสชันผู้เยี่ยมชม โดยยังไม่ได้ผูกบัญชี Google ระบบจะบันทึกสถิติเพื่อรายงานใน Admin Console เท่านั้น
@@ -16493,12 +16545,12 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
               <div>
                 <span class="text-slate-400 font-medium block text-[10px]">สิทธิ์การดูแลระบบ:</span>
                 <span class="font-extrabold ${u.role === 'assistant_admin' ? 'text-indigo-700' : 'text-slate-700'} text-xs">
-                  ${u.role === 'assistant_admin' ? '⭐ ผู้ช่วย Admin (โควต้าไม่จำกัด)' : '🎓 สมาชิกทั่วไป'}
+                  ${u.role === 'assistant_admin' ? 'ผู้ช่วย Admin (โควต้าไม่จำกัด)' : 'สมาชิกทั่วไป'}
                 </span>
               </div>
               ${u.role === 'assistant_admin' 
-                ? `<button onclick="changeUserRole('${u.id}', '${escapeHtml(u.name)}', 'student')" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition-all cursor-pointer shadow-2xs">🎓 ปลดเป็นสมาชิกทั่วไป</button>`
-                : `<button onclick="changeUserRole('${u.id}', '${escapeHtml(u.name)}', 'assistant_admin')" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition-all cursor-pointer shadow-2xs">⭐ แต่งตั้งเป็นผู้ช่วย Admin</button>`
+                ? `<button onclick="changeUserRole('${u.id}', '${escapeHtml(u.name)}', 'student')" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition-all cursor-pointer shadow-2xs">ปลดเป็นสมาชิกทั่วไป</button>`
+                : `<button onclick="changeUserRole('${u.id}', '${escapeHtml(u.name)}', 'assistant_admin')" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition-all cursor-pointer shadow-2xs">แต่งตั้งเป็นผู้ช่วย Admin</button>`
               }
             </div>
 
@@ -16512,8 +16564,8 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
               const baseQuestions = isPaid ? Number(sub.maxPdfQuestions || 4000) : 100;
               const planNameMap = { '1m': '1 เดือน', '3m': '3 เดือน', '6m': '6 เดือน', 'duo_6m': 'คู่หู 6 เดือน', 'squad5_6m': 'ยกแก๊ง 6 เดือน' };
               const tierLabel = isPaid
-                ? `👑 Pro ${planNameMap[sub.planCode] || sub.planCode} (เหลือ ${sub.daysLeft || 0} วัน)`
-                : '🎓 สมาชิกฟรี (Free Tier)';
+                ? `Pro ${planNameMap[sub.planCode] || sub.planCode} (เหลือ ${sub.daysLeft || 0} วัน)`
+                : 'สมาชิกฟรี (Free Tier)';
               return `
             <div class="space-y-2 bg-gradient-to-br from-indigo-50/70 to-brand-50/50 p-3 rounded-xl border border-indigo-200/80">
               <div class="flex items-center justify-between gap-2 flex-wrap">
@@ -16559,13 +16611,13 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5 pt-1">
                 <button onclick="adminAddUserQuota('${u.id}', '${escapeHtml(u.name)}', 5, 200)" class="py-1.5 px-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-bold text-[11px] transition-colors shadow-2xs flex items-center justify-center gap-1 cursor-pointer">
-                  <span>⚡ +5 ไฟล์ (+200 ข้อ)</span>
+                  <i data-lucide="zap" class="w-3.5 h-3.5"></i><span>+5 ไฟล์ (+200 ข้อ)</span>
                 </button>
                 <button onclick="adminResetUserQuota('${u.id}', '${escapeHtml(u.name)}')" class="py-1.5 px-2 bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-300 hover:border-rose-300 rounded-lg font-bold text-[11px] transition-colors shadow-2xs flex items-center justify-center gap-1 cursor-pointer">
-                  <span>🔄 ล้างอัปโหลด (0)</span>
+                  <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i><span>ล้างอัปโหลด (0)</span>
                 </button>
                 <button onclick="adminResetUserDailyQuota('${u.id}', '${escapeHtml(u.name)}')" class="py-1.5 px-2 bg-white hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-300 hover:border-indigo-300 rounded-lg font-bold text-[11px] transition-colors shadow-2xs flex items-center justify-center gap-1 cursor-pointer">
-                  <span>🔄 ล้างโควต้าข้อสอบ (0)</span>
+                  <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i><span>ล้างโควต้าข้อสอบ (0)</span>
                 </button>
               </div>
             </div>
@@ -16594,9 +16646,9 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       return;
     }
     const roleLabels = {
-      'admin': 'Super Admin 👑',
-      'assistant_admin': 'ผู้ช่วย Admin ⭐',
-      'student': 'สมาชิกทั่วไป 🎓'
+      'admin': 'Super Admin',
+      'assistant_admin': 'ผู้ช่วย Admin',
+      'student': 'สมาชิกทั่วไป'
     };
     const targetLabel = roleLabels[newRole] || newRole;
     Swal.fire({
@@ -16638,7 +16690,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       icon: 'question',
       showCancelButton: true,
       confirmButtonColor: '#f59e0b',
-      confirmButtonText: '⚡ ยืนยันเพิ่มโควต้า',
+      confirmButtonText: 'ยืนยันเพิ่มโควต้า',
       cancelButtonText: 'ยกเลิก',
       customClass: { popup: 'rounded-3xl' }
     }).then(res => {
@@ -16647,7 +16699,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         google.script.run
           .withSuccessHandler(r => {
             if (r && r.success) {
-              showToast('success', `⚡ เพิ่มโควต้าพิเศษให้คุณ ${userName} เรียบร้อยแล้ว (+${addFiles} ไฟล์)`);
+              showToast('success', `เพิ่มโควต้าพิเศษให้คุณ ${userName} เรียบร้อยแล้ว (+${addFiles} ไฟล์)`);
               loadAdminConsoleData(true);
             } else {
               Swal.fire('เกิดข้อผิดพลาด', (r && r.error) || 'ไม่สามารถปรับโควต้าได้', 'error');
@@ -16670,7 +16722,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       icon: 'question',
       showCancelButton: true,
       confirmButtonColor: '#10b981',
-      confirmButtonText: '🔄 ยืนยันรีเซ็ตสิทธิ์',
+      confirmButtonText: 'ยืนยันรีเซ็ตสิทธิ์',
       cancelButtonText: 'ยกเลิก',
       customClass: { popup: 'rounded-3xl' }
     }).then(res => {
@@ -16679,7 +16731,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         google.script.run
           .withSuccessHandler(r => {
             if (r && r.success) {
-              showToast('success', `🔄 รีเซ็ตโควต้าให้คุณ ${userName} เริ่มต้นใหม่เต็มจำนวนแล้ว`);
+              showToast('success', `รีเซ็ตโควต้าให้คุณ ${userName} เริ่มต้นใหม่เต็มจำนวนแล้ว`);
               loadAdminConsoleData(true);
             } else {
               Swal.fire('เกิดข้อผิดพลาด', (r && r.error) || 'ไม่สามารถรีเซ็ตโควต้าได้', 'error');
@@ -16900,11 +16952,12 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
                   <b class="text-rose-900">${escapeHtml(b.batchName)}</b>
                   <span class="text-[10px] text-rose-600 ml-1.5">(ถูกรายงานสะสม ${b.flagCount} ครั้ง)</span>
                 </div>
-                <button onclick="adminUnhideBatch('${b.batchId}')" class="px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg font-bold text-[11px] shadow-2xs transition-all cursor-pointer">
-                  <span>👁️ ปลดบล็อกและเปิดแสดงในคลัง</span>
+                <button onclick="adminUnhideBatch('${b.batchId}')" class="inline-flex items-center gap-1.5 px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg font-bold text-[11px] shadow-2xs transition-all cursor-pointer">
+                  <i data-lucide="eye" class="w-3.5 h-3.5"></i><span>ปลดบล็อกและเปิดแสดงในคลัง</span>
                 </button>
               </div>
             `).join('');
+            if (window.lucide) lucide.createIcons();
           } else {
             alertBox.classList.add('hidden');
           }
@@ -16937,7 +16990,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
           batchId: bId,
           batchName: flag.batchName || 'ชุดข้อสอบ',
           category: 'ทั่วไป',
-          uploader: { name: 'ผู้ใช้', avatar: '👤' },
+          uploader: { name: 'ผู้ใช้', avatar: '' },
           totalQuestions: 0,
           isAutoHidden: false,
           flagCount: 0,
@@ -16954,7 +17007,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
           batchId: ab.batchId,
           batchName: ab.batchName || 'ชุดข้อสอบ',
           category: ab.category || 'ทั่วไป',
-          uploader: { name: 'ผู้ใช้', avatar: '👤' },
+          uploader: { name: 'ผู้ใช้', avatar: '' },
           totalQuestions: ab.totalQuestions || 0,
           isAutoHidden: true,
           flagCount: ab.flagCount || 0,
@@ -17016,28 +17069,28 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     });
 
     const issueTypeLabels = {
-      'ANSWER_WRONG': '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">❌ เฉลยผิด</span>',
-      'QUESTION_UNCLEAR': '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">❓ โจทย์ไม่ชัด</span>',
-      'TYPO_ERROR': '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">🔤 พิมพ์ผิด</span>',
-      'CHOICE_DUPLICATE': '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">🔄 ชอยส์ซ้ำ</span>',
-      'OTHER': '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">📝 อื่นๆ</span>'
+      'ANSWER_WRONG': '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">เฉลยผิด</span>',
+      'QUESTION_UNCLEAR': '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">โจทย์ไม่ชัด</span>',
+      'TYPO_ERROR': '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">พิมพ์ผิด</span>',
+      'CHOICE_DUPLICATE': '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">ชอยส์ซ้ำ</span>',
+      'OTHER': '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">อื่นๆ</span>'
     };
 
     tbody.innerHTML = groupList.map((g, gIdx) => {
       const pendingCount = g.flags.filter(f => f.status === 'PENDING').length;
       const resolvedCount = g.flags.filter(f => f.status === 'RESOLVED').length;
       const uploaderAvatar = (g.uploader && g.uploader.avatar && g.uploader.avatar.startsWith('http'))
-        ? `<img src="${g.uploader.avatar}" class="w-6 h-6 rounded-full border border-slate-200 object-cover" alt="avatar">`
-        : `<div class="w-6 h-6 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center font-bold text-[10px]">👤</div>`;
+        ? `<img src="${typeof escapeHtml === 'function' ? escapeHtml(g.uploader.avatar) : g.uploader.avatar}" class="w-6 h-6 rounded-full border border-slate-200 object-cover" alt="avatar">`
+        : `<div class="w-6 h-6 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center"><i data-lucide="user" class="w-3.5 h-3.5"></i></div>`;
       const uploaderName = (g.uploader && g.uploader.name) ? g.uploader.name : 'ผู้ใช้';
 
       let statusBadge = '';
       if (g.isAutoHidden) {
-        statusBadge = '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black bg-rose-100 text-rose-800 border border-rose-300 animate-pulse">🚨 ถูกระงับ (ครบ 10 ครั้ง)</span>';
+        statusBadge = '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black bg-rose-100 text-rose-800 border border-rose-300 animate-pulse"><i data-lucide="shield-alert" class="w-3 h-3"></i> ถูกระงับ (ครบ 10 ครั้ง)</span>';
       } else if (pendingCount > 0) {
-        statusBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-300">⏳ รอตรวจ (${pendingCount} ข้อ)</span>`;
+        statusBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-300"><i data-lucide="clock" class="w-3 h-3"></i> รอตรวจ (${pendingCount} ข้อ)</span>`;
       } else {
-        statusBadge = '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">✓ แก้ไขแล้ว</span>';
+        statusBadge = '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"><i data-lucide="check" class="w-3 h-3"></i> แก้ไขแล้ว</span>';
       }
 
       // Sub-rows HTML
@@ -17046,8 +17099,8 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         const typeBadge = issueTypeLabels[f.issueType] || `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600">${escapeHtml(f.issueType)}</span>`;
         const isResolved = f.status === 'RESOLVED';
         const rAvatar = (f.reporterAvatar && f.reporterAvatar.startsWith('http'))
-          ? `<img src="${f.reporterAvatar}" class="w-5 h-5 rounded-full border border-slate-200 object-cover" alt="avatar">`
-          : `<div class="w-5 h-5 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center font-bold text-[9px]">👤</div>`;
+          ? `<img src="${typeof escapeHtml === 'function' ? escapeHtml(f.reporterAvatar) : f.reporterAvatar}" class="w-5 h-5 rounded-full border border-slate-200 object-cover" alt="avatar">`
+          : `<div class="w-5 h-5 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center"><i data-lucide="user" class="w-3 h-3"></i></div>`;
 
         return `
           <tr class="hover:bg-rose-50/40 transition-colors border-b border-slate-100">
@@ -17076,8 +17129,8 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
             </td>
             <td class="py-2.5 px-3 text-center whitespace-nowrap">
               ${isResolved
-                ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">✓ ปิดเคสแล้ว</span>'
-                : '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-amber-50 text-amber-700 border border-amber-200">⏳ รอตรวจสอบ</span>'
+                ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"><i data-lucide="check" class="w-3 h-3"></i> ปิดเคสแล้ว</span>'
+                : '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-amber-50 text-amber-700 border border-amber-200"><i data-lucide="clock" class="w-3 h-3"></i> รอตรวจสอบ</span>'
               }
             </td>
             <td class="py-2.5 px-3 text-right whitespace-nowrap">
@@ -17119,8 +17172,9 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
             </div>
           </td>
           <td class="py-3 px-3 text-center whitespace-nowrap">
-            <div class="font-extrabold text-xs ${g.isAutoHidden ? 'text-rose-600' : 'text-slate-700'}">
-              🚩 ถูกรายงาน ${g.flagCount} ครั้ง
+            <div class="inline-flex items-center justify-center gap-1 font-extrabold text-xs ${g.isAutoHidden ? 'text-rose-600' : 'text-slate-700'}">
+              <i data-lucide="flag" class="w-3.5 h-3.5"></i>
+              <span>ถูกรายงาน ${g.flagCount} ครั้ง</span>
             </div>
             <div class="text-[10px] text-slate-400">
               (${g.flags.length} ข้อที่มีรายงาน)
@@ -17151,7 +17205,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
           <td colspan="5" class="p-3 sm:p-4">
             <div class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
               <div class="p-2.5 bg-slate-100/70 border-b border-slate-200 text-[11px] font-extrabold text-slate-700 flex items-center justify-between">
-                <span>📋 รายการข้อสอบที่ได้รับรายงานในชุดนี้ (${g.flags.length} ข้อ)</span>
+                <span class="inline-flex items-center gap-1.5"><i data-lucide="clipboard-list" class="w-3.5 h-3.5"></i><span>รายการข้อสอบที่ได้รับรายงานในชุดนี้ (${g.flags.length} ข้อ)</span></span>
                 <span class="text-[10px] text-slate-400 font-normal">คลิก "แก้ข้อนี้" เพื่อกระโดดไปโฟกัสข้อนั้นในหน้า Review หรือ "ปิดเคส" หากแก้ไขแล้ว</span>
               </div>
               <div class="overflow-x-auto">
@@ -17221,7 +17275,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       icon: 'question',
       showCancelButton: true,
       confirmButtonColor: '#10b981',
-      confirmButtonText: '✓ ยืนยันปิดเคส',
+      confirmButtonText: 'ยืนยันปิดเคส',
       cancelButtonText: 'ยกเลิก',
       customClass: { popup: 'rounded-3xl' }
     }).then(res => {
@@ -17230,7 +17284,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         google.script.run
           .withSuccessHandler(r => {
             if (r && r.success) {
-              showToast('success', '✓ บันทึกการตรวจสอบเรียบร้อยแล้ว');
+              showToast('success', 'บันทึกการตรวจสอบเรียบร้อยแล้ว');
               loadAdminFlags(true);
             } else {
               Swal.fire('เกิดข้อผิดพลาด', (r && r.error) || 'ไม่สามารถปิดเคสได้', 'error');
@@ -17254,7 +17308,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       icon: 'question',
       showCancelButton: true,
       confirmButtonColor: '#4f46e5',
-      confirmButtonText: '👁️ ยืนยันเปิดแสดง',
+      confirmButtonText: 'ยืนยันเปิดแสดง',
       cancelButtonText: 'ยกเลิก',
       customClass: { popup: 'rounded-3xl' }
     }).then(res => {
@@ -17263,7 +17317,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         google.script.run
           .withSuccessHandler(r => {
             if (r && r.success) {
-              showToast('success', '👁️ ปลดบล็อกและเปิดแสดงชุดข้อสอบในคลังเรียบร้อยแล้ว');
+              showToast('success', 'ปลดบล็อกและเปิดแสดงชุดข้อสอบในคลังเรียบร้อยแล้ว');
               loadAdminFlags(true);
               loadBatches(true);
             } else {
@@ -17280,6 +17334,21 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
   // Global Announcement Banner Functions
   // ==========================================
   let currentGlobalAnnouncement = null;
+
+  function resolveAnnouncementLucideIcon(val) {
+    const v = String(val || '').replace(/\uFE0F/g, '').trim();
+    const valid = new Set(['megaphone', 'rocket', 'bell', 'lightbulb', 'gift', 'star']);
+    if (valid.has(v)) return v;
+    const legacyMap = {
+      '\u{1F4E2}': 'megaphone',
+      '\u{1F680}': 'rocket',
+      '\u{1F514}': 'bell',
+      '\u{1F4A1}': 'lightbulb',
+      '\u{1F381}': 'gift',
+      '\u2B50': 'star'
+    };
+    return legacyMap[v] || 'megaphone';
+  }
 
   function loadGlobalAnnouncement() {
     google.script.run
@@ -17348,7 +17417,8 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       } else {
         if (imgEl) imgEl.classList.add('hidden');
         if (iconEl) {
-          iconEl.textContent = ann.icon || '📢';
+          const iconName = resolveAnnouncementLucideIcon(ann.icon);
+          iconEl.innerHTML = `<i data-lucide="${iconName}" class="w-6 h-6 sm:w-7 sm:h-7"></i>`;
           iconEl.classList.remove('hidden');
         }
       }
@@ -17397,16 +17467,16 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       if (!btnTextInput.value || btnTextInput.value === 'คลิกดูรายละเอียด') btnTextInput.value = 'เกี่ยวกับเรา';
     } else if (type === 'random_quiz') {
       btnUrlInput.value = 'action:random_quiz';
-      if (!btnTextInput.value || btnTextInput.value === 'คลิกดูรายละเอียด') btnTextInput.value = '🎲 สุ่มชุดข้อสอบ';
+      if (!btnTextInput.value || btnTextInput.value === 'คลิกดูรายละเอียด') btnTextInput.value = 'สุ่มชุดข้อสอบ';
     } else if (type === 'upload') {
       btnUrlInput.value = 'page:upload';
-      if (!btnTextInput.value || btnTextInput.value === 'คลิกดูรายละเอียด') btnTextInput.value = '📤 นำเข้าไฟล์';
+      if (!btnTextInput.value || btnTextInput.value === 'คลิกดูรายละเอียด') btnTextInput.value = 'นำเข้าไฟล์';
     } else if (type === 'library') {
       btnUrlInput.value = 'page:library';
-      if (!btnTextInput.value || btnTextInput.value === 'คลิกดูรายละเอียด') btnTextInput.value = '📚 คลังข้อสอบ';
+      if (!btnTextInput.value || btnTextInput.value === 'คลิกดูรายละเอียด') btnTextInput.value = 'คลังข้อสอบ';
     } else if (type === 'dashboard') {
       btnUrlInput.value = 'page:dashboard';
-      if (!btnTextInput.value || btnTextInput.value === 'คลิกดูรายละเอียด') btnTextInput.value = '📊 หน้าแดชบอร์ด';
+      if (!btnTextInput.value || btnTextInput.value === 'คลิกดูรายละเอียด') btnTextInput.value = 'หน้าแดชบอร์ด';
     } else if (type === 'custom') {
       btnUrlInput.value = 'https://';
       btnUrlInput.focus();
@@ -17435,7 +17505,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         if (enabledInput) enabledInput.checked = Boolean(ann?.enabled);
         if (titleInput) titleInput.value = ann?.title || '';
         if (descInput) descInput.value = ann?.description || '';
-        if (iconSelect) iconSelect.value = ann?.icon || '📢';
+        if (iconSelect) iconSelect.value = resolveAnnouncementLucideIcon(ann?.icon);
         if (imgInput) imgInput.value = ann?.imageUrl || '';
         if (btnTextInput) btnTextInput.value = ann?.buttonText || '';
         if (btnUrlInput) btnUrlInput.value = ann?.buttonUrl || '';
@@ -17454,7 +17524,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     const enabled = document.getElementById('admin-ann-enabled')?.checked;
     const title = document.getElementById('admin-ann-title')?.value.trim() || 'หัวข้อประกาศ...';
     const desc = document.getElementById('admin-ann-desc')?.value.trim() || 'รายละเอียดของประกาศจะปรากฏที่นี่...';
-    const icon = document.getElementById('admin-ann-icon')?.value || '📢';
+    const icon = resolveAnnouncementLucideIcon(document.getElementById('admin-ann-icon')?.value);
     const imgUrl = document.getElementById('admin-ann-image-url')?.value.trim();
     const btnText = document.getElementById('admin-ann-btn-text')?.value.trim();
 
@@ -17462,10 +17532,10 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     if (statusPill) {
       if (enabled) {
         statusPill.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 animate-pulse';
-        statusPill.textContent = '🟢 เปิดใช้งานอยู่';
+        statusPill.textContent = 'เปิดใช้งานอยู่';
       } else {
         statusPill.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-black bg-slate-100 text-slate-500';
-        statusPill.textContent = '⚪ ปิดการแสดงผล';
+        statusPill.textContent = 'ปิดการแสดงผล';
       }
     }
 
@@ -17488,7 +17558,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     } else {
       if (prevImg) prevImg.classList.add('hidden');
       if (prevIcon) {
-        prevIcon.textContent = icon;
+        prevIcon.innerHTML = `<i data-lucide="${icon}" class="w-6 h-6 sm:w-7 sm:h-7"></i>`;
         prevIcon.classList.remove('hidden');
       }
     }
@@ -17512,7 +17582,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     const enabled = document.getElementById('admin-ann-enabled')?.checked;
     const title = document.getElementById('admin-ann-title')?.value.trim();
     const desc = document.getElementById('admin-ann-desc')?.value.trim();
-    const icon = document.getElementById('admin-ann-icon')?.value || '📢';
+    const icon = resolveAnnouncementLucideIcon(document.getElementById('admin-ann-icon')?.value);
     const imageUrl = document.getElementById('admin-ann-image-url')?.value.trim();
     const buttonText = document.getElementById('admin-ann-btn-text')?.value.trim();
     const buttonUrl = document.getElementById('admin-ann-btn-url')?.value.trim();
@@ -17541,7 +17611,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     google.script.run
       .withSuccessHandler(res => {
         if (res && res.success) {
-          showToast('success', '📢 บันทึกประกาศหน้าแรกเรียบร้อยแล้ว');
+          showToast('success', 'บันทึกประกาศหน้าแรกเรียบร้อยแล้ว');
           currentGlobalAnnouncement = { ...payload, updatedAt: new Date().toISOString() };
           renderGlobalAnnouncement(currentGlobalAnnouncement);
           loadAdminAnnouncementForm();
@@ -17599,18 +17669,18 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     }
 
     const actionBadgeMap = {
-      'UPLOAD_BATCH': '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">➕ เพิ่มข้อสอบ</span>',
-      'DELETE_BATCH': '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-rose-50 text-rose-700 border border-rose-200">🗑️ ลบข้อสอบ</span>',
-      'RESET_STATS': '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-amber-50 text-amber-800 border border-amber-200">🧹 ล้างสถิติ</span>',
-      'SET_ROLE': '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-indigo-50 text-indigo-700 border border-indigo-200">👑 ปรับสิทธิ์</span>',
-      'VERIFY_BATCH': '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-sky-50 text-sky-700 border border-sky-200">🔍 ตรวจเฉลย</span>',
-      'HIDE_BATCH': '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-rose-50 text-rose-700 border border-rose-200">👁️‍🗨️ ซ่อนชุดข้อสอบ</span>',
-      'SHOW_BATCH': '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">👁️ แสดงชุดข้อสอบ</span>',
-      'PIN_BATCH': '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-indigo-50 text-indigo-700 border border-indigo-200">📌 ปักหมุดเด่น</span>',
-      'UNPIN_BATCH': '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-slate-50 text-slate-700 border border-slate-200">📌 ปลดหมุด</span>',
-      'RATE_BATCH': '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-amber-50 text-amber-800 border border-amber-200">⭐ รีวิวข้อสอบ</span>',
-      'SET_QUOTA': '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-amber-50 text-amber-800 border border-amber-200">⚡ ปรับโควต้า</span>',
-      'EXAM_ATTEMPT': '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-purple-50 text-purple-700 border border-purple-200">📝 ฝึกทำข้อสอบ</span>'
+      'UPLOAD_BATCH': '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200"><i data-lucide="plus" class="w-3 h-3"></i> เพิ่มข้อสอบ</span>',
+      'DELETE_BATCH': '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-rose-50 text-rose-700 border border-rose-200"><i data-lucide="trash-2" class="w-3 h-3"></i> ลบข้อสอบ</span>',
+      'RESET_STATS': '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-amber-50 text-amber-800 border border-amber-200"><i data-lucide="rotate-ccw" class="w-3 h-3"></i> ล้างสถิติ</span>',
+      'SET_ROLE': '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-indigo-50 text-indigo-700 border border-indigo-200"><i data-lucide="crown" class="w-3 h-3"></i> ปรับสิทธิ์</span>',
+      'VERIFY_BATCH': '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-sky-50 text-sky-700 border border-sky-200"><i data-lucide="search" class="w-3 h-3"></i> ตรวจเฉลย</span>',
+      'HIDE_BATCH': '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-rose-50 text-rose-700 border border-rose-200"><i data-lucide="eye-off" class="w-3 h-3"></i> ซ่อนชุดข้อสอบ</span>',
+      'SHOW_BATCH': '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200"><i data-lucide="eye" class="w-3 h-3"></i> แสดงชุดข้อสอบ</span>',
+      'PIN_BATCH': '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-indigo-50 text-indigo-700 border border-indigo-200"><i data-lucide="pin" class="w-3 h-3"></i> ปักหมุดเด่น</span>',
+      'UNPIN_BATCH': '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-slate-50 text-slate-700 border border-slate-200"><i data-lucide="pin" class="w-3 h-3"></i> ปลดหมุด</span>',
+      'RATE_BATCH': '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-amber-50 text-amber-800 border border-amber-200"><i data-lucide="star" class="w-3 h-3"></i> รีวิวข้อสอบ</span>',
+      'SET_QUOTA': '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-amber-50 text-amber-800 border border-amber-200"><i data-lucide="zap" class="w-3 h-3"></i> ปรับโควต้า</span>',
+      'EXAM_ATTEMPT': '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-purple-50 text-purple-700 border border-purple-200"><i data-lucide="pen-line" class="w-3 h-3"></i> ฝึกทำข้อสอบ</span>'
     };
 
     tbody.innerHTML = logs.map(item => {
@@ -17626,8 +17696,8 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
 
       const badge = actionBadgeMap[item.action] || `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600">${escapeHtml(item.action || 'ACTIVITY')}</span>`;
       const avatarHtml = uAvatar && uAvatar.startsWith('http')
-        ? `<img src="${uAvatar}" class="w-6 h-6 rounded-full border border-slate-200 object-cover" alt="avatar">`
-        : `<div class="w-6 h-6 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center font-bold text-[10px]">👤</div>`;
+        ? `<img src="${typeof escapeHtml === 'function' ? escapeHtml(uAvatar) : uAvatar}" class="w-6 h-6 rounded-full border border-slate-200 object-cover" alt="avatar">`
+        : `<div class="w-6 h-6 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center"><i data-lucide="user" class="w-3.5 h-3.5"></i></div>`;
 
       return `
         <tr class="hover:bg-slate-50/70 transition-colors">
@@ -17828,7 +17898,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     google.script.run
       .withSuccessHandler(res => {
         if (res && res.success) {
-          showToast('success', '⚙️ บันทึกการตั้งค่า Footer และเว็บไซต์เรียบร้อยแล้ว');
+          showToast('success', 'บันทึกการตั้งค่า Footer และเว็บไซต์เรียบร้อยแล้ว');
           currentFooterConfig = payload;
           renderFooter(currentFooterConfig);
           loadAdminFooterForm();
@@ -17847,7 +17917,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
   }
 
   // ==========================================
-  // Social Promo Queue & Full-Screen Studio (Admin Only 👑)
+  // Social Promo Queue & Full-Screen Studio (Admin Only)
   // ==========================================
   const PROMO_QUEUE_KEY = 'quizsilo_promo_queue';
   const PROMO_WEBHOOK_KEY = 'quizsilo_make_webhook_url';
@@ -17868,7 +17938,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     }
     if (url) localStorage.setItem(PROMO_WEBHOOK_KEY, url);
     else localStorage.removeItem(PROMO_WEBHOOK_KEY);
-    if (!silent) showToast('success', url ? '🔗 บันทึก Make.com Webhook URL เรียบร้อยแล้ว' : 'ลบ Webhook URL แล้ว');
+    if (!silent) showToast('success', url ? 'บันทึก Make.com Webhook URL เรียบร้อยแล้ว' : 'ลบ Webhook URL แล้ว');
   }
 
   function renderOffscreenPromoCanvas(item) {
@@ -18020,12 +18090,12 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         }));
         savePromoQueue(mapped);
         renderAdminPromoTab(true);
-        if (statusBadge) statusBadge.textContent = `● ซิงก์ Cloud แล้ว (${mapped.length})`;
-        if (showFeedback) showToast('success', `☁️ ซิงก์คิวจาก Cloud สำเร็จ (${mapped.length} ข้อ)`);
+        if (statusBadge) statusBadge.textContent = `ซิงก์ Cloud แล้ว (${mapped.length})`;
+        if (showFeedback) showToast('success', `ซิงก์คิวจาก Cloud สำเร็จ (${mapped.length} ข้อ)`);
       }
     } catch (e) {
       console.warn('syncPromoQueueFromSupabase error:', e);
-      if (statusBadge) statusBadge.textContent = '● โหมดออฟไลน์ (Local)';
+      if (statusBadge) statusBadge.textContent = 'โหมดออฟไลน์ (Local)';
       if (showFeedback) showToast('error', 'ซิงก์ Cloud ไม่สำเร็จ: ' + (e.message || e));
     } finally {
       const curIcon = document.getElementById('admin-promo-refresh-icon');
@@ -18118,18 +18188,18 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     const choicePrompt = mode === 2 ? 'ก หรือ ข' : 'ก ข ค หรือ ง';
     const qText = item.questionText || '';
 
-    return `${qText}\n\n📚 หมวด: ${tag}\n👉 ${choicePrompt} คอมเมนต์คำตอบทิ้งไว้ด้านล่างได้เลยครับ 👇\n(เดี๋ยวมาเฉลยในอีก 15 นาทีนะครับ)\n\n#QuizSilo #เตรียมสอบ #แนวข้อสอบ`;
+    return `${qText}\n\nหมวด: ${tag}\n${choicePrompt} คอมเมนต์คำตอบทิ้งไว้ด้านล่างได้เลยครับ\n(เดี๋ยวมาเฉลยในอีก 15 นาทีนะครับ)\n\n#QuizSilo #เตรียมสอบ #แนวข้อสอบ`;
   }
 
   function generatePromoComment(item) {
     const ansThai = getThaiChoiceLetter(item.answer);
     const choiceText = getChoiceTextByAnswer(item);
     const directLink = `https://quizsilo-web.vercel.app/?quiz=${encodeURIComponent(item.batchId || '')}`;
-    const ansHeading = choiceText ? `เฉลยคือข้อ ${ansThai}. ${choiceText} ครับ! 💡` : `เฉลยคือข้อ ${ansThai} ครับ! 💡`;
-    const explText = item.explanation ? `\n📌 คำอธิบายเฉลย: ${item.explanation}\n` : '';
+    const ansHeading = choiceText ? `เฉลยคือข้อ ${ansThai}. ${choiceText} ครับ!` : `เฉลยคือข้อ ${ansThai} ครับ!`;
+    const explText = item.explanation ? `\nคำอธิบายเฉลย: ${item.explanation}\n` : '';
     const batchTitle = item.batchName || 'ชุดข้อสอบ';
 
-    return `${ansHeading}\n${explText}\n👉 ใครอยากลองฝึกจับเวลาเสมือนจริงกับข้อสอบชุดเต็ม "${batchTitle}"\nคลิกเข้าไปทำฟรีบนมือถือได้ที่นี่เลยครับ:\n${directLink}\n\n*หมายเหตุ: แนะนำกด 3 จุดมุมขวาบนเลือก "เปิดใน Chrome / Safari" เพื่อความเสถียรครับ`;
+    return `${ansHeading}\n${explText}\nใครอยากลองฝึกจับเวลาเสมือนจริงกับข้อสอบชุดเต็ม "${batchTitle}"\nคลิกเข้าไปทำฟรีบนมือถือได้ที่นี่เลยครับ:\n${directLink}\n\n*หมายเหตุ: แนะนำกด 3 จุดมุมขวาบนเลือก "เปิดใน Chrome / Safari" เพื่อความเสถียรครับ`;
   }
 
   function togglePromoQueueFromExam() {
@@ -18192,10 +18262,10 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
 
       Swal.fire({
         icon: 'success',
-        title: 'เพิ่มเข้าคิวเตรียมโปรโมทแล้ว! 📌',
+        title: 'เพิ่มเข้าคิวเตรียมโปรโมทแล้ว!',
         html: `ข้อที่ <b>${dispNo}</b> ถูกบันทึกลงในหน้า "โปรโมทข้อสอบ" ของ Admin เรียบร้อยแล้ว`,
         showCancelButton: true,
-        confirmButtonText: '🚀 เปิดสตูดิโอโปรโมท (Admin)',
+        confirmButtonText: 'เปิดสตูดิโอโปรโมท (Admin)',
         cancelButtonText: 'ทำข้อสอบต่อ',
         confirmButtonColor: '#4f46e5'
       }).then(res => {
@@ -18210,14 +18280,14 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       const isDone = pStatus.isPromoted;
       Swal.fire({
         icon: 'info',
-        title: isDone ? 'ข้อนี้โปรโมทแล้ว ✅' : 'ข้อนี้อยู่ในคิวเตรียมโปรโมท ⏳',
+        title: isDone ? 'ข้อนี้โปรโมทแล้ว' : 'ข้อนี้อยู่ในคิวเตรียมโปรโมท',
         html: isDone 
           ? `เคยโปรโมทไปแล้วเมื่อ <b>${pStatus.dateStr}</b>`
           : `ข้อนี้ถูกเตรียมไว้ในคิวโปรโมทแล้ว (เพิ่มเมื่อ <b>${pStatus.dateStr}</b>)`,
         showDenyButton: true,
         showCancelButton: true,
-        confirmButtonText: '🎨 เปิดสตูดิโอโปรโมท',
-        denyButtonText: '🗑️ ลบออกจากคิว',
+        confirmButtonText: 'เปิดสตูดิโอโปรโมท',
+        denyButtonText: 'ลบออกจากคิว',
         cancelButtonText: 'ปิด',
         confirmButtonColor: '#4f46e5',
         denyButtonColor: '#ef4444'
@@ -18298,10 +18368,10 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
 
       Swal.fire({
         icon: 'success',
-        title: 'เพิ่มเข้าคิวเตรียมโปรโมทแล้ว! 📌',
+        title: 'เพิ่มเข้าคิวเตรียมโปรโมทแล้ว!',
         html: `ข้อที่ <b>${dispNo}</b> ถูกบันทึกลงในหน้า "โปรโมทข้อสอบ" ของ Admin เรียบร้อยแล้ว`,
         showCancelButton: true,
-        confirmButtonText: '🚀 เปิดสตูดิโอโปรโมท (Admin)',
+        confirmButtonText: 'เปิดสตูดิโอโปรโมท (Admin)',
         cancelButtonText: 'ตรวจข้อสอบต่อ',
         confirmButtonColor: '#4f46e5'
       }).then(res => {
@@ -18315,14 +18385,14 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       const isDone = pStatus.isPromoted;
       Swal.fire({
         icon: 'info',
-        title: isDone ? 'ข้อนี้โปรโมทแล้ว ✅' : 'ข้อนี้อยู่ในคิวเตรียมโปรโมท ⏳',
+        title: isDone ? 'ข้อนี้โปรโมทแล้ว' : 'ข้อนี้อยู่ในคิวเตรียมโปรโมท',
         html: isDone 
           ? `เคยโปรโมทไปแล้วเมื่อ <b>${pStatus.dateStr}</b>`
           : `ข้อนี้ถูกเตรียมไว้ในคิวโปรโมทแล้ว (เพิ่มเมื่อ <b>${pStatus.dateStr}</b>)`,
         showDenyButton: true,
         showCancelButton: true,
-        confirmButtonText: '🎨 เปิดสตูดิโอโปรโมท',
-        denyButtonText: '🗑️ ลบออกจากคิว',
+        confirmButtonText: 'เปิดสตูดิโอโปรโมท',
+        denyButtonText: 'ลบออกจากคิว',
         cancelButtonText: 'ปิด',
         confirmButtonColor: '#4f46e5',
         denyButtonColor: '#ef4444'
@@ -18418,10 +18488,12 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         <tr>
           <td colspan="6" class="py-16 text-center text-slate-400">
             <div class="flex flex-col items-center justify-center space-y-2.5">
-              <span class="text-3xl">🎯</span>
+              <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-500 flex items-center justify-center">
+                <i data-lucide="target" class="w-6 h-6"></i>
+              </div>
               <div class="text-sm font-bold text-slate-600">ไม่มีรายการข้อสอบในคิวนี้</div>
               <p class="text-xs text-slate-400 max-w-sm">
-                กดปุ่ม <b>"📌 เตรียมโปรโมท"</b> จากหน้าห้องสอบ หรือหน้า Review & Edit เพื่อเก็บข้อสอบเด็ดๆ เข้ามาสร้างภาพในคิวนี้ครับ
+                กดปุ่ม <b>"เตรียมโปรโมท"</b> จากหน้าห้องสอบ หรือหน้า Review & Edit เพื่อเก็บข้อสอบเด็ดๆ เข้ามาสร้างภาพในคิวนี้ครับ
               </p>
             </div>
           </td>
@@ -18441,12 +18513,12 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         : '-';
 
       const statusBadge = item.isPromoted
-        ? `<span class="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-300">✅ สมบูรณ์</span>`
+        ? `<span class="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-300"><i data-lucide="check-circle-2" class="w-3 h-3"></i> สมบูรณ์</span>`
         : (item.status === 'waiting_comment'
-          ? `<span class="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1 rounded-full text-[10px] font-bold bg-sky-100 text-sky-900 border border-sky-300 animate-pulse">💬 โพสต์แล้วรอเฉลย</span>`
+          ? `<span class="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1 rounded-full text-[10px] font-bold bg-sky-100 text-sky-900 border border-sky-300 animate-pulse"><i data-lucide="message-circle" class="w-3 h-3"></i> โพสต์แล้วรอเฉลย</span>`
           : ((item.status === 'pending' || (item.status !== 'draft' && item.imageUrl))
-            ? `<span class="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-300">☁️ บันทึกลง Cloud แล้ว</span>`
-            : `<span class="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 animate-pulse">⏳ รอทำโปรโมท</span>`));
+            ? `<span class="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-300"><i data-lucide="cloud" class="w-3 h-3"></i> บันทึกลง Cloud แล้ว</span>`
+            : `<span class="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 animate-pulse"><i data-lucide="clock" class="w-3 h-3"></i> รอทำโปรโมท</span>`));
 
       const ansThai = getThaiChoiceLetter(item.answer);
       const isAnsA = ansThai === 'ก';
@@ -18544,7 +18616,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     if (!captionVal || captionVal.includes('วิธีจำแม่นๆ')) {
       captionVal = generatePromoCaption(item);
     }
-    if (!commentVal || commentVal.includes('📌 คำอธิบาย/ทริคช่วยจำ:')) {
+    if (!commentVal || commentVal.includes('คำอธิบาย/ทริคช่วยจำ:')) {
       commentVal = generatePromoComment(item);
     } else {
       const ansThai = getThaiChoiceLetter(item.answer);
@@ -18582,27 +18654,27 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     if (activeStudioItem.isPromoted) {
       if (badge) {
         badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-400 text-slate-950';
-        badge.textContent = `✅ สมบูรณ์ (${new Date(activeStudioItem.promotedAt).toLocaleDateString('th-TH')})`;
+        badge.textContent = `สมบูรณ์ (${new Date(activeStudioItem.promotedAt).toLocaleDateString('th-TH')})`;
       }
       if (label) label.textContent = 'เปลี่ยนเป็น: รอทำโปรโมท';
     } else if (activeStudioItem.status === 'waiting_comment') {
       if (badge) {
         badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-sky-400 text-slate-950';
-        badge.textContent = '💬 โพสต์แล้วรอเฉลย';
+        badge.textContent = 'โพสต์แล้วรอเฉลย';
       }
-      if (label) label.textContent = 'มาร์กเป็นสมบูรณ์ ✅';
+      if (label) label.textContent = 'มาร์กเป็นสมบูรณ์';
     } else if (activeStudioItem.status === 'pending') {
       if (badge) {
         badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-indigo-400 text-slate-950';
-        badge.textContent = '☁️ บันทึกลง Cloud แล้ว';
+        badge.textContent = 'บันทึกลง Cloud แล้ว';
       }
-      if (label) label.textContent = 'มาร์กเป็นสมบูรณ์ ✅';
+      if (label) label.textContent = 'มาร์กเป็นสมบูรณ์';
     } else {
       if (badge) {
         badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-400 text-slate-950';
-        badge.textContent = '⏳ รอทำโปรโมท';
+        badge.textContent = 'รอทำโปรโมท';
       }
-      if (label) label.textContent = 'มาร์กเป็นสมบูรณ์ ✅';
+      if (label) label.textContent = 'มาร์กเป็นสมบูรณ์';
     }
   }
 
@@ -18619,7 +18691,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     }
     upsertPromoItemToSupabase(activeStudioItem, document.getElementById('admin-promo-canvas'));
     updateAdminStudioStatusBadge();
-    showToast('info', activeStudioItem.isPromoted ? 'มาร์กข้อนี้ว่าโปรโมทแล้ว ✅' : 'เปลี่ยนสถานะเป็น: รอทำโปรโมท ⏳');
+    showToast('info', activeStudioItem.isPromoted ? 'มาร์กข้อนี้ว่าโปรโมทแล้ว' : 'เปลี่ยนสถานะเป็น: รอทำโปรโมท');
   }
 
   function handleAdminStudioThemeChange() {
@@ -18652,9 +18724,9 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     const capInput = document.getElementById('admin-studio-caption-input');
     if (capInput) {
       if (mode === 2) {
-        capInput.value = capInput.value.replace('👉 ก ข ค หรือ ง', '👉 ก หรือ ข');
+        capInput.value = capInput.value.replace('ก ข ค หรือ ง คอมเมนต์', 'ก หรือ ข คอมเมนต์');
       } else {
-        capInput.value = capInput.value.replace('👉 ก หรือ ข', '👉 ก ข ค หรือ ง');
+        capInput.value = capInput.value.replace('ก หรือ ข คอมเมนต์', 'ก ข ค หรือ ง คอมเมนต์');
       }
       activeStudioItem.customCaption = capInput.value;
     }
@@ -18682,7 +18754,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       if (lines[0] && lines[0].startsWith('เฉลยคือข้อ')) {
         const ansThai = getThaiChoiceLetter(activeStudioItem.answer);
         const choiceText = getChoiceTextByAnswer(activeStudioItem);
-        lines[0] = choiceText ? `เฉลยคือข้อ ${ansThai}. ${choiceText} ครับ! 💡` : `เฉลยคือข้อ ${ansThai} ครับ! 💡`;
+        lines[0] = choiceText ? `เฉลยคือข้อ ${ansThai}. ${choiceText} ครับ!` : `เฉลยคือข้อ ${ansThai} ครับ!`;
         commentInput.value = lines.join('\n');
         activeStudioItem.customComment = commentInput.value;
       }
@@ -18704,7 +18776,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       if (lines[0] && lines[0].startsWith('เฉลยคือข้อ')) {
         const ansThai = getThaiChoiceLetter(activeStudioItem.answer);
         const choiceText = getChoiceTextByAnswer(activeStudioItem);
-        lines[0] = choiceText ? `เฉลยคือข้อ ${ansThai}. ${choiceText} ครับ! 💡` : `เฉลยคือข้อ ${ansThai} ครับ! 💡`;
+        lines[0] = choiceText ? `เฉลยคือข้อ ${ansThai}. ${choiceText} ครับ!` : `เฉลยคือข้อ ${ansThai} ครับ!`;
         commentInput.value = lines.join('\n');
         activeStudioItem.customComment = commentInput.value;
       }
@@ -18781,12 +18853,12 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       savePromoQueue(queue);
     }
     const canvas = document.getElementById('admin-promo-canvas');
-    if (!silent) showToast('info', '☁️ กำลังอัปโหลดรูปและบันทึกลงคิว Cloud...');
+    if (!silent) showToast('info', 'กำลังอัปโหลดรูปและบันทึกลงคิว Cloud...');
     const res = await upsertPromoItemToSupabase(activeStudioItem, canvas);
     updateAdminStudioStatusBadge();
     if (!silent) {
       if (res.ok) {
-        showToast('success', '💾 บันทึก & อัปโหลดรูปขึ้นคิว Cloud เรียบร้อยแล้ว!');
+        showToast('success', 'บันทึก & อัปโหลดรูปขึ้นคิว Cloud เรียบร้อยแล้ว!');
       } else {
         showToast('warning', 'บันทึกในเครื่องแล้ว แต่ซิงก์ Cloud ไม่สำเร็จ: ' + (res.error || ''));
       }
@@ -18821,7 +18893,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     }
 
     Swal.fire({
-      title: '🚀 กำลังอัปโหลดรูปและส่งโพสต์ขึ้น Facebook...',
+      title: 'กำลังอัปโหลดรูปและส่งโพสต์ขึ้น Facebook...',
       html: '<p class="text-xs text-slate-500">ระบบกำลังเรนเดอร์รูป 1080x1350 -> ส่งเข้า Make.com -> โพสต์รูป + แคปชัน + คอมเมนต์เฉลย</p>',
       allowOutsideClick: false,
       didOpen: () => Swal.showLoading()
@@ -18870,7 +18942,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
 
       Swal.fire({
         icon: 'success',
-        title: 'ส่งโพสต์ขึ้น Facebook สำเร็จ! 🎉',
+        title: 'ส่งโพสต์ขึ้น Facebook สำเร็จ!',
         html: '<p class="text-xs text-slate-600">Make.com กำลังโพสต์รูป + แคปชัน + คอมเมนต์เฉลยลงเพจ <b>"แจกข้อสอบจนกว่าจะครบแสนข้อ"</b> ให้ทันทีครับ</p>',
         confirmButtonColor: '#4f46e5'
       });
@@ -18912,8 +18984,8 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
 
     Swal.fire({
       icon: 'success',
-      title: 'ดาวน์โหลดภาพสำเร็จ! 🎨',
-      html: 'บันทึกภาพขนาด 1080x1350 เรียบร้อยแล้ว พร้อมนำไปโพสต์ได้ทันที<br><br><span class="text-xs text-slate-500">ระบบได้บันทึกว่าข้อนี้ "โปรโมทแล้ว ✅" เรียบร้อยครับ</span>',
+      title: 'ดาวน์โหลดภาพสำเร็จ!',
+      html: 'บันทึกภาพขนาด 1080x1350 เรียบร้อยแล้ว พร้อมนำไปโพสต์ได้ทันที<br><br><span class="text-xs text-slate-500">ระบบได้บันทึกว่าข้อนี้ "โปรโมทแล้ว" เรียบร้อยครับ</span>',
       confirmButtonColor: '#4f46e5'
     });
   }
@@ -18922,7 +18994,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     saveAdminStudioEditsToQueue(true);
     const text = document.getElementById('admin-studio-caption-input')?.value || '';
     navigator.clipboard.writeText(text).then(() => {
-      showToast('success', '📋 คัดลอกแคปชั่นสำหรับโพสต์หลักเรียบร้อยแล้ว!');
+      showToast('success', 'คัดลอกแคปชั่นสำหรับโพสต์หลักเรียบร้อยแล้ว!');
     }).catch(() => {
       showToast('info', 'กรุณาก๊อปปี้ข้อความด้วยตนเอง');
     });
@@ -18943,7 +19015,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       updateAdminStudioStatusBadge();
     }
     navigator.clipboard.writeText(text).then(() => {
-      showToast('success', '📋 คัดลอกคอมเมนต์เฉลย + ลิงก์ตรงเรียบร้อยแล้ว!');
+      showToast('success', 'คัดลอกคอมเมนต์เฉลย + ลิงก์ตรงเรียบร้อยแล้ว!');
     }).catch(() => {
       showToast('info', 'กรุณาก๊อปปี้ข้อความด้วยตนเอง');
     });
@@ -18954,7 +19026,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
   // ==========================================
   const PROMO_THEMES = {
     'watercolor-sky': {
-      name: '1. ☁️ Watercolor Sky (สีน้ำฟ้าพาสเทล)',
+      name: '1. Watercolor Sky (สีน้ำฟ้าพาสเทล)',
       bgType: 'gradient',
       bgColors: ['#e0f2fe', '#bae6fd', '#f0f9ff'],
       cardBg: '#ffffff',
@@ -18968,7 +19040,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       fontFamily: "'Mali', 'Prompt', sans-serif"
     },
     'chalkboard': {
-      name: '2. 🏫 Vintage Chalkboard (กระดานดำวินเทจ / ชอล์ก)',
+      name: '2. Vintage Chalkboard (กระดานดำวินเทจ / ชอล์ก)',
       bgType: 'solid',
       bgColor: '#1e293b',
       cardBg: '#0f172a',
@@ -18982,7 +19054,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       fontFamily: "'Mali', 'Prompt', sans-serif"
     },
     'kraft-paper': {
-      name: '3. 📜 Warm Kraft Paper (กระดาษคราฟต์ถนอมสายตา)',
+      name: '3. Warm Kraft Paper (กระดาษคราฟต์ถนอมสายตา)',
       bgType: 'gradient',
       bgColors: ['#fef3c7', '#fde68a'],
       cardBg: '#fffbeb',
@@ -18996,7 +19068,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       fontFamily: "'Mali', 'Prompt', sans-serif"
     },
     'minimal-clean': {
-      name: '4. 🕊️ Minimal Clean (ขาว-เทา มินิมอลเรียบหรู)',
+      name: '4. Minimal Clean (ขาว-เทา มินิมอลเรียบหรู)',
       bgType: 'solid',
       bgColor: '#f8fafc',
       cardBg: '#ffffff',
@@ -19010,7 +19082,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       fontFamily: "'Prompt', sans-serif"
     },
     'navy-grid': {
-      name: '5. 📐 Navy Grid (สีกรมท่าลายตารางสถาปัตย์)',
+      name: '5. Navy Grid (สีกรมท่าลายตารางสถาปัตย์)',
       bgType: 'grid',
       bgColor: '#0f172a',
       gridColor: 'rgba(56, 189, 248, 0.15)',
@@ -19025,7 +19097,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       fontFamily: "'Prompt', sans-serif"
     },
     'pastel-sunset': {
-      name: '6. 🌅 Pastel Sunset (ส้มพีช-ชมพูพาสเทล สดใส)',
+      name: '6. Pastel Sunset (ส้มพีช-ชมพูพาสเทล สดใส)',
       bgType: 'gradient',
       bgColors: ['#ffedd5', '#fed7aa', '#fbcfe8'],
       cardBg: 'rgba(255, 255, 255, 0.96)',
@@ -19039,7 +19111,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       fontFamily: "'Mali', 'Prompt', sans-serif"
     },
     'yellow-postit': {
-      name: '7. 📌 Yellow Post-it (กระดาษโน้ตโพสต์อิทสีเหลือง)',
+      name: '7. Yellow Post-it (กระดาษโน้ตโพสต์อิทสีเหลือง)',
       bgType: 'gradient',
       bgColors: ['#f1f5f9', '#e2e8f0'],
       cardBg: '#fef08a',
@@ -19053,7 +19125,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       fontFamily: "'Mali', 'Prompt', sans-serif"
     },
     'royal-law': {
-      name: '8. ⚖️ Royal Law & Justice (กรมท่าเข้มตัดทอง ข้อสอบกฎหมาย)',
+      name: '8. Royal Law & Justice (กรมท่าเข้มตัดทอง ข้อสอบกฎหมาย)',
       bgType: 'gradient',
       bgColors: ['#020617', '#0f172a', '#1e1b4b'],
       cardBg: 'rgba(15, 23, 42, 0.96)',
@@ -19067,7 +19139,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       fontFamily: "'Prompt', sans-serif"
     },
     'mint-study': {
-      name: '9. 🌿 Mint Study (เขียวมิ้นต์พาสเทล สบายตา)',
+      name: '9. Mint Study (เขียวมิ้นต์พาสเทล สบายตา)',
       bgType: 'gradient',
       bgColors: ['#ecfdf5', '#d1fae5', '#a7f3d0'],
       cardBg: '#ffffff',
@@ -19081,7 +19153,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       fontFamily: "'Mali', 'Prompt', sans-serif"
     },
     'red-alert': {
-      name: '10. 🚨 Red Alert Trap (แดง-ขาว ดุดัน จุดลวงยอดฮิต)',
+      name: '10. Red Alert Trap (แดง-ขาว ดุดัน จุดลวงยอดฮิต)',
       bgType: 'gradient',
       bgColors: ['#fef2f2', '#fee2e2'],
       cardBg: '#ffffff',
@@ -19615,7 +19687,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       };
       const chk = o.slip_ai_result?._checks;
       const aiNote = chk
-        ? `ยอด:${chk.amountOk ? '✓' : '✗'} รับ:${chk.receiverOk ? '✓' : '✗'} โอน:${chk.senderOk ? '✓' : '?'}`
+        ? `ยอด:${chk.amountOk ? 'ผ่าน' : 'ไม่ผ่าน'} รับ:${chk.receiverOk ? 'ผ่าน' : 'ไม่ผ่าน'} โอน:${chk.senderOk ? 'ผ่าน' : '?'}`
         : (o.verified_by ? `โดย ${o.verified_by}` : '');
 
       const slipBtn = o.slip_image_path
@@ -19994,7 +20066,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         btn.classList.add('hidden');
         btn.classList.remove('inline-flex');
       }
-      showToast('success', '🎉 ติดตั้งแอป QuizSilo ลงหน้าจอโฮมเรียบร้อยแล้ว!');
+      showToast('success', 'ติดตั้งแอป QuizSilo ลงหน้าจอโฮมเรียบร้อยแล้ว!');
     });
   })();
 
@@ -20021,10 +20093,10 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     const isIos = /iphone|ipad|ipod/i.test(window.navigator.userAgent || '');
     if (isIos) {
       Swal.fire({
-        title: '📲 ติดตั้ง QuizSilo บน iPhone / iPad',
+        title: 'ติดตั้ง QuizSilo บน iPhone / iPad',
         html: `
           <div class="text-left text-xs sm:text-sm text-slate-600 space-y-2.5 leading-relaxed">
-            <p>1. แตะปุ่ม <b>แชร์ (Share ⬆️)</b> ที่แถบเมนูด้านล่างของ Safari</p>
+            <p>1. แตะปุ่ม <b>แชร์ (Share)</b> ที่แถบเมนูด้านล่างของ Safari</p>
             <p>2. เลื่อนลงแล้วเลือก <b>"เพิ่มไปยังหน้าจอโฮม" (Add to Home Screen)</b></p>
             <p>3. กด <b>เพิ่ม (Add)</b> มุมขวาบน ก็จะได้ไอคอนแอป QuizSilo เต็มจอเลยครับ!</p>
           </div>
@@ -20034,8 +20106,8 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       });
     } else {
       Swal.fire({
-        title: '📲 ติดตั้ง QuizSilo เป็นแอป',
-        html: '<p class="text-xs sm:text-sm text-slate-600">กดเมนู <b>⋮</b> (มุมขวาบนของเบราว์เซอร์) แล้วเลือก <b>"ติดตั้งแอป"</b> หรือ <b>"เพิ่มลงในหน้าจอหลัก (Add to Home screen)"</b> ได้เลยครับ</p>',
+        title: 'ติดตั้ง QuizSilo เป็นแอป',
+        html: '<p class="text-xs sm:text-sm text-slate-600">กดเมนู <b>จุดสามจุด</b> (มุมขวาบนของเบราว์เซอร์) แล้วเลือก <b>"ติดตั้งแอป"</b> หรือ <b>"เพิ่มลงในหน้าจอหลัก (Add to Home screen)"</b> ได้เลยครับ</p>',
         confirmButtonText: 'รับทราบ',
         confirmButtonColor: '#4f46e5'
       });
@@ -20073,7 +20145,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
   function syncReviewQuestionImagePreview(idx, textVal) {
     const parsed = parseQuestionRichContent(textVal);
     const hasImg = parsed.imageUrls.length > 0;
-    const needsImg = String(textVal || '').includes('[🖼️') && !hasImg;
+    const needsImg = /\[(?:\u{1F5BC}\uFE0F?|IMG_NEEDED:)/u.test(String(textVal || '')) && !hasImg;
     const prevBox = document.getElementById(`review-q-img-preview-${idx}`);
     const remBtn = document.getElementById(`btn-remove-review-img-${idx}`);
     const applyBtn = document.getElementById(`btn-apply-review-img-${idx}`);
@@ -20112,7 +20184,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
 
     const needsImgAt = (i) => {
       const txt = getReviewQuestionTextAt(i);
-      return String(txt || '').includes('[🖼️') && parseQuestionRichContent(txt).imageUrls.length === 0;
+      return /\[(?:\u{1F5BC}\uFE0F?|IMG_NEEDED:)/u.test(String(txt || '')) && parseQuestionRichContent(txt).imageUrls.length === 0;
     };
 
     let start = anchorIdx;
@@ -20160,7 +20232,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       const wrap = document.querySelector(`[data-review-q-wrap="${i}"]`);
       const ta = wrap ? wrap.querySelector('.review-q-text') : null;
       if (ta) {
-        let val = ta.value.replace(/\[IMG:https?:\/\/[^\]\s]+\]\s*/g, '').replace(/\[🖼️[^\]]*\]\s*/g, '');
+        let val = ta.value.replace(/\[IMG:https?:\/\/[^\]\s]+\]\s*/g, '').replace(/\[(?:\u{1F5BC}\uFE0F?[^\]]*|IMG_NEEDED:[^\]]*)\]\s*/gu, '');
         ta.value = `[IMG:${url}]\n` + val;
         if (typeof currentQuestions !== 'undefined' && currentQuestions && currentQuestions[i]) {
           currentQuestions[i].text = ta.value;
@@ -20190,7 +20262,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
             <img src="${escapeHtml(url)}" class="max-h-36 w-auto rounded-lg object-contain">
           </div>
           ${isAutoPrompt && suggested.indices.length > 1
-            ? `<div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs leading-relaxed">💡 ระบบพบข้อที่ติดกัน (<b>ข้อ ${escapeHtml(suggested.rangeStr)}</b>) ต้องการรูปภาพประกอบเหมือนกัน กดยืนยันเพื่อนำรูปนี้ไปใช้ร่วมกันได้เลย</div>`
+            ? `<div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs leading-relaxed">ระบบพบข้อที่ติดกัน (<b>ข้อ ${escapeHtml(suggested.rangeStr)}</b>) ต้องการรูปภาพประกอบเหมือนกัน กดยืนยันเพื่อนำรูปนี้ไปใช้ร่วมกันได้เลย</div>`
             : `<div class="text-xs text-slate-600">ระบุเลขข้อหรือช่วงข้อที่ต้องการใช้รูปนี้ร่วมกัน (เช่น <code class="px-1 py-0.5 bg-slate-100 rounded">16-20</code> หรือ <code class="px-1 py-0.5 bg-slate-100 rounded">16,18,19</code>)</div>`
           }
           <div>
@@ -20236,7 +20308,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     const wrap = document.querySelector(`[data-review-q-wrap="${idx}"]`);
     const ta = wrap ? wrap.querySelector('.review-q-text') : null;
     if (ta) {
-      let val = ta.value.replace(/\[IMG:https?:\/\/[^\]\s]+\]\s*/g, '').replace(/\[🖼️[^\]]*\]\s*/g, '');
+      let val = ta.value.replace(/\[IMG:https?:\/\/[^\]\s]+\]\s*/g, '').replace(/\[(?:\u{1F5BC}\uFE0F?[^\]]*|IMG_NEEDED:[^\]]*)\]\s*/gu, '');
       ta.value = `[IMG:${url}]\n` + val;
       if (typeof currentQuestions !== 'undefined' && currentQuestions && currentQuestions[idx]) {
         currentQuestions[idx].text = ta.value;
@@ -20254,7 +20326,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     const wrap = document.querySelector(`[data-review-q-wrap="${idx}"]`);
     const ta = wrap ? wrap.querySelector('.review-q-text') : null;
     if (ta) {
-      ta.value = ta.value.replace(/\[IMG:https?:\/\/[^\]\s]+\]\s*/g, '').replace(/\[🖼️[^\]]*\]\s*/g, '');
+      ta.value = ta.value.replace(/\[IMG:https?:\/\/[^\]\s]+\]\s*/g, '').replace(/\[(?:\u{1F5BC}\uFE0F?[^\]]*|IMG_NEEDED:[^\]]*)\]\s*/gu, '');
       if (typeof currentQuestions !== 'undefined' && currentQuestions && currentQuestions[idx]) {
         currentQuestions[idx].text = ta.value;
       }
@@ -20291,7 +20363,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     }
     const mediaEls = [...zoomTarget.querySelectorAll('canvas, img')].filter(el => el.offsetWidth > 0 && el.offsetHeight > 0);
     if (mediaEls.length === 0) {
-      Swal.fire('ยังไม่มีภาพให้ครอป', 'กรุณารอให้ไฟล์ต้นฉบับโหลดเสร็จ หรือใช้ปุ่ม "🖼️ อัปโหลดรูป" แทน', 'info');
+      Swal.fire('ยังไม่มีภาพให้ครอป', 'กรุณารอให้ไฟล์ต้นฉบับโหลดเสร็จ หรือใช้ปุ่ม "อัปโหลดรูป" แทน', 'info');
       return;
     }
 
@@ -20306,7 +20378,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
 
     const banner = document.createElement('div');
     banner.style.cssText = 'position:absolute; top:8px; left:50%; transform:translateX(-50%); background:#1e1b4b; color:#fff; padding:6px 12px; border-radius:999px; font-size:12px; font-weight:700; display:flex; align-items:center; gap:8px; box-shadow:0 4px 12px rgba(0,0,0,0.3); white-space:nowrap; z-index:2;';
-    banner.innerHTML = `<span>✂️ ลากกรอบครอบรูปสำหรับข้อที่ ${idx + 1}</span><button type="button" id="btn-cancel-review-crop" style="background:#ef4444; color:#fff; border:none; border-radius:999px; padding:2px 8px; font-size:11px; cursor:pointer;">ยกเลิก</button>`;
+    banner.innerHTML = `<i data-lucide="scissors" class="w-3.5 h-3.5"></i><span>ลากกรอบครอบรูปสำหรับข้อที่ ${idx + 1}</span><button type="button" id="btn-cancel-review-crop" style="background:#ef4444; color:#fff; border:none; border-radius:999px; padding:2px 8px; font-size:11px; cursor:pointer;">ยกเลิก</button>`;
     overlay.appendChild(banner);
 
     const selBox = document.createElement('div');
@@ -20314,6 +20386,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     overlay.appendChild(selBox);
 
     document.body.appendChild(overlay);
+    if (window.lucide) lucide.createIcons();
 
     let startX = 0, startY = 0, dragging = false;
     const cleanup = () => {
@@ -20716,6 +20789,12 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
   function setAppWorldMode(mode) {
     const clean = mode === 'tutor' ? 'tutor' : 'public';
     _appWorldModeOverride = clean;
+    if (clean === 'public') {
+      _pendingTutorUploadRoomId = '';
+      if (typeof uploadTutorTargetRoomId !== 'undefined') {
+        try { uploadTutorTargetRoomId = ''; } catch {}
+      }
+    }
     try { sessionStorage.setItem('quizsilo_app_mode', clean); } catch {}
     applyWorldTheme(clean);
     if (typeof switchPage === 'function') {
@@ -20828,13 +20907,11 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       if (sDa) sDa.className = curPage === 'dashboard' ? actCls : inactCls;
     }
 
-    // Sync Upload page visibility controls: in Tutor Mode, force Staging-only (hide visibility & room checkboxes, show Back to Tutor Panel)
+    // Sync Upload page visibility controls: in Tutor Mode, force Staging-only (hide room checkboxes, show Back to Tutor Panel)
     const upBackBar = document.getElementById('upload-tutor-back-bar');
-    const upVisWrap = document.getElementById('upload-visibility-wrap');
     const upRoomsWrap = document.getElementById('upload-tutor-rooms-wrap');
     const isTutorUpload = world === 'tutor';
     if (upBackBar) upBackBar.classList.toggle('hidden', !isTutorUpload);
-    if (upVisWrap) upVisWrap.classList.toggle('hidden', isTutorUpload);
     if (upRoomsWrap && isTutorUpload) upRoomsWrap.classList.add('hidden');
 
     // Keep context-aware sidebar synced immediately
@@ -21171,21 +21248,24 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
   function renderUploadTutorRoomsSelector() {
     const wrap = document.getElementById('upload-tutor-rooms-wrap');
     const list = document.getElementById('upload-tutor-rooms-list');
-    const visWrap = document.getElementById('upload-visibility-wrap');
     const backBar = document.getElementById('upload-tutor-back-bar');
     const catSelect = document.getElementById('upload-category');
     const catLabel = document.getElementById('upload-category-label');
     const customCatBox = document.getElementById('upload-custom-category-box');
     const majorBox = document.getElementById('upload-major-box');
-    const isTutorMode = getActiveAppMode() === 'tutor';
+    const isTutorMode = typeof getUserWorldMode === 'function'
+      ? getUserWorldMode(typeof currentUserProfile !== 'undefined' ? currentUserProfile : null) === 'tutor'
+      : getActiveAppMode() === 'tutor';
 
     if (backBar) backBar.classList.toggle('hidden', !isTutorMode);
-    if (visWrap) visWrap.classList.toggle('hidden', isTutorMode);
     if (wrap) wrap.classList.add('hidden');
     if (list) list.innerHTML = '';
 
     if (catSelect) {
       if (isTutorMode) {
+        if (catSelect.value !== 'OTHER') {
+          catSelect.dataset.tutorAutoOther = '1';
+        }
         catSelect.value = 'OTHER';
         catSelect.classList.add('hidden');
         if (customCatBox) customCatBox.classList.remove('hidden');
@@ -21193,6 +21273,13 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         if (catLabel) catLabel.textContent = 'หมวดหมู่ / ชื่อวิชา (ตั้งเอง — ปิด Auto Cat/Sub-cat)';
       } else {
         catSelect.classList.remove('hidden');
+        if (catSelect.dataset.tutorAutoOther === '1') {
+          const firstNonOther = Array.from(catSelect.options || []).find(o => o.value !== 'OTHER');
+          catSelect.value = firstNonOther ? firstNonOther.value : 'AUTO_AI';
+          delete catSelect.dataset.tutorAutoOther;
+          if (customCatBox) customCatBox.classList.add('hidden');
+          if (majorBox) majorBox.classList.toggle('hidden', catSelect.value !== 'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)');
+        }
         if (catLabel) catLabel.textContent = 'หมวดหมู่ข้อสอบ';
       }
     }
@@ -21310,14 +21397,10 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     _pendingTutorUploadRoomId = targetRoom ? targetRoom.id : (_activeTutorRoomId || '');
     if (typeof switchPage === 'function') switchPage('upload');
     setTimeout(() => {
-      const vis = document.getElementById('upload-visibility');
-      if (vis) {
-        vis.value = 'tutor_code';
-        vis.dataset.userTouched = '1';
-      }
       const cat = document.getElementById('upload-category');
       if (cat && cat.value === 'AUTO_AI') {
         cat.value = 'OTHER';
+        cat.dataset.tutorAutoOther = '1';
         cat.dispatchEvent(new Event('change'));
       }
       const targetTxt = document.getElementById('upload-tutor-target-room-text');

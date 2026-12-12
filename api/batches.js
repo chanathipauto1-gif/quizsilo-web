@@ -222,7 +222,7 @@ async function handleAttempts(req, res) {
       if (!existing || (Number(a.percent || 0) > (existing._rawPercent || 0))) {
         batchMap[a.batch_id][a.user_id] = {
           name: p?.nickname || p?.display_name || 'ผู้ใช้',
-          avatar: p?.avatar || '👤',
+          avatar: p?.avatar || '',
           percent: scorePct,
           scoreText: scoreTxt,
           _rawPercent: Number(a.percent || 0)
@@ -483,7 +483,7 @@ async function handleReviewSave(req, res, body) {
     if (isBatchAllVerified) {
       try {
         const uName = userProfile?.nickname || userProfile?.name || 'ผู้ตรวจทาน';
-        const uAvatar = userProfile?.avatar || '👤';
+        const uAvatar = userProfile?.avatar || '';
         const uRole = userProfile?.role || 'member';
 
         try {
@@ -579,7 +579,7 @@ async function handleDelete(req, res, body) {
 
     try {
       const uName = userProfile?.nickname || userProfile?.name || 'ผู้ใช้';
-      const uAvatar = userProfile?.avatar || '👤';
+      const uAvatar = userProfile?.avatar || '';
       const uRole = userProfile?.role || 'member';
       const logPayload = {
         action: 'DELETE_BATCH',
@@ -1629,7 +1629,7 @@ async function handleBatchAnalytics(req, res) {
       students.push({
         userId: stId,
         name: prof?.nickname || prof?.display_name || 'นักเรียน',
-        avatar: prof?.avatar || '👤',
+        avatar: prof?.avatar || '',
         score: Number(att.score || 0),
         totalQuestions: Number(att.total_questions || 0),
         percent: Math.round(pct * 10) / 10,

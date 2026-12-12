@@ -152,7 +152,7 @@
             <div>
               <div class="flex items-center gap-1.5">
                 <span id="brand-logo-text" class="text-base sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight">QuizSilo</span>
-                <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 13.12.02.08</span>
+                <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 13.12.02.57</span>
               </div>
               <span id="brand-logo-sub" class="hidden sm:block text-[10px] text-slate-400 dark:text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
             </div>
@@ -189,7 +189,7 @@
             <div id="nav-user-pill-wrap" class="hidden relative">
               <button id="btn-navbar-profile" onclick="toggleProfileDropdown(event)" class="flex items-center gap-1.5 sm:gap-2 px-1.5 sm:px-3 py-1 sm:py-1.5 bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-full shadow-xs transition-all cursor-pointer">
                 <img id="nav-user-avatar-img" src="" class="w-5 h-5 sm:w-6 sm:h-6 rounded-full border border-indigo-200 object-cover hidden" alt="Avatar">
-                <span id="nav-user-avatar-fallback" class="text-xs sm:text-sm">👤</span>
+                <span id="nav-user-avatar-fallback" class="inline-flex items-center justify-center text-slate-600 dark:text-slate-300"><i data-lucide="user" class="w-4 h-4 sm:w-5 sm:h-5"></i></span>
                 <span id="nav-user-name" class="text-[11px] sm:text-sm font-bold text-slate-800 dark:text-slate-100 max-w-[54px] sm:max-w-[130px] truncate">ผู้ใช้งาน</span>
                 <i data-lucide="chevron-down" class="w-3 h-3 sm:w-3.5 sm:h-3.5 text-slate-400 shrink-0"></i>
               </button>
@@ -198,7 +198,7 @@
               <div id="profile-dropdown-menu" class="hidden absolute right-0 mt-2 w-64 max-h-[82vh] overflow-y-auto bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 py-1.5 z-50 animate-in fade-in zoom-in-95 duration-150">
                 <div class="px-3.5 py-2.5 border-b border-slate-100 flex items-center gap-2.5">
                   <img id="dropdown-user-avatar-img" src="" class="w-9 h-9 rounded-full border border-indigo-200 object-cover hidden" alt="Avatar">
-                  <span id="dropdown-user-avatar-fallback" class="text-2xl p-1 bg-slate-50 rounded-xl">👤</span>
+                  <span id="dropdown-user-avatar-fallback" class="w-9 h-9 inline-flex items-center justify-center bg-slate-100 text-slate-600 rounded-xl shrink-0"><i data-lucide="user" class="w-5 h-5"></i></span>
                   <div class="min-w-0">
                     <div id="dropdown-user-name" class="font-extrabold text-xs text-slate-800 truncate">ผู้ใช้งาน</div>
                     <div id="dropdown-user-email" class="text-[10px] text-slate-400 truncate">user@gmail.com</div>
@@ -395,7 +395,7 @@
     <div class="p-3.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/80">
       <div class="p-3 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700 space-y-2 shadow-2xs">
         <div class="flex items-center justify-between gap-2">
-          <span id="sidebar-tier-badge" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold border bg-brand-50 text-brand-700 border-brand-200 truncate">🎓 สมาชิกฟรี</span>
+          <span id="sidebar-tier-badge" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold border bg-brand-50 text-brand-700 border-brand-200 truncate">สมาชิกฟรี</span>
         </div>
         <div id="sidebar-tier-summary" class="text-[11px] font-semibold text-slate-600 dark:text-slate-300 leading-snug">
           ทำฟรี 50 ข้อ/วัน • AI ฟรี 30 ข้อ/วัน
@@ -426,7 +426,7 @@
         <div class="flex items-center gap-3 sm:gap-4 relative z-10">
           <div id="dash-hero-avatar-wrap" class="w-11 h-11 sm:w-14 sm:h-14 bg-white/15 backdrop-blur-md rounded-xl sm:rounded-2xl flex items-center justify-center border border-white/35 shadow-inner shrink-0 overflow-hidden transition-transform duration-200 hover:scale-105">
             <img id="dash-hero-avatar-img" src="" class="w-full h-full object-cover hidden" alt="Avatar">
-            <span id="dash-hero-avatar-fallback" class="text-lg sm:text-2xl">👤</span>
+            <span id="dash-hero-avatar-fallback" class="inline-flex items-center justify-center text-white"><i data-lucide="user" class="w-6 h-6 sm:w-7 sm:h-7"></i></span>
           </div>
           <div class="min-w-0 flex-1">
             <div class="flex items-center justify-between gap-2">
@@ -492,13 +492,13 @@
       <div class="flex items-start gap-3 sm:gap-3.5 min-w-0 w-full flex-1 overflow-hidden">
         <!-- Visual Box: Square Image or Preset Icon -->
         <div id="announcement-visual-box" class="w-12 h-12 sm:w-14 sm:h-14 md:w-16 md:h-16 rounded-2xl bg-gradient-to-tr from-brand-600 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-brand-500/20 overflow-hidden cursor-pointer" onclick="openAnnouncementImageModal()">
-          <span id="announcement-icon-el" class="text-2xl sm:text-3xl">📢</span>
+          <span id="announcement-icon-el" class="inline-flex items-center justify-center"><i data-lucide="megaphone" class="w-6 h-6 sm:w-7 sm:h-7"></i></span>
           <img id="announcement-img-el" src="" alt="announcement" class="hidden w-full h-full object-cover">
         </div>
         <div class="min-w-0 flex-1 overflow-hidden">
           <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
             <span id="announcement-tag-el" class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-brand-100 text-brand-800 border border-brand-300 flex items-center gap-1">
-              <span>📢 ประกาศจากแอดมิน</span>
+              <i data-lucide="megaphone" class="w-3 h-3"></i><span>ประกาศจากแอดมิน</span>
             </span>
             <span id="announcement-date-el" class="text-[10px] text-slate-400 font-mono"></span>
           </div>
@@ -604,12 +604,12 @@
         <div class="flex items-center bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 shrink-0">
           <i data-lucide="arrow-up-down" class="w-3.5 h-3.5 text-slate-400 mr-1.5 shrink-0"></i>
           <select id="sort-by" onchange="filterBatches()" class="bg-transparent text-xs sm:text-sm text-slate-700 font-medium focus:outline-none cursor-pointer">
-            <option value="UPLOAD_DESC">🕒 อัปโหลดล่าสุด (ใหม่ ➔ เก่า)</option>
-            <option value="RATING_DESC">⭐ คะแนนรีวิวสูงสุด</option>
-            <option value="UPLOAD_ASC">🕒 อัปโหลดเก่าสุด (เก่า ➔ ใหม่)</option>
-            <option value="NAME_ASC">🔤 ชื่อชุด ก-ฮ / A-Z</option>
-            <option value="NAME_DESC">🔤 ชื่อชุด ฮ-ก / Z-A</option>
-            <option value="OWNER_ASC">👤 เจ้าของชุด (ก-ฮ)</option>
+            <option value="UPLOAD_DESC">อัปโหลดล่าสุด (ใหม่ -> เก่า)</option>
+            <option value="RATING_DESC">คะแนนรีวิวสูงสุด</option>
+            <option value="UPLOAD_ASC">อัปโหลดเก่าสุด (เก่า -> ใหม่)</option>
+            <option value="NAME_ASC">ชื่อชุด ก-ฮ / A-Z</option>
+            <option value="NAME_DESC">ชื่อชุด ฮ-ก / Z-A</option>
+            <option value="OWNER_ASC">เจ้าของชุด (ก-ฮ)</option>
           </select>
         </div>
       </div>
@@ -1037,7 +1037,7 @@
         <div class="p-4 rounded-2xl bg-gradient-to-br from-emerald-50/70 to-teal-50/40 border border-emerald-200/80 space-y-3">
           <div class="flex items-center gap-2 font-black text-emerald-800 text-xs sm:text-sm">
             <i data-lucide="check-circle" class="w-4 h-4 text-emerald-600 shrink-0"></i>
-            <span>รูปแบบที่ AI สกัดได้ดีเยี่ยม (แนะนำ ✅)</span>
+            <span>รูปแบบที่ AI สกัดได้ดีเยี่ยม (แนะนำ)</span>
           </div>
           <ul class="space-y-2 text-xs text-slate-700 leading-relaxed">
             <li class="flex items-start gap-2">
@@ -1065,7 +1065,7 @@
         <div class="p-4 rounded-2xl bg-gradient-to-br from-rose-50/70 to-amber-50/40 border border-rose-200/80 space-y-3">
           <div class="flex items-center gap-2 font-black text-rose-800 text-xs sm:text-sm">
             <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-600 shrink-0"></i>
-            <span>รูปแบบที่ AI ไม่มั่นใจ / เสี่ยงผิดพลาด (⚠️)</span>
+            <span>รูปแบบที่ AI ไม่มั่นใจ / เสี่ยงผิดพลาด</span>
           </div>
           <ul class="space-y-2 text-xs text-slate-700 leading-relaxed">
             <li class="flex items-start gap-2">
@@ -1102,7 +1102,7 @@
           <i data-lucide="shield-check" class="w-4 h-4"></i>
         </div>
         <p class="text-slate-700 leading-relaxed">
-          <b class="text-brand-900">ข้อสังเกตเรื่องความยั่งยืน:</b> ข้อสอบที่สกัดผ่าน AI อาจมีข้อผิดพลาดได้เสมอ เพื่อความถูกต้องและยั่งยืนของคลังข้อสอบ ขอความร่วมมือผู้ใช้งานทุกท่านช่วยกันตรวจสอบและตรวจทานเฉลยในหน้า <b>Review & Edit</b> ก่อนนำไปใช้งานครับ 🙏
+          <b class="text-brand-900">ข้อสังเกตเรื่องความยั่งยืน:</b> ข้อสอบที่สกัดผ่าน AI อาจมีข้อผิดพลาดได้เสมอ เพื่อความถูกต้องและยั่งยืนของคลังข้อสอบ ขอความร่วมมือผู้ใช้งานทุกท่านช่วยกันตรวจสอบและตรวจทานเฉลยในหน้า <b>Review & Edit</b> ก่อนนำไปใช้งานครับ
         </p>
       </div>
     </div>
@@ -1111,21 +1111,21 @@
   <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
     
     <!-- Upload Card (Left) -->
-    <div class="lg:col-span-5 min-w-0 bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/90 shadow-xs space-y-5">
-      <div class="border-b border-slate-100 pb-4">
+    <div class="lg:col-span-5 min-w-0 bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/90 shadow-xs flex flex-col gap-3.5 sm:gap-4">
+      <div class="border-b border-slate-100 pb-3">
         <h2 class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2">
           <i data-lucide="file-up" class="w-5 h-5 text-brand-600"></i>
           อัปโหลดไฟล์ข้อสอบให้ AI ช่วยสกัดโจทย์
         </h2>
-        <p class="text-xs text-slate-500 mt-1 leading-relaxed">
-          เปลี่ยนเอกสารหรือภาพถ่ายข้อสอบ ให้กลายเป็นโจทย์พร้อมฝึกทำทันที
+        <p class="text-xs text-slate-500 mt-0.5 leading-snug whitespace-nowrap">
+          แปลงไฟล์หรือภาพข้อสอบเป็นโจทย์ฝึกทำทันที
         </p>
       </div>
 
       <!-- Guest Upgrade Banner on Upload Page -->
       <div id="upload-guest-lock-banner" class="hidden p-4 rounded-2xl bg-gradient-to-r from-amber-50 via-orange-50 to-amber-50 border-2 border-amber-300 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-lg shrink-0">✨</div>
+          <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0"><i data-lucide="sparkles" class="w-5 h-5"></i></div>
           <div>
             <div class="font-extrabold text-amber-950 text-xs sm:text-sm">ฟีเจอร์แปลงข้อสอบด้วย AI สงวนสิทธิ์สำหรับสมาชิก</div>
             <div class="text-[11px] text-amber-800 font-medium mt-0.5">เข้าสู่ระบบด้วย Google ฟรี 100% ใน 1 คลิก เพื่อรับโควต้าอัปโหลด <b>2 ไฟล์ (100 ข้อ)</b> ทันที</div>
@@ -1161,21 +1161,21 @@
       <div id="upload-category-field-wrap">
         <label id="upload-category-label" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">หมวดหมู่ข้อสอบ</label>
         <select id="upload-category" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all font-medium">
-          <option value="AUTO_AI">✨ ให้ AI วิเคราะห์และจัดหมวดหมู่อัตโนมัติ (แนะนำ)</option>
+          <option value="AUTO_AI">ให้ AI วิเคราะห์และจัดหมวดหมู่อัตโนมัติ (แนะนำ)</option>
           
-          <optgroup label="── 🔴 ภาค ก: ความรู้ความสามารถทั่วไป ──">
+          <optgroup label="── ภาค ก: ความรู้ความสามารถทั่วไป ──">
             <option value="ความสามารถในการคิดวิเคราะห์">ความสามารถในการคิดวิเคราะห์ (ภาษา / นามธรรม / ปริมาณ)</option>
             <option value="ทักษะภาษาอังกฤษ">ทักษะภาษาอังกฤษ (Conversation / Grammar / Vocab / Reading)</option>
             <option value="ความรู้และลักษณะการเป็นข้าราชการที่ดี">ความรู้และลักษณะการเป็นข้าราชการที่ดี</option>
           </optgroup>
 
-          <optgroup label="── 🔵 ภาค ข: มาตรฐานความรู้และประสบการณ์วิชาชีพ ──">
+          <optgroup label="── ภาค ข: มาตรฐานความรู้และประสบการณ์วิชาชีพ ──">
             <option value="มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน">มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน (วิชาการศึกษา)</option>
             <option value="ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา">ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา</option>
             <option value="มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)">มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)</option>
           </optgroup>
 
-          <optgroup label="── 🟣 ข้อสอบรวม / จำลองสอบเสมือนจริง ──">
+          <optgroup label="── ข้อสอบรวม / จำลองสอบเสมือนจริง ──">
             <option value="ข้อสอบรวมหลายหมวด">ข้อสอบรวมหลายหมวด (ฉบับเต็ม / Mock Exam)</option>
           </optgroup>
 
@@ -1191,7 +1191,7 @@
         <div id="upload-major-box" class="hidden mt-2.5">
           <label class="block text-[11px] font-bold text-indigo-700 mb-1">ระบุวิชาเอก (เพื่อแยกสาระย่อยให้แม่นยำ)</label>
           <select id="upload-major-select" class="w-full px-3.5 py-2 bg-indigo-50/50 border border-indigo-200 rounded-xl text-xs sm:text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all font-medium">
-            <option value="">✨ ให้ AI วิเคราะห์วิชาเอกและสาระย่อยอัตโนมัติ</option>
+            <option value="">ให้ AI วิเคราะห์วิชาเอกและสาระย่อยอัตโนมัติ</option>
             <option value="ประถมศึกษา">วิชาเอกประถมศึกษา (7 สาระย่อย)</option>
             <option value="ภาษาไทย">วิชาเอกภาษาไทย (4 สาระย่อย)</option>
             <option value="คณิตศาสตร์">วิชาเอกคณิตศาสตร์ (5 สาระย่อย)</option>
@@ -1202,17 +1202,6 @@
             <option value="อื่นๆ">วิชาเอกอื่นๆ</option>
           </select>
         </div>
-      </div>
-
-      <!-- สิทธิ์การมองเห็นชุดข้อสอบ (Private / Tutor Studio / Public for Admin) -->
-      <div id="upload-visibility-wrap">
-        <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">ปลายทางการบันทึกข้อสอบ</label>
-        <select id="upload-visibility" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all font-medium">
-          <option value="tutor_code">บันทึกไปที่ห้องหลัก Tutor Studio (นักเรียนจะยังไม่เห็นจนกว่าจะ Review &amp; Edit)</option>
-          <option value="private">ส่วนตัว (เห็นและทำข้อสอบได้เฉพาะฉัน — ไม่ปนคลังกลาง)</option>
-          <option value="public" id="upload-vis-opt-public" class="hidden">คลังข้อสอบกลาง (Public — เฉพาะ Admin)</option>
-        </select>
-        <p id="upload-visibility-hint" class="text-[11px] text-slate-500 mt-1">ข้อสอบที่อัปโหลดเข้า Tutor Studio จะถูกซ่อนจากนักเรียนจนกว่าคุณจะตรวจสอบและบันทึกในหน้า Review &amp; Edit</p>
       </div>
 
       <!-- เลือกห้องเรียนของติวเตอร์ (แสดงเฉพาะ Tutor ที่มีห้อง) -->
@@ -1320,7 +1309,7 @@
       <div class="p-3 sm:p-5 border-b border-slate-100 dark:border-slate-800">
         <div class="flex items-start justify-between gap-1.5 min-w-0">
           <h2 id="exam-batch-title" class="font-bold text-slate-800 dark:text-slate-100 text-sm sm:text-base leading-snug break-words min-w-0 flex-1 line-clamp-2 md:line-clamp-none">ชื่อชุดข้อสอบ</h2>
-          <button id="btn-exam-info" onclick="showExamInfoModal()" class="text-slate-400 dark:text-slate-500 hover:text-brand-600 dark:hover:text-brand-400 transition-colors shrink-0 p-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800" title="ดูข้อมูลและแหล่งที่มาของชุดข้อสอบ (ℹ️)">
+          <button id="btn-exam-info" onclick="showExamInfoModal()" class="text-slate-400 dark:text-slate-500 hover:text-brand-600 dark:hover:text-brand-400 transition-colors shrink-0 p-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800" title="ดูข้อมูลและแหล่งที่มาของชุดข้อสอบ">
             <i data-lucide="info" class="w-4 h-4"></i>
           </button>
         </div>
@@ -1399,20 +1388,20 @@
           <!-- Flagship/Mock Exam Diagnostic Report Button -->
           <button id="btn-open-flagship-report" type="button" onclick="openLatestFlagshipDiagnosticReport()" class="hidden w-full mt-2 py-2.5 px-3 bg-gradient-to-r from-indigo-600 to-brand-600 hover:from-indigo-700 hover:to-brand-700 text-white rounded-xl text-xs sm:text-sm font-extrabold transition-all flex items-center justify-center gap-1.5 shadow-sm shadow-indigo-500/20 cursor-pointer">
             <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
-            <span>📊 วิเคราะห์จุดอ่อนชุดนี้ (ภาค ก/ข)</span>
+            <span>วิเคราะห์จุดอ่อนชุดนี้ (ภาค ก/ข)</span>
           </button>
 
           <!-- สมาชิก/Admin: ปุ่มรีวิวและออก -->
           <button id="btn-review-and-exit" onclick="openRatingModalAndExit()" class="w-full mt-2 py-2.5 px-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 shadow-sm shadow-amber-500/20 cursor-pointer">
             <i data-lucide="star" class="w-4 h-4 fill-white"></i>
-            <span>⭐ รีวิวและออก</span>
+            <span>รีวิวและออก</span>
           </button>
 
           <!-- Guest: กล่องปุ่มแปลงเป็นสมาชิกเพื่อบันทึกสถิติ -->
           <div id="exam-guest-conversion-box" class="hidden space-y-2 pt-1">
             <button onclick="handleGuestSaveAttemptAndRegister()" class="w-full py-2.5 px-3 bg-gradient-to-r from-brand-600 via-indigo-600 to-purple-600 hover:from-brand-700 hover:to-purple-700 text-white rounded-xl text-xs sm:text-sm font-black transition-all flex items-center justify-center gap-2 shadow-md shadow-brand-500/25 cursor-pointer">
               <i data-lucide="bookmark-check" class="w-4 h-4"></i>
-              <span>💾 บันทึกผลสอบลงแดชบอร์ด (ฟรี)</span>
+              <span>บันทึกผลสอบลงแดชบอร์ด (ฟรี)</span>
             </button>
             <button onclick="exitExamWithoutSave()" class="w-full py-1 text-center text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors cursor-pointer">
               <span>ออกจากห้องสอบ (ไม่บันทึกคะแนน)</span>
@@ -1456,7 +1445,7 @@
               <span>รายงาน</span>
             </button>
 
-            <!-- กลุ่มสวิตช์ซ้าย (แสดงบน Desktop; บนมือถือย้ายเข้าเมนูจุดสามจุด ⋮) -->
+            <!-- กลุ่มสวิตช์ซ้าย (แสดงบน Desktop; บนมือถือย้ายเข้าเมนูจุดสามจุด) -->
             <div class="hidden sm:flex items-center gap-1.5">
               <!-- สวิตช์เฉลยทันที -->
               <label id="wrap-toggle-instant-reveal" class="min-h-[34px] sm:min-h-[36px] inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 sm:py-1.5 bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-xl cursor-pointer text-[11px] sm:text-xs font-bold text-slate-700 dark:text-slate-200 border border-transparent dark:border-slate-700 transition-colors select-none" title="เปิด/ปิด โหมดเฉลยทันทีเมื่อเลือกคำตอบ">
@@ -1515,7 +1504,7 @@
                 <span id="btn-exam-pending-edits-label">รอบันทึก 0 ข้อ</span>
               </button>
 
-              <!-- เมนูเพิ่มเติม (⋮) -->
+              <!-- เมนูเพิ่มเติม (จุดสามจุด) -->
               <div class="relative" id="exam-more-menu-wrap">
                 <button id="btn-exam-more-menu" onclick="toggleExamMoreMenu(event)" type="button"
                   class="w-8 h-8 sm:w-9 sm:h-9 inline-flex items-center justify-center bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 rounded-xl transition-colors cursor-pointer shrink-0"
@@ -1549,7 +1538,7 @@
                   <button id="btn-exam-promo" onclick="closeExamMoreMenu(); togglePromoQueueFromExam()" type="button"
                     class="hidden w-full px-3.5 py-2.5 text-left text-xs font-bold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-slate-800 flex items-center gap-2 transition-colors cursor-pointer">
                     <i data-lucide="pin" class="w-4 h-4 text-indigo-500 shrink-0"></i>
-                    <span id="btn-exam-promo-label">📌 เตรียมโปรโมท</span>
+                    <span id="btn-exam-promo-label">เตรียมโปรโมท</span>
                   </button>
                   <button id="btn-flag-question" onclick="closeExamMoreMenu(); openFlagQuestionModal()" type="button"
                     class="hidden sm:flex w-full px-3.5 py-2.5 text-left text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 items-center gap-2 transition-colors cursor-pointer">
@@ -1713,12 +1702,12 @@
           <select id="qe-answer" class="w-full px-3 py-2 bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-xl text-xs font-extrabold text-emerald-800 dark:text-emerald-300">
             <option value="ก">ก</option><option value="ข">ข</option><option value="ค">ค</option><option value="ง">ง</option>
             <option value="จ">จ</option><option value="ฉ">ฉ</option><option value="ช">ช</option><option value="ซ">ซ</option>
-            <option value="FREE">🎁 ข้อฟรี</option>
+            <option value="FREE">ข้อฟรี</option>
           </select>
         </div>
         <label class="flex items-center gap-2 pt-4 cursor-pointer select-none text-xs font-bold text-slate-700 dark:text-slate-200">
           <input id="qe-is-free" type="checkbox" class="w-4 h-4 rounded accent-emerald-600 cursor-pointer">
-          <span>🎁 กำหนดเป็นข้อฟรี</span>
+          <span class="inline-flex items-center gap-1"><i data-lucide="gift" class="w-3.5 h-3.5 text-emerald-600"></i><span>กำหนดเป็นข้อฟรี</span></span>
         </label>
       </div>
 
@@ -1768,15 +1757,15 @@
   <!-- แถบแจ้งเตือนเมื่อชุดข้อสอบนี้มีรายงานข้อบกพร่อง -->
   <div id="review-batch-flag-alert" class="hidden p-4 rounded-2xl bg-gradient-to-r from-rose-50 via-orange-50 to-amber-50 border border-rose-300 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
     <div class="flex items-center gap-3.5">
-      <div class="w-11 h-11 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center text-xl shrink-0 shadow-2xs">🚩</div>
+      <div class="w-11 h-11 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0 shadow-2xs"><i data-lucide="flag" class="w-5 h-5"></i></div>
       <div>
         <div class="font-black text-rose-950 text-xs sm:text-sm flex items-center gap-2 flex-wrap">
           <span>ชุดข้อสอบนี้มีรายงานข้อบกพร่องสะสม:</span>
           <span id="review-flag-count-pill" class="px-2.5 py-0.5 rounded-full bg-rose-200 text-rose-900 font-black text-xs">0/10 ครั้ง</span>
-          <span id="review-auto-hidden-pill" class="hidden px-2.5 py-0.5 rounded-full bg-rose-600 text-white font-black text-[10px] animate-pulse">🚨 ถูกถอดออกจากคลังกลาง (รายงานครบ 10 ครั้ง)</span>
+          <span id="review-auto-hidden-pill" class="hidden px-2.5 py-0.5 rounded-full bg-rose-600 text-white font-black text-[10px] animate-pulse">ถูกถอดออกจากคลังกลาง (รายงานครบ 10 ครั้ง)</span>
         </div>
         <p class="text-[11px] text-rose-700 font-medium mt-0.5">
-          ตรวจทานและแก้ไขข้อที่มีเครื่องหมาย 🚩 ด้านล่าง เมื่อแก้ไขและกดยืนยันตรวจครบ 100% แล้วกดบันทึก ระบบจะล้างประวัติรายงานและเปิดให้ใช้งานตามปกติ
+          ตรวจทานและแก้ไขข้อที่มีเครื่องหมายรายงานด้านล่าง เมื่อแก้ไขและกดยืนยันตรวจครบ 100% แล้วกดบันทึก ระบบจะล้างประวัติรายงานและเปิดให้ใช้งานตามปกติ
         </p>
       </div>
     </div>
@@ -1800,20 +1789,20 @@
         <label class="block text-[11px] font-semibold text-slate-600">หมวดหมู่หลักของชุดข้อสอบ</label>
         <select id="review-batch-category-select" onchange="handleReviewCategoryChange()"
           class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all font-medium">
-          <optgroup label="── 🔴 ภาค ก: ความรู้ความสามารถทั่วไป ──">
+          <optgroup label="── ภาค ก: ความรู้ความสามารถทั่วไป ──">
             <option value="ความสามารถในการคิดวิเคราะห์">ความสามารถในการคิดวิเคราะห์</option>
             <option value="ทักษะภาษาอังกฤษ">ทักษะภาษาอังกฤษ</option>
             <option value="ความรู้และลักษณะการเป็นข้าราชการที่ดี">ความรู้และลักษณะการเป็นข้าราชการที่ดี</option>
           </optgroup>
-          <optgroup label="── 🔵 ภาค ข: มาตรฐานความรู้และประสบการณ์วิชาชีพ ──">
+          <optgroup label="── ภาค ข: มาตรฐานความรู้และประสบการณ์วิชาชีพ ──">
             <option value="มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน">มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน</option>
             <option value="ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา">ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา</option>
             <option value="มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)">มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)</option>
           </optgroup>
-          <optgroup label="── 🟣 ข้อสอบรวม / จำลองสอบเสมือนจริง ──">
+          <optgroup label="── ข้อสอบรวม / จำลองสอบเสมือนจริง ──">
             <option value="ข้อสอบรวมหลายหมวด">ข้อสอบรวมหลายหมวด</option>
           </optgroup>
-          <optgroup label="── 📁 กำหนดเอง ──">
+          <optgroup label="── กำหนดเอง ──">
             <option value="OTHER">อื่นๆ (ระบุวิชา/หมวดหมู่เอง)</option>
           </optgroup>
         </select>
@@ -2069,8 +2058,8 @@
           <i data-lucide="arrow-up-down" class="w-3.5 h-3.5 text-slate-500 mr-1.5 shrink-0"></i>
           <select id="dash-attempt-sort" onchange="filterDashboardAttempts()" class="bg-transparent text-xs text-slate-700 font-semibold focus:outline-none cursor-pointer">
             <option value="RECENT_DESC">เพิ่งทำล่าสุด</option>
-            <option value="SCORE_DESC">คะแนนมาก ➔ น้อย</option>
-            <option value="SCORE_ASC">คะแนนน้อย ➔ มาก</option>
+            <option value="SCORE_DESC">คะแนนมาก -> น้อย</option>
+            <option value="SCORE_ASC">คะแนนน้อย -> มาก</option>
           </select>
         </div>
 
@@ -2467,8 +2456,8 @@
     <div class="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-xs space-y-3">
       <div class="flex items-center justify-between pb-2 border-b border-slate-100">
         <div class="flex items-center gap-2">
-          <div class="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center text-xs">
-            🎯
+          <div class="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+            <i data-lucide="target" class="w-4 h-4"></i>
           </div>
           <h4 class="text-xs sm:text-sm font-bold text-slate-800">เป้าหมายสนามสอบที่ผู้ใช้สนใจ</h4>
         </div>
@@ -2483,8 +2472,8 @@
     <div class="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-xs space-y-3">
       <div class="flex items-center justify-between pb-2 border-b border-slate-100">
         <div class="flex items-center gap-2">
-          <div class="w-7 h-7 rounded-lg bg-pink-50 text-pink-600 flex items-center justify-center text-xs">
-            📢
+          <div class="w-7 h-7 rounded-lg bg-pink-50 text-pink-600 flex items-center justify-center">
+            <i data-lucide="megaphone" class="w-4 h-4"></i>
           </div>
           <h4 class="text-xs sm:text-sm font-bold text-slate-800">ช่องทางที่ผู้ใช้รู้จักเรามากที่สุด</h4>
         </div>
@@ -2521,11 +2510,11 @@
         <select id="admin-user-filter-status" onchange="filterAdminUserTable()" 
                 class="px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500 shadow-2xs cursor-pointer">
           <option value="ALL">ผู้ใช้งานทั้งหมด (สมาชิก & Guest)</option>
-          <option value="ONLINE">เฉพาะที่ออนไลน์ 🟢</option>
-          <option value="MEMBER">เฉพาะสมาชิกที่ลงทะเบียน 🎓</option>
-          <option value="GUEST">เฉพาะผู้เยี่ยมชม (Guest) 👤</option>
-          <option value="ACTIVE_TRAINER">เรียงตามทำโจทย์มากสุด 📝</option>
-          <option value="TOP_UPLOADER">เรียงตามอัปโหลดมากสุด ☁️</option>
+          <option value="ONLINE">เฉพาะที่ออนไลน์</option>
+          <option value="MEMBER">เฉพาะสมาชิกที่ลงทะเบียน</option>
+          <option value="GUEST">เฉพาะผู้เยี่ยมชม (Guest)</option>
+          <option value="ACTIVE_TRAINER">เรียงตามทำโจทย์มากสุด</option>
+          <option value="TOP_UPLOADER">เรียงตามอัปโหลดมากสุด</option>
         </select>
       </div>
     </div>
@@ -2629,9 +2618,9 @@
         <div class="flex items-center gap-2 self-start sm:self-auto">
           <select id="admin-flags-filter-status" onchange="renderAdminFlagsTable()" class="px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500/20">
             <option value="ALL">ชุดข้อสอบทั้งหมด</option>
-            <option value="PENDING" selected>⏳ มีข้อรอตรวจสอบ</option>
-            <option value="AUTO_HIDDEN">🚨 ถูกระงับ (ครบ 10 ครั้ง)</option>
-            <option value="RESOLVED">✓ ตรวจสอบครบแล้ว</option>
+            <option value="PENDING" selected>มีข้อรอตรวจสอบ</option>
+            <option value="AUTO_HIDDEN">ถูกระงับ (ครบ 10 ครั้ง)</option>
+            <option value="RESOLVED">ตรวจสอบครบแล้ว</option>
           </select>
           <button onclick="loadAdminFlags(true)" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-xs font-bold text-slate-700 shadow-2xs transition-all cursor-pointer">
             <i data-lucide="refresh-cw" id="admin-flags-refresh-icon" class="w-3.5 h-3.5"></i>
@@ -2692,18 +2681,18 @@
         <div>
           <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2 flex items-center justify-between">
             <span>ตัวอย่างการแสดงผลจริงบนหน้าคลังข้อสอบ (Live Preview)</span>
-            <span id="admin-ann-status-pill" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-100 text-slate-500">⚪ ปิดการแสดงผล</span>
+            <span id="admin-ann-status-pill" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-100 text-slate-500">ปิดการแสดงผล</span>
           </label>
           <div id="admin-ann-preview-box" class="bg-gradient-to-r from-brand-50 via-purple-50/70 to-indigo-50/60 p-4 sm:p-5 rounded-3xl border border-brand-200/90 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4 transition-all overflow-hidden w-full">
             <div class="flex items-start gap-3 sm:gap-3.5 min-w-0 w-full flex-1 overflow-hidden">
               <div id="prev-ann-visual-box" class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-tr from-brand-600 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-brand-500/20 overflow-hidden">
-                <span id="prev-ann-icon-el" class="text-2xl">📢</span>
+                <span id="prev-ann-icon-el" class="inline-flex items-center justify-center"><i data-lucide="megaphone" class="w-6 h-6 sm:w-7 sm:h-7"></i></span>
                 <img id="prev-ann-img-el" src="" alt="preview" class="hidden w-full h-full object-cover">
               </div>
               <div class="min-w-0 flex-1 overflow-hidden">
                 <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-brand-100 text-brand-800 border border-brand-300">
-                    📢 ประกาศจากแอดมิน
+                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-brand-100 text-brand-800 border border-brand-300 inline-flex items-center gap-1">
+                    <i data-lucide="megaphone" class="w-3 h-3"></i><span>ประกาศจากแอดมิน</span>
                   </span>
                   <span id="prev-ann-date-el" class="text-[10px] text-slate-400 font-mono">วันนี้</span>
                 </div>
@@ -2758,17 +2747,17 @@
               <label class="block text-xs font-bold text-slate-700 mb-1">เลือกไอคอนประกาศ หรือระบุ URL รูปภาพสี่เหลี่ยม</label>
               <div class="flex items-center gap-2 mb-2">
                 <select id="admin-ann-icon" onchange="updateAdminAnnouncementLivePreview()" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500/20">
-                  <option value="📢">📢 โทรโข่ง / ข่าวสาร</option>
-                  <option value="🚀">🚀 จรวด / ฟีเจอร์ใหม่</option>
-                  <option value="🔔">🔔 กระดิ่ง / แจ้งเตือน</option>
-                  <option value="💡">💡 หลอดไฟ / เคล็ดลับ</option>
-                  <option value="🎁">🎁 ของขวัญ / สิทธิพิเศษ</option>
-                  <option value="⭐">⭐ ดาว / กิจกรรมเด่น</option>
+                  <option value="megaphone">โทรโข่ง / ข่าวสาร</option>
+                  <option value="rocket">จรวด / ฟีเจอร์ใหม่</option>
+                  <option value="bell">กระดิ่ง / แจ้งเตือน</option>
+                  <option value="lightbulb">หลอดไฟ / เคล็ดลับ</option>
+                  <option value="gift">ของขวัญ / สิทธิพิเศษ</option>
+                  <option value="star">ดาว / กิจกรรมเด่น</option>
                 </select>
                 <span class="text-xs text-slate-400">หรือใส่ลิงก์รูปภาพด้านล่าง</span>
               </div>
               <input type="url" id="admin-ann-image-url" oninput="updateAdminAnnouncementLivePreview()" placeholder="https://example.com/banner-square.jpg (ไม่บังคับ)" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">
-              <p class="text-[10px] text-slate-400 mt-1">💡 หากใส่ URL รูปภาพ ระบบจะแสดงรูปภาพแทนไอคอน และคลิกดูภาพขยายได้</p>
+              <p class="text-[10px] text-slate-400 mt-1 flex items-center gap-1"><i data-lucide="lightbulb" class="w-3 h-3 text-amber-500 shrink-0"></i><span>หากใส่ URL รูปภาพ ระบบจะแสดงรูปภาพแทนไอคอน และคลิกดูภาพขยายได้</span></p>
             </div>
 
             <!-- Action Button (Optional) -->
@@ -2779,18 +2768,18 @@
               </div>
               <!-- Quick Preset Buttons -->
               <div class="flex items-center gap-1.5 flex-wrap mb-2">
-                <button type="button" onclick="selectAdminAnnPreset('about')" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200 hover:bg-purple-100 transition-all cursor-pointer">📖 เกี่ยวกับเรา</button>
-                <button type="button" onclick="selectAdminAnnPreset('random_quiz')" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition-all cursor-pointer">🎲 สุ่มข้อสอบ</button>
-                <button type="button" onclick="selectAdminAnnPreset('upload')" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition-all cursor-pointer">📤 นำเข้าไฟล์</button>
-                <button type="button" onclick="selectAdminAnnPreset('library')" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition-all cursor-pointer">📚 คลังข้อสอบ</button>
-                <button type="button" onclick="selectAdminAnnPreset('dashboard')" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-all cursor-pointer">📊 แดชบอร์ด</button>
-                <button type="button" onclick="selectAdminAnnPreset('custom')" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200 transition-all cursor-pointer">🌐 URL นอก</button>
+                <button type="button" onclick="selectAdminAnnPreset('about')" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200 hover:bg-purple-100 transition-all cursor-pointer inline-flex items-center gap-1"><i data-lucide="book-open" class="w-3 h-3"></i><span>เกี่ยวกับเรา</span></button>
+                <button type="button" onclick="selectAdminAnnPreset('random_quiz')" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition-all cursor-pointer inline-flex items-center gap-1"><i data-lucide="shuffle" class="w-3 h-3"></i><span>สุ่มข้อสอบ</span></button>
+                <button type="button" onclick="selectAdminAnnPreset('upload')" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition-all cursor-pointer inline-flex items-center gap-1"><i data-lucide="upload" class="w-3 h-3"></i><span>นำเข้าไฟล์</span></button>
+                <button type="button" onclick="selectAdminAnnPreset('library')" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition-all cursor-pointer inline-flex items-center gap-1"><i data-lucide="library" class="w-3 h-3"></i><span>คลังข้อสอบ</span></button>
+                <button type="button" onclick="selectAdminAnnPreset('dashboard')" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-all cursor-pointer inline-flex items-center gap-1"><i data-lucide="bar-chart-3" class="w-3 h-3"></i><span>แดชบอร์ด</span></button>
+                <button type="button" onclick="selectAdminAnnPreset('custom')" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200 transition-all cursor-pointer inline-flex items-center gap-1"><i data-lucide="globe" class="w-3 h-3"></i><span>URL นอก</span></button>
               </div>
               <div class="grid grid-cols-2 gap-2">
                 <input type="text" id="admin-ann-btn-text" oninput="updateAdminAnnouncementLivePreview()" placeholder="ข้อความบนปุ่ม เช่น คลิกดูเลย" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500/20">
                 <input type="text" id="admin-ann-btn-url" oninput="updateAdminAnnouncementLivePreview()" placeholder="ลิงก์ปลายทาง เช่น page:about หรือ https://..." class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500/20">
               </div>
-              <p class="text-[10px] text-slate-400 mt-1">💡 ใส่ <code>page:about</code> สำหรับหน้าเกี่ยวกับเรา, <code>action:random_quiz</code> สำหรับสุ่มข้อสอบ หรือใส่ URL ภายนอก</p>
+              <p class="text-[10px] text-slate-400 mt-1 flex items-center gap-1 flex-wrap"><i data-lucide="lightbulb" class="w-3 h-3 text-amber-500 shrink-0"></i><span>ใส่ <code>page:about</code> สำหรับหน้าเกี่ยวกับเรา, <code>action:random_quiz</code> สำหรับสุ่มข้อสอบ หรือใส่ URL ภายนอก</span></p>
             </div>
 
             <!-- Submit Button -->
@@ -2821,8 +2810,9 @@
             กำหนดสโลแกน ข้อความวิสัยทัศน์ และลิงก์ช่องทางโซเชียลมีเดียที่แสดงผลด้านล่างสุดของเว็บ
           </p>
         </div>
-        <span class="px-3 py-1 rounded-full text-xs font-bold bg-brand-50 text-brand-700 border border-brand-200 shrink-0 self-start sm:self-auto">
-          👑 เฉพาะ Super Admin
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-brand-50 text-brand-700 border border-brand-200 shrink-0 self-start sm:self-auto">
+          <i data-lucide="crown" class="w-3.5 h-3.5 text-amber-500"></i>
+          <span>เฉพาะ Super Admin</span>
         </span>
       </div>
 
@@ -2997,19 +2987,19 @@
       <div class="bg-white p-4 sm:p-6 rounded-3xl border border-slate-200/90 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h2 class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2">
-            <span class="p-1.5 bg-amber-500 text-white rounded-xl text-sm font-bold shadow-xs">🎯</span>
+            <span class="p-1.5 bg-amber-500 text-white rounded-xl shadow-xs inline-flex items-center justify-center"><i data-lucide="target" class="w-4 h-4"></i></span>
             <span>คลังข้อสอบที่เตรียมโปรโมท (Promo Queue)</span>
           </h2>
           <p class="text-xs text-slate-500 mt-1">
-            รายการข้อสอบที่คุณเคยกดปุ่ม <b>"📌 เตรียมโปรโมท"</b> ไว้ สามารถกดเพื่อสร้างภาพการ์ด 4:5 ปรับแต่งข้อความแคปชั่น และก๊อปปี้ไปโพสต์ได้ทันที
+            รายการข้อสอบที่คุณเคยกดปุ่ม <b>"เตรียมโปรโมท"</b> ไว้ สามารถกดเพื่อสร้างภาพการ์ด 4:5 ปรับแต่งข้อความแคปชั่น และก๊อปปี้ไปโพสต์ได้ทันที
           </p>
         </div>
 
         <div class="flex flex-wrap items-center gap-2 shrink-0">
           <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-2xl border border-slate-200 text-xs font-bold">
             <button id="admin-promo-filter-all" onclick="filterAdminPromoQueue('all')" class="px-3 py-1.5 rounded-xl bg-white text-indigo-700 shadow-xs transition-all">ทั้งหมด (<span id="promo-cnt-all">0</span>)</button>
-            <button id="admin-promo-filter-pending" onclick="filterAdminPromoQueue('pending')" class="px-3 py-1.5 rounded-xl text-slate-600 hover:text-slate-900 transition-all">⏳ รอทำ (<span id="promo-cnt-pending">0</span>)</button>
-            <button id="admin-promo-filter-done" onclick="filterAdminPromoQueue('done')" class="px-3 py-1.5 rounded-xl text-slate-600 hover:text-slate-900 transition-all">✅ โปรโมทแล้ว (<span id="promo-cnt-done">0</span>)</button>
+            <button id="admin-promo-filter-pending" onclick="filterAdminPromoQueue('pending')" class="px-3 py-1.5 rounded-xl text-slate-600 hover:text-slate-900 transition-all inline-flex items-center gap-1"><i data-lucide="clock" class="w-3.5 h-3.5 text-amber-600"></i><span>รอทำ (<span id="promo-cnt-pending">0</span>)</span></button>
+            <button id="admin-promo-filter-done" onclick="filterAdminPromoQueue('done')" class="px-3 py-1.5 rounded-xl text-slate-600 hover:text-slate-900 transition-all inline-flex items-center gap-1"><i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-600"></i><span>โปรโมทแล้ว (<span id="promo-cnt-done">0</span>)</span></button>
           </div>
           <button onclick="syncPromoQueueFromSupabase(true)" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer" title="ซิงก์ข้อมูลล่าสุดจาก Cloud">
             <i data-lucide="refresh-cw" id="admin-promo-refresh-icon" class="w-3.5 h-3.5"></i>
@@ -3020,9 +3010,9 @@
       <!-- Make.com Webhook & Cloud Sync Bar -->
       <div class="bg-gradient-to-r from-indigo-50 to-purple-50/70 p-3.5 sm:px-5 rounded-2xl border border-indigo-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="flex items-center gap-2.5 text-xs">
-          <span class="px-2.5 py-1 rounded-xl bg-indigo-600 text-white font-black text-[10px] shrink-0">☁️ AUTO-POST</span>
+          <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-indigo-600 text-white font-black text-[10px] shrink-0"><i data-lucide="cloud" class="w-3 h-3"></i><span>AUTO-POST</span></span>
           <span class="font-bold text-indigo-950">Make.com Instant Webhook URL:</span>
-          <span id="admin-promo-cloud-status" class="text-[10px] font-semibold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full hidden sm:inline-block">● เชื่อมต่อ Cloud Queue</span>
+          <span id="admin-promo-cloud-status" class="text-[10px] font-semibold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full hidden sm:inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span><span>เชื่อมต่อ Cloud Queue</span></span>
         </div>
         <div class="flex items-center gap-2 flex-1 sm:max-w-md">
           <input type="url" id="admin-promo-webhook-url" placeholder="https://hook.eu2.make.com/..."
@@ -3067,8 +3057,8 @@
           </button>
           <div>
             <div class="flex items-center gap-2 flex-wrap">
-              <h2 class="text-base sm:text-lg font-black tracking-tight">🎨 สตูดิโอสร้างโปรโมทข้อสอบ (Promo Studio)</h2>
-              <span id="admin-studio-status-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-400 text-slate-950">⏳ รอทำโปรโมท</span>
+              <h2 class="text-base sm:text-lg font-black tracking-tight flex items-center gap-2"><i data-lucide="palette" class="w-5 h-5 text-amber-300 shrink-0"></i><span>สตูดิโอสร้างโปรโมทข้อสอบ (Promo Studio)</span></h2>
+              <span id="admin-studio-status-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-400 text-slate-950">รอทำโปรโมท</span>
             </div>
             <p id="admin-studio-batch-info" class="text-xs text-indigo-200 mt-0.5">ชุดข้อสอบ: ...</p>
           </div>
@@ -3091,18 +3081,18 @@
           <!-- Theme & Tag Row -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div class="space-y-1">
-              <label class="block text-xs font-bold text-slate-700">🎨 เลือกธีมตกแต่ง (10 สไตล์)</label>
+              <label class="block text-xs font-bold text-slate-700 flex items-center gap-1.5"><i data-lucide="palette" class="w-3.5 h-3.5 text-brand-600"></i><span>เลือกธีมตกแต่ง (10 สไตล์)</span></label>
               <select id="admin-studio-theme-select" onchange="handleAdminStudioThemeChange()" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500 transition-all cursor-pointer">
-                <option value="watercolor-sky">1. ☁️ Watercolor Sky (สีน้ำฟ้าพาสเทล)</option>
-                <option value="chalkboard">2. 🏫 Vintage Chalkboard (กระดานดำวินเทจ / ชอล์ก)</option>
-                <option value="kraft-paper">3. 📜 Warm Kraft Paper (กระดาษคราฟต์ถนอมสายตา)</option>
-                <option value="minimal-clean">4. 🕊️ Minimal Clean (ขาว-เทา มินิมอลเรียบหรู)</option>
-                <option value="navy-grid">5. 📐 Navy Grid (สีกรมท่าลายตารางสถาปัตย์)</option>
-                <option value="pastel-sunset">6. 🌅 Pastel Sunset (ส้มพีช-ชมพูพาสเทล สดใส)</option>
-                <option value="yellow-postit">7. 📌 Yellow Post-it (กระดาษโน้ตโพสต์อิทสีเหลือง)</option>
-                <option value="royal-law">8. ⚖️ Royal Law & Justice (กรมท่าเข้มตัดทอง ข้อสอบกฎหมาย)</option>
-                <option value="mint-study">9. 🌿 Mint Study (เขียวมิ้นต์พาสเทล สบายตา)</option>
-                <option value="red-alert">10. 🚨 Red Alert Trap (แดง-ขาว ดุดัน จุดลวงยอดฮิต)</option>
+                <option value="watercolor-sky">1. Watercolor Sky (สีน้ำฟ้าพาสเทล)</option>
+                <option value="chalkboard">2. Vintage Chalkboard (กระดานดำวินเทจ / ชอล์ก)</option>
+                <option value="kraft-paper">3. Warm Kraft Paper (กระดาษคราฟต์ถนอมสายตา)</option>
+                <option value="minimal-clean">4. Minimal Clean (ขาว-เทา มินิมอลเรียบหรู)</option>
+                <option value="navy-grid">5. Navy Grid (สีกรมท่าลายตารางสถาปัตย์)</option>
+                <option value="pastel-sunset">6. Pastel Sunset (ส้มพีช-ชมพูพาสเทล สดใส)</option>
+                <option value="yellow-postit">7. Yellow Post-it (กระดาษโน้ตโพสต์อิทสีเหลือง)</option>
+                <option value="royal-law">8. Royal Law & Justice (กรมท่าเข้มตัดทอง ข้อสอบกฎหมาย)</option>
+                <option value="mint-study">9. Mint Study (เขียวมิ้นต์พาสเทล สบายตา)</option>
+                <option value="red-alert">10. Red Alert Trap (แดง-ขาว ดุดัน จุดลวงยอดฮิต)</option>
               </select>
             </div>
 
@@ -3228,12 +3218,12 @@
           <div class="w-full space-y-2 pt-2">
             <button type="button" onclick="publishPromoItemNow()" id="btn-admin-studio-publish-now" class="w-full py-3.5 px-4 bg-gradient-to-r from-[#1877F2] to-indigo-600 hover:from-[#166FE5] hover:to-indigo-700 text-white rounded-xl text-xs sm:text-sm font-extrabold shadow-lg shadow-blue-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-98">
               <i data-lucide="send" class="w-4 h-4"></i>
-              <span>🚀 โพสต์ลงเพจ Facebook ทันที (รูป + แคปชั่น + เมนต์เฉลย)</span>
+              <span>โพสต์ลงเพจ Facebook ทันที (รูป + แคปชั่น + เมนต์เฉลย)</span>
             </button>
 
             <button type="button" onclick="downloadAdminStudioPng()" class="w-full py-2.5 px-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-xl text-xs font-extrabold shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-98">
               <i data-lucide="download" class="w-4 h-4"></i>
-              <span>📥 ดาวน์โหลดรูปภาพ PNG (1080x1350)</span>
+              <span>ดาวน์โหลดรูปภาพ PNG (1080x1350)</span>
             </button>
 
             <div class="grid grid-cols-2 gap-2">
@@ -3411,8 +3401,9 @@
       <span>ย้อนกลับไปคลังข้อสอบ</span>
     </button>
     <div class="flex items-center gap-1.5">
-      <span class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-brand-50 text-brand-700 border border-brand-200/80">
-        ✨ Open Beta
+      <span class="inline-flex items-center gap-1 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-brand-50 text-brand-700 border border-brand-200/80">
+        <i data-lucide="sparkles" class="w-3 h-3"></i>
+        <span>Open Beta</span>
       </span>
       <span class="text-[11px] font-medium text-slate-400 font-mono">BETA 2026</span>
     </div>
@@ -3504,9 +3495,9 @@
           <span class="font-hand text-brand-700 font-semibold text-sm sm:text-base inline-block mt-1">“ถ้าพรุ่งนี้ฉันต้องเข้าห้องสอบ ฉันอยากให้เว็บนี้ช่วยอะไรได้บ้าง”</span>
         </p>
         <div class="flex flex-wrap justify-center sm:justify-start gap-1.5 pt-0.5">
-          <span class="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-semibold text-slate-700">🎓 คณะศึกษาศาสตร์ มศว</span>
-          <span class="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-semibold text-slate-700">💻 Solo Builder</span>
-          <span class="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-semibold text-slate-700">💬 อ่านทุกฟีดแบ็กเอง</span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-semibold text-slate-700"><i data-lucide="graduation-cap" class="w-3.5 h-3.5 text-brand-600"></i><span>คณะศึกษาศาสตร์ มศว</span></span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-semibold text-slate-700"><i data-lucide="laptop" class="w-3.5 h-3.5 text-indigo-600"></i><span>Solo Builder</span></span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-semibold text-slate-700"><i data-lucide="message-circle" class="w-3.5 h-3.5 text-amber-600"></i><span>อ่านทุกฟีดแบ็กเอง</span></span>
         </div>
       </div>
     </div>
@@ -4277,7 +4268,7 @@
             <span>ระบบพร้อมใช้งาน (Open Beta)</span>
           </span>
           <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-500/10 text-rose-300 border border-rose-500/20 text-[11px] font-medium">
-            <span>❤️ พัฒนาเพื่อการศึกษาไทย</span>
+            <i data-lucide="heart" class="w-3.5 h-3.5 text-rose-400"></i><span>พัฒนาเพื่อการศึกษาไทย</span>
           </span>
         </div>
       </div>
@@ -4316,7 +4307,7 @@
           <li>
             <a href="javascript:void(0)" onclick="switchPage('about')" class="text-amber-400 hover:text-amber-300 font-bold transition-colors flex items-center gap-2">
               <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-400"></i>
-              <span>เกี่ยวกับเรา (About Us) ✨</span>
+              <span>เกี่ยวกับเรา (About Us)</span>
             </a>
           </li>
         </ul>
@@ -4414,7 +4405,7 @@
           <i data-lucide="sparkles" class="w-6 h-6"></i>
         </div>
         <h3 id="onboard-modal-title" class="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
-          ยินดีต้อนรับสู่ QuizSilo! ✨
+          ยินดีต้อนรับสู่ QuizSilo!
         </h3>
         <p class="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
           บอกข้อมูลสั้นๆ เพื่อให้เราปรับแต่งแนวข้อสอบและสถิติให้ตอบโจทย์คุณที่สุด
@@ -4522,7 +4513,7 @@
         <!-- Action Buttons -->
         <div class="pt-3 space-y-2">
           <button onclick="saveOnboardingProfile()" class="w-full py-2.5 px-4 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white font-extrabold text-xs sm:text-sm rounded-xl shadow-md hover:shadow-lg transition-all cursor-pointer active:scale-98">
-            บันทึกข้อมูลและพร้อมลุยเลย! 🚀
+            บันทึกข้อมูลและพร้อมลุยเลย!
           </button>
           <button onclick="closeOnboardingModal(true)" class="w-full py-2 text-center text-xs font-bold text-slate-400 hover:text-slate-600 transition-colors cursor-pointer">
             ข้ามไปก่อน (แก้ไขภายหลังได้)
@@ -4668,8 +4659,9 @@
           <span>ดำเนินการต่อด้วย Google (1 คลิก)</span>
         </button>
 
-        <p class="text-center text-[10px] text-slate-400 pt-0.5">
-          🔒 ปลอดภัย ข้อมูลเข้ารหัสด้วยมาตรฐาน Supabase
+        <p class="text-center text-[10px] text-slate-400 pt-0.5 flex items-center justify-center gap-1">
+          <i data-lucide="lock" class="w-3 h-3 shrink-0"></i>
+          <span>ปลอดภัย ข้อมูลเข้ารหัสด้วยมาตรฐาน Supabase</span>
         </p>
       </div>
 
@@ -4709,11 +4701,11 @@
           <div class="grid grid-cols-2 gap-2 pt-1">
             <label id="lbl-source-public" class="flex items-center gap-2 p-2.5 rounded-xl border border-brand-500 bg-brand-50 text-brand-900 cursor-pointer transition-all text-xs font-bold shadow-xs">
               <input type="radio" name="custom-quiz-source" value="public" checked onchange="handleQuizSourceScopeChange('public')" class="w-3.5 h-3.5 text-brand-600">
-              <span>🌐 คลังกลางทั้งหมด</span>
+              <span class="inline-flex items-center gap-1.5"><i data-lucide="globe" class="w-3.5 h-3.5 text-brand-600 shrink-0"></i><span>คลังกลางทั้งหมด</span></span>
             </label>
             <label id="lbl-source-my-uploads" class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer transition-all text-xs font-bold">
               <input type="radio" name="custom-quiz-source" value="my_uploads" onchange="handleQuizSourceScopeChange('my_uploads')" class="w-3.5 h-3.5 text-brand-600">
-              <span>👤 ชุดที่ฉันอัปโหลด</span>
+              <span class="inline-flex items-center gap-1.5"><i data-lucide="user" class="w-3.5 h-3.5 text-slate-600 shrink-0"></i><span>ชุดที่ฉันอัปโหลด</span></span>
             </label>
           </div>
         </div>
@@ -4726,19 +4718,19 @@
           </label>
           <div class="grid grid-cols-2 gap-2">
             <button type="button" id="btn-pool-mode-all" onclick="setCustomQuizPoolMode('all')" class="quiz-pool-mode-btn p-2.5 rounded-xl border-2 border-brand-600 bg-brand-50 text-left transition-all cursor-pointer">
-              <div class="text-xs font-extrabold text-brand-800">🎲 สุ่มคละทั้งหมด</div>
+              <div class="text-xs font-extrabold text-brand-800 flex items-center gap-1.5"><i data-lucide="shuffle" class="w-3.5 h-3.5 shrink-0"></i><span>สุ่มคละทั้งหมด</span></div>
               <div class="text-[10px] text-slate-600 mt-0.5">สุ่มจากข้อที่ตรวจแล้วทั้งหมด</div>
             </button>
             <button type="button" id="btn-pool-mode-unseen" onclick="setCustomQuizPoolMode('unseen')" class="quiz-pool-mode-btn p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-left transition-all cursor-pointer">
-              <div class="text-xs font-extrabold text-indigo-700">✨ เฉพาะข้อใหม่ (Unseen)</div>
+              <div class="text-xs font-extrabold text-indigo-700 flex items-center gap-1.5"><i data-lucide="sparkles" class="w-3.5 h-3.5 shrink-0"></i><span>เฉพาะข้อใหม่ (Unseen)</span></div>
               <div class="text-[10px] text-slate-500 mt-0.5">หลีกเลี่ยงข้อที่เคยทำแล้ว</div>
             </button>
             <button type="button" id="btn-pool-mode-wrong" onclick="setCustomQuizPoolMode('wrong')" class="quiz-pool-mode-btn p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-left transition-all cursor-pointer">
-              <div class="text-xs font-extrabold text-rose-700">🔧 ซ่อมข้อที่ผิด (Wrong)</div>
+              <div class="text-xs font-extrabold text-rose-700 flex items-center gap-1.5"><i data-lucide="wrench" class="w-3.5 h-3.5 shrink-0"></i><span>ซ่อมข้อที่ผิด (Wrong)</span></div>
               <div class="text-[10px] text-slate-500 mt-0.5">เฉพาะข้อที่ตอบผิดล่าสุด</div>
             </button>
             <button type="button" id="btn-pool-mode-blueprint" onclick="closeCustomQuizModal(); openFlagshipExamModal();" class="quiz-pool-mode-btn p-2.5 rounded-xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100/80 text-left transition-all cursor-pointer">
-              <div class="text-xs font-extrabold text-indigo-700">🏆 ข้อสอบเสมือนจริง (Flagship)</div>
+              <div class="text-xs font-extrabold text-indigo-700 flex items-center gap-1.5"><i data-lucide="trophy" class="w-3.5 h-3.5 shrink-0"></i><span>ข้อสอบเสมือนจริง (Flagship)</span></div>
               <div class="text-[10px] text-slate-600 mt-0.5">เลือกขนาด 30 / 60 / 80 ข้อ (คัดกรองแล้ว)</div>
             </button>
           </div>
@@ -4817,13 +4809,13 @@
       <!-- Modal Header -->
       <div class="px-5 py-4 bg-gradient-to-r from-indigo-900 via-brand-900 to-purple-900 text-white flex items-center justify-between shrink-0">
         <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center text-lg font-bold shadow-xs">
-            📢
+          <div class="w-9 h-9 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center font-bold shadow-xs">
+            <i data-lucide="megaphone" class="w-5 h-5"></i>
           </div>
           <div>
             <div class="flex items-center gap-2">
               <h3 class="text-sm sm:text-base font-extrabold tracking-tight">สร้างภาพโปรโมทข้อสอบ (Social Promo Card)</h3>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-slate-950 uppercase tracking-wider">ADMIN ONLY 👑</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-slate-950 uppercase tracking-wider">ADMIN ONLY</span>
             </div>
             <p class="text-[11px] text-indigo-200">สร้างภาพการ์ดคำถามสไตล์ Micro-Poll 4:5 พร้อมแคปชั่นและลิงก์ตรงสำหรับนำไปโพสต์หาผู้ใช้</p>
           </div>
@@ -4842,7 +4834,7 @@
           <!-- History Badge / Anti-Duplicate Alert -->
           <div id="promo-history-alert" class="p-3 rounded-2xl border text-xs font-bold flex items-center justify-between gap-2 bg-emerald-50 text-emerald-800 border-emerald-200">
             <span id="promo-history-text" class="flex items-center gap-1.5">
-              <span>✨ ข้อนี้ยังไม่เคยถูกนำไปทำโปรโมท</span>
+              <i data-lucide="sparkles" class="w-3.5 h-3.5 shrink-0"></i><span>ข้อนี้ยังไม่เคยถูกนำไปทำโปรโมท</span>
             </span>
             <span id="promo-batch-badge" class="px-2 py-0.5 rounded-md bg-white text-slate-700 border border-slate-200 text-[10px] font-semibold">ชุดข้อสอบ</span>
           </div>
@@ -4850,20 +4842,20 @@
           <!-- Section 1: Template Selection (10 Themes) -->
           <div class="space-y-1.5">
             <label class="block text-xs font-bold text-slate-700 flex items-center justify-between">
-              <span>🎨 เลือกธีมตกแต่ง (10 สไตล์):</span>
+              <span class="inline-flex items-center gap-1.5"><i data-lucide="palette" class="w-3.5 h-3.5 text-brand-600"></i><span>เลือกธีมตกแต่ง (10 สไตล์):</span></span>
               <span id="promo-theme-name-display" class="text-[11px] text-brand-600 font-extrabold">1. Watercolor Sky</span>
             </label>
             <select id="promo-theme-select" onchange="handlePromoThemeChange()" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition-all cursor-pointer">
-              <option value="watercolor-sky">1. ☁️ Watercolor Sky (สีน้ำฟ้าพาสเทล - แนะนำ)</option>
-              <option value="chalkboard">2. 🏫 Vintage Chalkboard (กระดานดำวินเทจ / ชอล์ก)</option>
-              <option value="kraft-paper">3. 📜 Warm Kraft Paper (กระดาษคราฟต์ถนอมสายตา)</option>
-              <option value="minimal-clean">4. 🕊️ Minimal Clean (ขาว-เทา มินิมอลเรียบหรู)</option>
-              <option value="navy-grid">5. 📐 Navy Grid (สีกรมท่าลายตารางสถาปัตย์)</option>
-              <option value="pastel-sunset">6. 🌅 Pastel Sunset (ส้มพีช-ชมพูพาสเทล สดใส)</option>
-              <option value="yellow-postit">7. 📌 Yellow Post-it (กระดาษโน้ตโพสต์อิทสีเหลือง)</option>
-              <option value="royal-law">8. ⚖️ Royal Law & Justice (กรมท่าเข้มตัดทอง ข้อสอบกฎหมาย)</option>
-              <option value="mint-study">9. 🌿 Mint Study (เขียวมิ้นต์พาสเทล สบายตา)</option>
-              <option value="red-alert">10. 🚨 Red Alert Trap (แดง-ขาว ดุดัน จุดลวงยอดฮิต)</option>
+              <option value="watercolor-sky">1. Watercolor Sky (สีน้ำฟ้าพาสเทล - แนะนำ)</option>
+              <option value="chalkboard">2. Vintage Chalkboard (กระดานดำวินเทจ / ชอล์ก)</option>
+              <option value="kraft-paper">3. Warm Kraft Paper (กระดาษคราฟต์ถนอมสายตา)</option>
+              <option value="minimal-clean">4. Minimal Clean (ขาว-เทา มินิมอลเรียบหรู)</option>
+              <option value="navy-grid">5. Navy Grid (สีกรมท่าลายตารางสถาปัตย์)</option>
+              <option value="pastel-sunset">6. Pastel Sunset (ส้มพีช-ชมพูพาสเทล สดใส)</option>
+              <option value="yellow-postit">7. Yellow Post-it (กระดาษโน้ตโพสต์อิทสีเหลือง)</option>
+              <option value="royal-law">8. Royal Law & Justice (กรมท่าเข้มตัดทอง ข้อสอบกฎหมาย)</option>
+              <option value="mint-study">9. Mint Study (เขียวมิ้นต์พาสเทล สบายตา)</option>
+              <option value="red-alert">10. Red Alert Trap (แดง-ขาว ดุดัน จุดลวงยอดฮิต)</option>
             </select>
           </div>
 
@@ -4878,7 +4870,7 @@
               <label class="block text-[11px] font-bold text-slate-600">รูปแบบตัวเลือก (Choice Mode)</label>
               <div class="grid grid-cols-2 gap-2">
                 <button type="button" id="btn-promo-mode-2" onclick="setPromoChoiceMode(2)" class="py-2 px-2.5 rounded-xl text-xs font-bold border border-brand-600 bg-brand-50 text-brand-700 transition-all text-center">
-                  2 ชอยส์ (ก/ข) ⭐
+                  2 ชอยส์ (ก/ข)
                 </button>
                 <button type="button" id="btn-promo-mode-4" onclick="setPromoChoiceMode(4)" class="py-2 px-2.5 rounded-xl text-xs font-bold border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition-all text-center">
                   4 ชอยส์ (ก/ข/ค/ง)
@@ -4960,7 +4952,7 @@
           <div class="w-full space-y-2 pt-2">
             <button type="button" onclick="downloadPromoCardPng()" class="w-full py-2.5 px-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-xl text-xs sm:text-sm font-extrabold shadow-md shadow-emerald-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-98">
               <i data-lucide="download" class="w-4 h-4"></i>
-              <span>📥 ดาวน์โหลดรูปภาพ PNG (1080x1350)</span>
+              <span>ดาวน์โหลดรูปภาพ PNG (1080x1350)</span>
             </button>
 
             <div class="grid grid-cols-2 gap-2">
@@ -5011,8 +5003,8 @@
 
   <!-- รวมไฟล์ JavaScript -->
   
-  <script src="/supabase-adapter.js?v=13.12.02.08"></script>
-  <script src="/app-bundle.js?v=13.12.02.08"></script>
+  <script src="/supabase-adapter.js?v=13.12.02.57"></script>
+  <script src="/app-bundle.js?v=13.12.02.57"></script>
 
 
 </body>
