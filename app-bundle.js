@@ -5771,9 +5771,18 @@
 
         const encodedAllIds = encodeURIComponent(JSON.stringify(item.allIds || (attId ? [attId] : [])));
         const encodedBatchName = encodeURIComponent(item.batchName || '');
+        const rawBId = String(item.batchId || '').trim();
+        const isRealBatchRow = Boolean(
+          rawBId &&
+          !rawBId.startsWith('VIRTUAL-') &&
+          !rawBId.startsWith('CUSTOM-') &&
+          !rawBId.startsWith('FLAGSHIP-')
+        );
         const retakeAction = isFlagshipRow
           ? `retakeFlagshipFromHistory(decodeURIComponent('${encodedBatchName}'))`
-          : `startExam('${item.batchId}', true)`;
+          : (isRealBatchRow
+            ? `startExam('${rawBId}', true)`
+            : `retakeAttemptById('${attId}', decodeURIComponent('${encodedBatchName}'))`);
         const timeStr = item.timeSpent && item.timeSpent !== '-' ? (item.timeSpent.includes('นาที') ? item.timeSpent : item.timeSpent + ' นาที') : '-';
 
         if (isCardView) {
@@ -5861,6 +5870,81 @@
       if (typeof lucide !== 'undefined') lucide.createIcons();
       updateAttemptsBulkBar();
     }
+  }
+
+  function retakeAttemptById(attemptId, fallbackBatchName = '') {
+    if (!attemptId) {
+      Swal.fire('ไม่สามารถเปิดชุดข้อสอบได้', 'ไม่พบรหัสประวัติการทำข้อสอบชุดนี้', 'info');
+      return;
+    }
+    Swal.fire({
+      title: 'กำลังเตรียมชุดข้อสอบเดิม...',
+      text: 'ดึงข้อสอบชุดที่คุณเคยทำเพื่อฝึกซ้อมซ้ำ',
+      allowOutsideClick: false,
+      didOpen: () => Swal.showLoading()
+    });
+
+    google.script.run
+      .withSuccessHandler(res => {
+        if (!res || !res.success || !res.attempt) {
+          Swal.close();
+          Swal.fire('ไม่สามารถดึงข้อมูลได้', (res && res.error) || 'ไม่พบประวัติการทำข้อสอบชุดนี้', 'warning');
+          return;
+        }
+        const resultsArr = Array.isArray(res.attempt.results) ? res.attempt.results : [];
+        const seenIds = new Set();
+        const questionIds = [];
+        resultsArr.forEach(r => {
+          const qid = r && (r.questionId || r.question_id || r.qId || r.id);
+          if (qid && !seenIds.has(String(qid))) {
+            seenIds.add(String(qid));
+            questionIds.push(qid);
+          }
+        });
+
+        if (questionIds.length === 0) {
+          Swal.close();
+          Swal.fire(
+            'ไม่พบรายการข้อสอบต้นฉบับ',
+            'ประวัติชุดนี้ถูกบันทึกก่อนระบบเก็บเลขข้อ หรือข้อสอบต้นฉบับถูกลบไปแล้ว',
+            'info'
+          );
+          return;
+        }
+
+        google.script.run
+          .withSuccessHandler(questions => {
+            Swal.close();
+            if (!Array.isArray(questions) || questions.length === 0) {
+              Swal.fire('ไม่พบข้อสอบ', 'ข้อสอบต้นฉบับอาจถูกลบออกจากคลังแล้ว', 'warning');
+              return;
+            }
+            const virtualBatch = {
+              batchId: `VIRTUAL-RETAKE-${Date.now()}`,
+              batchName: res.attempt.batchName || fallbackBatchName || `ฝึกซ้อมซ้ำ (${questions.length} ข้อ)`,
+              batchCategory: 'ฝึกซ้อมซ้ำจากประวัติ',
+              totalQuestions: questions.length,
+              questions,
+              isVirtual: true,
+              poolMode: 'retake'
+            };
+            if (typeof startCustomExam === 'function') {
+              startCustomExam(virtualBatch);
+            } else {
+              Swal.fire('เกิดข้อผิดพลาด', 'ไม่พบฟังก์ชันเปิดห้องสอบ', 'error');
+            }
+          })
+          .withFailureHandler(err => {
+            Swal.close();
+            Swal.fire('เกิดข้อผิดพลาด', err?.message || String(err), 'error');
+          })
+          .getQuestionsByIds(questionIds);
+      })
+      .withFailureHandler(err => {
+        Swal.close();
+        Swal.fire('เกิดข้อผิดพลาด', err?.message || String(err), 'error');
+      })
+      .getExamAttemptDetail(attemptId);
   }
 
   async function confirmDeleteExamAttempt(attemptId, batchId, batchName) {
@@ -11876,16 +11960,24 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         const cleanExp = exp.replace(/^[\{\(]|[\}\)]$/g, '');
         return `${base}<sup class="text-[0.72em] font-semibold">${cleanExp}</sup>`;
       });
-
-    // Convert math fractions like 1/x, 1/(x+1), (a+b)/c, 5/4 into stacked fractions (skip dates like 01/12/69)
-    safe = safe.replace(/(^|[\s(=+\-×÷,;:])(\([^()]{1,24}\)|[a-zA-Z0-9]{1,8})\/(\([^()]{1,24}\)|[a-zA-Z0-9]{1,8})(?=$|[\s)=+\-×÷,;:.?!\u0E00-\u0E7F])/g, (m, pre, num, den, offset, full) => {
-      const rest = full.slice(offset + m.length);
-      if (rest.startsWith('/') || pre.endsWith('/')) return m;
-      const cleanNum = num.startsWith('(') && num.endsWith(')') ? num.slice(1, -1) : num;
-      const cleanDen = den.startsWith('(') && den.endsWith(')') ? den.slice(1, -1) : den;
-      return `${pre}<span class="inline-flex flex-col items-center justify-center align-middle mx-1 leading-[1.05] text-[0.84em] font-semibold"><span class="px-1 border-b border-current pb-[1px]">${cleanNum}</span><span class="px-1 pt-[1px]">${cleanDen}</span></span>`;
-    });
+    // NOTE: Plain-text auto-fraction (a/b -> stacked fraction) is intentionally disabled
+    // so Thai standards (ส3.1 ม.3/4), law citations (1/2567), and English text (he/she, and/or) never break.
+    // Real math fractions render via LaTeX ($\frac{a}{b}$).
     return safe;
+  }
+
+  function isLikelyLatexMathExpr(expr, isDisplay) {
+    const e = String(expr || '').trim();
+    if (!e) return false;
+    if (isDisplay) return true;
+    // Reject Thai prose or currency ranges (e.g. "$9,000 - $12,000" or "$ 50 a year")
+    if (/[\u0E00-\u0E7F]/.test(e)) return false;
+    if (/^\d{1,3}(?:,\d{3})+(?:\.\d+)?(?:\s|$)/.test(e)) return false;
+    const wordMatches = e.match(/[a-zA-Z]{3,}/g) || [];
+    const hasLatexCmd = /\\[a-zA-Z]+/.test(e);
+    if (!hasLatexCmd && wordMatches.length >= 2) return false;
+    // Accept explicit LaTeX commands, super/subscripts, braces, or short math expressions with operators
+    return hasLatexCmd || /[\^_{}]/.test(e) || (/[=+\-*/<>]/.test(e) && e.length <= 60);
   }
 
   function formatMathAndTextHtml(rawText) {
@@ -11898,7 +11990,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       const isInline = !isDisplay && part.startsWith('$') && part.endsWith('$') && part.length > 2;
       if ((isDisplay || isInline) && typeof window !== 'undefined' && window.katex) {
         const expr = isDisplay ? part.slice(2, -2).trim() : part.slice(1, -1).trim();
-        if (/[\\^_{}=+\-*/<>]|frac|sqrt|sum|int/.test(expr)) {
+        if (isLikelyLatexMathExpr(expr, isDisplay)) {
           try {
             return window.katex.renderToString(expr, { throwOnError: false, displayMode: isDisplay });
           } catch (e) {}
@@ -12007,14 +12099,24 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       }
     }
 
+    const renderParagraphBlocks = (txt) => {
+      const paragraphs = String(txt || '').split(/\r?\n\s*\r?\n/).map(p => p.trim()).filter(Boolean);
+      if (paragraphs.length <= 1) {
+        return `<p class="leading-relaxed whitespace-pre-line">${applyBlankHighlight(formatMathAndTextHtml(txt))}</p>`;
+      }
+      return paragraphs
+        .map(p => `<p class="mb-3 last:mb-0 leading-relaxed whitespace-pre-line">${applyBlankHighlight(formatMathAndTextHtml(p))}</p>`)
+        .join('');
+    };
+
     if (!hasTable) {
-      return { html: applyBlankHighlight(formatMathAndTextHtml(raw)), hasTable: false };
+      return { html: renderParagraphBlocks(raw), hasTable: false };
     }
 
     const html = blocks.map(b => {
       if (b.type === 'table') return b.html;
       const txt = b.text !== undefined ? b.text : (b.lines || []).join('\n');
-      return `<div class="whitespace-pre-line font-semibold text-slate-800 dark:text-slate-100">${applyBlankHighlight(formatMathAndTextHtml(txt))}</div>`;
+      return `<div class="font-semibold text-slate-800 dark:text-slate-100">${renderParagraphBlocks(txt)}</div>`;
     }).join('');
     return { html, hasTable: true };
   }

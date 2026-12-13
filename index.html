@@ -152,7 +152,7 @@
             <div>
               <div class="flex items-center gap-1.5">
                 <span id="brand-logo-text" class="text-base sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 dark:from-indigo-300 dark:via-indigo-200 dark:to-white tracking-tight">QuizSilo</span>
-                <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 13.12.13.15</span>
+                <span class="hidden md:inline-block text-[10px] px-2 py-0.5 bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-indigo-200 border border-brand-200/70 dark:border-slate-700 rounded-full font-bold">BETA 13.12.21.56</span>
               </div>
               <span id="brand-logo-sub" class="hidden sm:block text-[10px] text-slate-400 dark:text-slate-400 font-medium tracking-tight -mt-0.5">เพื่อนคู่คิดคนเตรียมสอบ • AI Companion</span>
             </div>
@@ -1373,8 +1373,8 @@
         </div>
       </div>
 
-      <!-- แผงเลือกข้อ (พับบนมือถือเป็นค่าเริ่มต้น เพื่อให้เห็นโจทย์ทันที) -->
-      <div id="exam-grid-drawer" class="hidden md:block p-3 sm:p-4 flex-grow overflow-y-auto custom-scrollbar max-h-48 md:max-h-[calc(100vh-22rem)] dark:bg-slate-900">
+      <!-- แผงเลือกข้อ (พับบนมือถือเป็นค่าเริ่มต้น เพื่อให้เห็นโจทย์ทันที • ไม่ใช้ flex-grow เพื่อไม่ให้ดันปุ่มพัก/ออก/ส่ง ลงล่างสุดบน Desktop) -->
+      <div id="exam-grid-drawer" class="hidden md:block p-3 sm:p-4 overflow-y-auto custom-scrollbar max-h-48 md:max-h-[calc(100vh-22rem)] dark:bg-slate-900">
         <div id="exam-number-grid" class="grid grid-cols-5 gap-2"></div>
       </div>
 
@@ -1572,19 +1572,35 @@
           <div id="current-q-text" class="text-slate-800 dark:text-slate-100 font-normal text-base sm:text-lg leading-relaxed space-y-2.5">กำลังโหลดโจทย์...</div>
           <div id="current-q-choices" class="space-y-3"></div>
 
+          <!-- แถบปุ่มเปลี่ยนข้อ (วางต่อจากตัวเลือกคำตอบทั้งมือถือและคอม เพื่อให้กดง่ายแม้เฉลยยาว) -->
+          <div class="pt-2 flex items-center justify-between gap-2 sm:gap-4 transition-colors">
+            <button id="btn-prev-q" onclick="prevQuestion()" class="px-3.5 sm:px-4 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 disabled:opacity-40 text-slate-700 dark:text-slate-300 text-xs sm:text-sm font-bold rounded-xl transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
+              <i data-lucide="chevron-left" class="w-4 h-4 shrink-0"></i><span>ข้อก่อนหน้า</span>
+            </button>
+            <button id="btn-instant-reveal" onclick="revealCurrentQuestion()" class="hidden px-3.5 sm:px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-bold rounded-xl shadow-md shadow-amber-500/20 transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
+              <i data-lucide="lightbulb" class="w-4 h-4 shrink-0"></i>
+              <span>ตรวจเฉลยข้อนี้</span>
+            </button>
+            <button id="btn-next-q" onclick="handleNextOrSubmitExam()" class="px-4 sm:px-5 py-2.5 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 disabled:opacity-40 text-white text-xs sm:text-sm font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
+              <span>ข้อถัดไป</span><i data-lucide="chevron-right" class="w-4 h-4 shrink-0"></i>
+            </button>
+          </div>
+
           <div id="current-q-feedback" class="hidden pt-4 border-t border-slate-200/80 dark:border-slate-800 space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-slate-900 p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs">
               <div id="current-q-result-badge" class="text-sm font-bold"></div>
-              <div class="flex items-center gap-2">
-                <button onclick="openFlagQuestionModal()" class="inline-flex items-center gap-1.5 px-3 py-2 text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 border border-rose-200 dark:border-rose-800/60 rounded-xl text-xs font-bold transition-colors cursor-pointer" title="แจ้งข้อสอบหรือเฉลยมีปัญหา">
-                  <i data-lucide="flag" class="w-3.5 h-3.5"></i>
-                  <span>แจ้งข้อนี้ผิด</span>
+              <div class="flex items-center gap-2 w-full sm:w-auto">
+                <button onclick="openFlagQuestionModal()" class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 border border-rose-200 dark:border-rose-800/60 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap" title="แจ้งข้อสอบหรือเฉลยมีปัญหา">
+                  <i data-lucide="flag" class="w-3.5 h-3.5 shrink-0"></i>
+                  <span class="sm:hidden">แจ้งผิด</span>
+                  <span class="hidden sm:inline">แจ้งข้อนี้ผิด</span>
                 </button>
-                <div class="relative" id="current-q-tutor-wrap">
-                  <button onclick="askAiTutorCurrent(event)" id="current-q-tutor-btn" class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/60 rounded-xl text-xs font-bold transition-colors cursor-pointer">
-                    <i data-lucide="sparkles" class="w-4 h-4"></i>
-                    <span>ดูคำอธิบายเฉลย (AI Tutor)</span>
-                    <i id="current-q-tutor-chevron" data-lucide="chevron-down" class="hidden w-3.5 h-3.5 opacity-75"></i>
+                <div class="relative flex-1 sm:flex-initial" id="current-q-tutor-wrap">
+                  <button onclick="askAiTutorCurrent(event)" id="current-q-tutor-btn" class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-2 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/60 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap">
+                    <i data-lucide="sparkles" class="w-4 h-4 shrink-0"></i>
+                    <span class="sm:hidden">เฉลย AI Tutor</span>
+                    <span class="hidden sm:inline">ดูคำอธิบายเฉลย (AI Tutor)</span>
+                    <i id="current-q-tutor-chevron" data-lucide="chevron-down" class="hidden w-3.5 h-3.5 opacity-75 shrink-0"></i>
                   </button>
                   <div id="ai-tutor-model-dropdown" class="hidden absolute right-0 top-full mt-1.5 w-64 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xl py-1.5 z-40">
                     <div class="px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800">เลือก AI เฉลย (Admin)</div>
@@ -1616,19 +1632,6 @@
             <div id="current-q-explanation" class="hidden p-4 sm:p-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed shadow-xs space-y-2.5"></div>
           </div>
         </div>
-      </div>
-
-      <div class="bg-white dark:bg-slate-900 px-5 py-3.5 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-4 transition-colors">
-        <button id="btn-prev-q" onclick="prevQuestion()" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 disabled:opacity-40 text-slate-700 dark:text-slate-300 text-xs sm:text-sm font-bold rounded-xl transition-colors flex items-center gap-1.5">
-          <i data-lucide="chevron-left" class="w-4 h-4"></i><span>ข้อก่อนหน้า</span>
-        </button>
-        <button id="btn-instant-reveal" onclick="revealCurrentQuestion()" class="hidden px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-bold rounded-xl shadow-md shadow-amber-500/20 transition-all flex items-center gap-1.5">
-          <i data-lucide="lightbulb" class="w-4 h-4"></i>
-          <span>ตรวจเฉลยข้อนี้</span>
-        </button>
-        <button id="btn-next-q" onclick="handleNextOrSubmitExam()" class="px-5 py-2.5 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 disabled:opacity-40 text-white text-xs sm:text-sm font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5">
-          <span>ข้อถัดไป</span><i data-lucide="chevron-right" class="w-4 h-4"></i>
-        </button>
       </div>
     </div>
 
@@ -5026,8 +5029,8 @@
 
   <!-- รวมไฟล์ JavaScript -->
   
-  <script src="/supabase-adapter.js?v=13.12.13.15"></script>
-  <script src="/app-bundle.js?v=13.12.13.15"></script>
+  <script src="/supabase-adapter.js?v=13.12.21.56"></script>
+  <script src="/app-bundle.js?v=13.12.21.56"></script>
 
 
 </body>
