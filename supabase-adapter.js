@@ -1359,6 +1359,7 @@ if (typeof window !== 'undefined') {
   }
 
   setInterval(() => {
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
     const prof = getActiveProfile();
     if (prof && !prof.isGuest && prof.uuid) {
       AuthService.touchHeartbeat(prof.uuid);
@@ -1483,18 +1484,25 @@ const BatchesQuestionsService = {
         }
       });
 
-      // Fetch attempted profiles per batch
+      // Fetch attempted profiles per batch (Admin-only: regular users use Pool view and do not display batch attempt avatars)
       let batchAttemptsMap = {};
-      try {
-        const atData = await fetchJsonApi('/api/batches?op=attempts');
-        if (atData?.batchAttempts) {
-          batchAttemptsMap = atData.batchAttempts;
+      const _curProfForAttempts = getActiveProfile();
+      const _needsBatchAttempts = Boolean(
+        _curProfForAttempts &&
+        (_curProfForAttempts.role === 'admin' || _curProfForAttempts.role === 'assistant_admin')
+      );
+      if (_needsBatchAttempts) {
+        try {
+          const atData = await fetchJsonApi('/api/batches?op=attempts');
+          if (atData?.batchAttempts) {
+            batchAttemptsMap = atData.batchAttempts;
+          }
+        } catch (atErr) {
+          console.warn('Could not fetch /api/batches?op=attempts:', atErr);
         }
-      } catch (atErr) {
-        console.warn('Could not fetch /api/batches?op=attempts:', atErr);
       }
 
-      if (Object.keys(batchAttemptsMap).length === 0 && sbClient) {
+      if (_needsBatchAttempts && Object.keys(batchAttemptsMap).length === 0 && sbClient) {
         try {
           const { data: attempts } = await sbClient
             .from('exam_attempts')
@@ -3539,10 +3547,12 @@ const ExamStatsService = {
 
       let query = client
         .from('batches')
-        .select('id, batch_name, batch_category, total_questions, is_verified, user_id')
+        .select('id, batch_name, batch_category, total_questions, is_verified, user_id, visibility')
         .eq('is_verified', true);
 
-      if (isMyUploads && userId) query = query.eq('user_id', userId);
+      if (isMyUploads && userId) {
+        query = query.eq('user_id', userId).eq('visibility', 'private');
+      }
 
       const { data: verifiedBatches, error } = await query;
       if (error) throw error;
@@ -3557,14 +3567,14 @@ const ExamStatsService = {
         batchMap[b.id] = (b.batch_category || 'ทั่วไป').split('|')[0].trim() || 'ทั่วไป';
       });
 
-      // Fetch questions with category and sub_category in pages (to avoid 1,000-row cap)
+      // Fetch ONLY lightweight category columns (cuts Supabase Egress ~90% vs pulling question_text/explanation!)
       let allQuestions = [];
       let from = 0;
       const pageSize = 1000;
       while (true) {
         const { data: qChunk, error: qErr } = await client
           .from('questions')
-          .select('id, batch_id, category, sub_category, question_text, choice_a, choice_b, explanation')
+          .select('id, batch_id, category, sub_category')
           .in('batch_id', batchIds)
           .range(from, from + pageSize - 1);
 
@@ -3575,11 +3585,10 @@ const ExamStatsService = {
         from += pageSize;
       }
 
-      const { canonicalQuestions } = deduplicateQuestionsPool(allQuestions);
       const tree = Object.create(null);
       let totalVerified = 0;
 
-      canonicalQuestions.forEach((q) => {
+      allQuestions.forEach((q) => {
         const cat = (q.category || batchMap[q.batch_id] || 'ทั่วไป').trim();
         const subCat = (q.sub_category || 'ทั่วไป').trim();
 

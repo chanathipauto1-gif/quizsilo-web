@@ -912,8 +912,15 @@
     setupCategoryDropdownListener();
     setupKeyboardShortcuts();
     loadBatches();
-    loadQueueStatus();
-    queuePollTimer = setInterval(() => loadQueueStatus(false), 15000);
+    // Only poll queue status when tab is visible AND user has active upload jobs or is viewing the import tab
+    queuePollTimer = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      const isUploadOpen = !document.getElementById('page-upload')?.classList.contains('hidden');
+      const isImportTabOpen = isUploadOpen && !document.getElementById('personal-subview-import')?.classList.contains('hidden');
+      if (window._hasActiveUploadJobs || isImportTabOpen) {
+        loadQueueStatus(false);
+      }
+    }, 15000);
     if (localStorage.getItem('quizsilo_upload_guide_collapsed') === 'true') {
       toggleUploadGuide(true);
     }
@@ -3584,7 +3591,13 @@
     if (typeof updateUserTierAndQuotaUI === 'function') updateUserTierAndQuotaUI();
   }
 
+  let _lastHubRefreshAt = 0;
+
   function refreshPublicHubData() {
+    const now = Date.now();
+    if (now - _lastHubRefreshAt < 3000) return;
+    _lastHubRefreshAt = now;
+
     const icon = document.getElementById('dash-refresh-icon');
     if (icon) {
       icon.classList.add('animate-spin');
@@ -3593,11 +3606,14 @@
     const isDashVisible = !document.getElementById('page-dashboard')?.classList.contains('hidden');
     const isUploadVisible = !document.getElementById('page-upload')?.classList.contains('hidden');
     if (isUploadVisible) {
-      if (typeof loadBatches === 'function') loadBatches(true);
+      // Personal Library refresh: only refresh personal/private data (never re-fetch Public Library pool/list)
       if (typeof loadPrivateAndTutorBatches === 'function') loadPrivateAndTutorBatches();
+      if (typeof syncCloudDraftsToLocal === 'function') syncCloudDraftsToLocal(true);
       if (typeof loadQueueStatus === 'function') loadQueueStatus(true);
       if (_activePersonalHubTab === 'stats' || _activePersonalHubTab === 'history') {
         loadAndRenderPersonalLibraryStats(true);
+      } else if (typeof renderMyBatches === 'function') {
+        renderMyBatches();
       }
     } else if (isDashVisible) {
       loadUserDashboard(true);
@@ -3639,6 +3655,8 @@
     } else if (_activePersonalHubTab === 'stats' || _activePersonalHubTab === 'history') {
       renderInProgressExams();
       loadAndRenderPersonalLibraryStats(false);
+    } else if (_activePersonalHubTab === 'import') {
+      if (typeof loadQueueStatus === 'function') loadQueueStatus(false);
     }
     if (typeof lucide !== 'undefined') lucide.createIcons();
   }
@@ -6847,10 +6865,8 @@
 
   function refreshCurrentLibraryView() {
     if (typeof _masteryAnalyticsCache !== 'undefined') _masteryAnalyticsCache = null;
+    // loadBatches(true) already triggers loadPublicPoolView(true) when in pool view; avoid double-fetching
     loadBatches(true);
-    if (!isPublicLibraryAdmin() || libraryViewMode === 'pool') {
-      loadPublicPoolView(true);
-    }
   }
 
   function togglePublicPoolSubList(idx) {
@@ -10697,6 +10713,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
 
         const navBadge = document.getElementById('nav-queue-badge');
         const activeJobs = (status.pending || 0) + (status.processing || 0);
+        window._hasActiveUploadJobs = activeJobs > 0;
         if (activeJobs > 0) {
           navBadge.textContent = activeJobs;
           navBadge.classList.remove('hidden');
@@ -15309,51 +15326,43 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
   function loadCustomQuizCategories() {
     const container = document.getElementById('custom-quiz-category-container');
     if (!container) return;
-    container.innerHTML = `
-      <div class="py-4 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
-        <i data-lucide="loader-2" class="w-4 h-4 animate-spin text-brand-500"></i>
-        <span>กำลังโหลดหมวดหมู่และหัวข้อย่อย...</span>
-      </div>
-    `;
-    if (window.lucide) lucide.createIcons();
 
-    google.script.run
-      .withSuccessHandler(res => {
-        if (!res || !res.success || !res.categories || res.categories.length === 0) {
-          const emptyMsg = currentQuizSourceScope === 'my_uploads'
-            ? 'ยังไม่พบข้อสอบที่ผ่านการ Review ในชุดที่คุณอัปโหลด กรุณาตรวจเฉลยในหน้า My Dashboard อย่างน้อย 1 ชุด'
-            : 'ยังไม่พบข้อสอบที่ผ่านการ Review ในคลัง กรุณาตรวจทานข้อสอบในหน้า Review & Edit อย่างน้อย 1 ชุด';
-          container.innerHTML = `
-            <div class="p-3 text-center text-xs text-amber-700 bg-amber-50 rounded-xl border border-amber-200">
-              ${emptyMsg}
-            </div>
-          `;
-          const availEl = document.getElementById('custom-quiz-total-available');
-          if (availEl) availEl.textContent = 'มีข้อสอบในคลัง 0 ข้อ';
-          return;
-        }
-
-        verifiedCategoriesCache = res.categories;
+    const renderCategoriesRes = (res) => {
+      if (!res || !res.success || !res.categories || res.categories.length === 0) {
+        const emptyMsg = currentQuizSourceScope === 'my_uploads'
+          ? 'ยังไม่พบข้อสอบที่ผ่านการ Review ในชุดที่คุณอัปโหลด กรุณาตรวจเฉลยในหน้าคลังส่วนตัว อย่างน้อย 1 ชุด'
+          : 'ยังไม่พบข้อสอบที่ผ่านการ Review ในคลัง กรุณาตรวจทานข้อสอบในหน้า Review & Edit อย่างน้อย 1 ชุด';
+        container.innerHTML = `
+          <div class="p-3 text-center text-xs text-amber-700 bg-amber-50 rounded-xl border border-amber-200">
+            ${emptyMsg}
+          </div>
+        `;
         const availEl = document.getElementById('custom-quiz-total-available');
-        if (availEl) availEl.textContent = `มีข้อสอบผ่านการตรวจสอบ ${res.totalVerified || 0} ข้อ`;
+        if (availEl) availEl.textContent = 'มีข้อสอบในคลัง 0 ข้อ';
+        return;
+      }
 
-        selectedQuizCategories = new Set();
-        const preTargets = pendingPreselectQuizTargets;
-        pendingPreselectQuizTargets = null;
+      verifiedCategoriesCache = res.categories;
+      const availEl = document.getElementById('custom-quiz-total-available');
+      if (availEl) availEl.textContent = `มีข้อสอบผ่านการตรวจสอบ ${res.totalVerified || 0} ข้อ`;
 
-        const getMajorFromSub = (subName) => {
-          const s = String(subName || '').trim();
-          if (typeof window !== 'undefined' && typeof window.extractMajorFromSubCategory === 'function') {
-            return window.extractMajorFromSubCategory(s) || 'อื่นๆ';
-          }
-          return s.includes(' : ') ? s.split(' : ')[0].trim() : 'อื่นๆ';
-        };
-        const getDotColor = (catName) => (typeof getCategoryColor === 'function' ? getCategoryColor(catName) : '#6366f1');
-        const pendingIndeterminateMajor = [];
-        const pendingIndeterminateMain = [];
+      selectedQuizCategories = new Set();
+      const preTargets = pendingPreselectQuizTargets;
+      pendingPreselectQuizTargets = null;
 
-        // Render accordion tree with main categories, optional 3-layer Major groups, and child subcategories
-        container.innerHTML = res.categories.map((cat, cIdx) => {
+      const getMajorFromSub = (subName) => {
+        const s = String(subName || '').trim();
+        if (typeof window !== 'undefined' && typeof window.extractMajorFromSubCategory === 'function') {
+          return window.extractMajorFromSubCategory(s) || 'อื่นๆ';
+        }
+        return s.includes(' : ') ? s.split(' : ')[0].trim() : 'อื่นๆ';
+      };
+      const getDotColor = (catName) => (typeof getCategoryColor === 'function' ? getCategoryColor(catName) : '#6366f1');
+      const pendingIndeterminateMajor = [];
+      const pendingIndeterminateMain = [];
+
+      // Render accordion tree with main categories, optional 3-layer Major groups, and child subcategories
+      container.innerHTML = res.categories.map((cat, cIdx) => {
           const hasSubs = Array.isArray(cat.subCategories) && cat.subCategories.length > 0;
           const catLower = String(cat.name || '').trim().toLowerCase();
           const isCatTargeted = !preTargets || preTargets.has(catLower);
@@ -15516,7 +15525,50 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         syncExpandAllQuizButtonText();
         updateCustomQuizSelectedSummary();
         if (window.lucide) lucide.createIcons();
-      })
+    };
+
+    // Instant 0ms render for Public Library when _masteryAnalyticsCache is already loaded in RAM
+    if (
+      currentQuizSourceScope !== 'my_uploads' &&
+      typeof _masteryAnalyticsCache !== 'undefined' &&
+      _masteryAnalyticsCache &&
+      _masteryAnalyticsCache.data &&
+      Array.isArray(_masteryAnalyticsCache.data.categories) &&
+      _masteryAnalyticsCache.data.categories.length > 0
+    ) {
+      const cachedCats = _masteryAnalyticsCache.data.categories
+        .map(c => ({
+          name: c.name,
+          count: Number(c.total || c.count || 0),
+          subCategories: (Array.isArray(c.subCategories) ? c.subCategories : [])
+            .map(s => ({ name: s.name, count: Number(s.total || s.count || 0) }))
+            .sort((a, b) => b.count - a.count)
+        }))
+        .sort((a, b) => b.count - a.count);
+      const totalV = Number(_masteryAnalyticsCache.data.summary?.totalPool || 0) ||
+        cachedCats.reduce((acc, c) => acc + c.count, 0);
+      renderCategoriesRes({ success: true, categories: cachedCats, totalVerified: totalV });
+
+      // Silently warm pool_meta in background while user picks categories so Start Quiz is instant
+      if (!window.__quizsiloPoolMetaCache && typeof google !== 'undefined' && google.script?.run) {
+        google.script.run
+          .withSuccessHandler(() => {})
+          .withFailureHandler(() => {})
+          .getAvailableVerifiedCategories(currentUserProfile, 'public');
+      }
+      return;
+    }
+
+    container.innerHTML = `
+      <div class="py-4 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
+        <i data-lucide="loader-2" class="w-4 h-4 animate-spin text-brand-500"></i>
+        <span>กำลังโหลดหมวดหมู่และหัวข้อย่อย...</span>
+      </div>
+    `;
+    if (window.lucide) lucide.createIcons();
+
+    google.script.run
+      .withSuccessHandler(renderCategoriesRes)
       .withFailureHandler(err => {
         container.innerHTML = `<div class="p-3 text-center text-xs text-rose-600">โหลดหมวดหมู่ไม่สำเร็จ: ${err.message}</div>`;
       })
@@ -17571,10 +17623,18 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     return legacyMap[v] || 'megaphone';
   }
 
-  function loadGlobalAnnouncement() {
+  function loadGlobalAnnouncement(force = false) {
+    const TTL_MS = 30 * 60 * 1000;
+    const cached = window.__quizsiloAnnouncementCache;
+    if (!force && cached && (Date.now() - cached.ts) < TTL_MS) {
+      currentGlobalAnnouncement = cached.announcement || null;
+      renderGlobalAnnouncement(currentGlobalAnnouncement);
+      return;
+    }
     google.script.run
       .withSuccessHandler(res => {
         currentGlobalAnnouncement = (res && res.announcement) ? res.announcement : null;
+        window.__quizsiloAnnouncementCache = { ts: Date.now(), announcement: currentGlobalAnnouncement };
         renderGlobalAnnouncement(currentGlobalAnnouncement);
       })
       .withFailureHandler(err => {
@@ -17834,6 +17894,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         if (res && res.success) {
           showToast('success', 'บันทึกประกาศหน้าแรกเรียบร้อยแล้ว');
           currentGlobalAnnouncement = { ...payload, updatedAt: new Date().toISOString() };
+          window.__quizsiloAnnouncementCache = { ts: Date.now(), announcement: currentGlobalAnnouncement };
           renderGlobalAnnouncement(currentGlobalAnnouncement);
           loadAdminAnnouncementForm();
         } else {
