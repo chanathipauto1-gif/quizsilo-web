@@ -3416,7 +3416,8 @@ const ExamStatsService = {
   },
 
   async _getPublicPoolMeta(forceRefresh = false) {
-    const TTL_MS = 5 * 60 * 1000;
+    const TTL_MS = 30 * 60 * 1000;
+    const isExplicitRebuild = forceRefresh === 'rebuild';
     const cached = window.__quizsiloPoolMetaCache;
     if (!forceRefresh && cached && (Date.now() - cached.ts) < TTL_MS && Array.isArray(cached.data?.items)) {
       return cached.data;
@@ -3424,7 +3425,8 @@ const ExamStatsService = {
     if (!forceRefresh && window.__quizsiloPoolMetaPromise) {
       return window.__quizsiloPoolMetaPromise;
     }
-    const url = forceRefresh ? `/api/batches?op=pool_meta&_t=${Date.now()}` : '/api/batches?op=pool_meta';
+    // Never bust Vercel Edge CDN on normal refresh; DB-backed system_cache handles invalidation on public edits.
+    const url = isExplicitRebuild ? `/api/batches?op=pool_meta&rebuild=1&_t=${Date.now()}` : '/api/batches?op=pool_meta';
     const promise = (async () => {
       try {
         const res = await fetchJsonApi(url);

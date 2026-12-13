@@ -365,6 +365,10 @@ async function handleSave(req, res, body) {
       });
     } catch (le) {}
 
+    if (finalVis === 'public') {
+      await invalidatePublicPoolMetaCache(headers);
+    }
+
     return res.status(200).json({ success: true, batchId: batch.id });
   } catch (err) {
     console.error('Save batch API error:', err);
@@ -538,6 +542,8 @@ async function handleReviewSave(req, res, body) {
       }
     }
 
+    await invalidatePublicPoolMetaCache(headers);
+
     return res.status(200).json({
       success: true,
       message: wasAutoHidden
@@ -606,6 +612,8 @@ async function handleDelete(req, res, body) {
       console.warn('Could not record delete audit log:', le);
     }
 
+    await invalidatePublicPoolMetaCache(headers);
+
     return res.status(200).json({ success: true, message: 'ลบชุดข้อสอบเรียบร้อยแล้ว' });
   } catch (err) {
     console.error('Batch delete error:', err);
@@ -641,10 +649,51 @@ function getQuestionFingerprintServer(q) {
   return `${normQ}|${normA}|${normB}`;
 }
 
+async function invalidatePublicPoolMetaCache(headers) {
+  try {
+    await fetch(`${SUPABASE_URL}/rest/v1/system_cache?cache_key=eq.public_pool_meta`, {
+      method: 'DELETE',
+      headers: headers || getHeaders(true)
+    });
+  } catch (_) {}
+}
+
 async function handlePoolMeta(req, res) {
   const headers = getHeaders(false);
+  const writeHeaders = getHeaders(true);
+
+  let forceRebuild = false;
+  if (req.query && req.query.rebuild === '1') {
+    forceRebuild = true;
+  } else if (req.url && req.url.includes('rebuild=1')) {
+    forceRebuild = true;
+  }
 
   try {
+    // Step 0: Fast DB-backed cache read (~200 KB single row vs ~12 MB full questions scan!)
+    // Survives Vercel deployments and Edge CDN purges.
+    if (!forceRebuild) {
+      try {
+        const cacheRes = await fetch(
+          `${SUPABASE_URL}/rest/v1/system_cache?cache_key=eq.public_pool_meta&select=payload,updated_at&limit=1`,
+          { headers }
+        );
+        if (cacheRes.ok) {
+          const cacheRows = await cacheRes.json();
+          const row = Array.isArray(cacheRows) && cacheRows.length > 0 ? cacheRows[0] : null;
+          if (row && row.payload && Array.isArray(row.payload.items)) {
+            res.setHeader('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800');
+            return res.status(200).json({
+              ...row.payload,
+              cacheSource: 'db_cache'
+            });
+          }
+        }
+      } catch (cacheErr) {
+        console.warn('system_cache read skipped:', cacheErr?.message || cacheErr);
+      }
+    }
+
     let bRes = await fetch(
       `${SUPABASE_URL}/rest/v1/batches?is_verified=eq.true&visibility=eq.public&select=id,batch_name,batch_category,user_id`,
       { headers }
@@ -756,14 +805,34 @@ async function handlePoolMeta(req, res) {
     });
 
     const duplicateCount = Math.max(0, allQ.length - items.length);
-    res.setHeader('Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=7200');
-    return res.status(200).json({
+    const resultPayload = {
       success: true,
       generatedAt: new Date().toISOString(),
       duplicateCount,
       batches: batchMap,
       items
-    });
+    };
+
+    // Persist computed pool_meta into system_cache so subsequent deploys & CDN misses only read ~200 KB
+    try {
+      await fetch(`${SUPABASE_URL}/rest/v1/system_cache?on_conflict=cache_key`, {
+        method: 'POST',
+        headers: {
+          ...writeHeaders,
+          Prefer: 'resolution=merge-duplicates,return=minimal'
+        },
+        body: JSON.stringify({
+          cache_key: 'public_pool_meta',
+          payload: resultPayload,
+          updated_at: new Date().toISOString()
+        })
+      });
+    } catch (saveCacheErr) {
+      console.warn('system_cache write skipped:', saveCacheErr?.message || saveCacheErr);
+    }
+
+    res.setHeader('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800');
+    return res.status(200).json(resultPayload);
   } catch (err) {
     console.error('pool_meta error:', err);
     return res.status(500).json({ success: false, error: err.message });
@@ -1276,6 +1345,10 @@ async function handleUpdateVisibility(req, res, body) {
     if (!upRes.ok) {
       const upErr = await upRes.text();
       return res.status(500).json({ success: false, error: upErr });
+    }
+
+    if (targetVisibility === 'public' || curBatch.visibility === 'public') {
+      await invalidatePublicPoolMetaCache(headers);
     }
 
     return res.status(200).json({

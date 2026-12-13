@@ -317,6 +317,13 @@ module.exports = async function handler(req, res) {
         body: JSON.stringify(batchPatch)
       });
 
+      try {
+        await fetch(`${SUPABASE_URL}/rest/v1/system_cache?cache_key=eq.public_pool_meta`, {
+          method: 'DELETE',
+          headers
+        });
+      } catch (_) {}
+
       return res.status(200).json({
         success: true,
         deletedCount: items.length,
@@ -371,6 +378,15 @@ module.exports = async function handler(req, res) {
         } else {
           errors.push({ id: it.id || it.questionNo, error: await upRes.text().catch(() => 'PATCH failed') });
         }
+      }
+
+      if (updatedCount > 0) {
+        try {
+          await fetch(`${SUPABASE_URL}/rest/v1/system_cache?cache_key=eq.public_pool_meta`, {
+            method: 'DELETE',
+            headers
+          });
+        } catch (_) {}
       }
 
       return res.status(200).json({
