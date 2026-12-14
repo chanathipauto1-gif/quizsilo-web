@@ -5118,7 +5118,7 @@ const AdminAuditService = {
         { data: attempts, error: aErr },
         { data: batches, error: bErr }
       ] = await Promise.all([
-        client.from('profiles').select('id,email,nickname,display_name,avatar,role,target_exams,major_subject,occupation,age_group,referral_source,last_seen_at,created_at').order('created_at', { ascending: false }),
+        client.from('profiles').select('id,email,nickname,display_name,avatar,role,target_exams,occupation,age_group,referral_source,last_seen_at,created_at').order('created_at', { ascending: false }),
         client.from('exam_attempts').select('id,user_id,batch_id,score,total_questions,percent,created_at'),
         client.from('batches').select('id,user_id,total_questions,created_at')
       ]);

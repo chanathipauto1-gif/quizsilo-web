@@ -81,7 +81,7 @@ async function handleStats(req, res) {
   try {
     const todayBangkok = getBangkokDateStr(new Date());
     const [profilesRes, attemptsRes, batchesRes, rolesRes, quotasRes, examLogsRes, subsRes, dailyRes] = await Promise.all([
-      fetch(SUPABASE_URL + '/rest/v1/profiles?select=id,email,nickname,display_name,avatar,role,target_exams,major_subject,occupation,age_group,referral_source,last_seen_at,created_at&order=created_at.desc', { headers }),
+      fetch(SUPABASE_URL + '/rest/v1/profiles?select=id,email,nickname,display_name,avatar,role,target_exams,occupation,age_group,referral_source,last_seen_at,created_at&order=created_at.desc', { headers }),
       fetch(SUPABASE_URL + '/rest/v1/exam_attempts?select=id,user_id,batch_id,score,total_questions,percent,created_at', { headers }),
       fetch(SUPABASE_URL + '/rest/v1/batches?select=id,user_id,total_questions,created_at', { headers }),
       fetch(SUPABASE_URL + '/rest/v1/scan_ledger?status=like.SYSTEM_ROLE*&select=user_id,status,created_at&order=created_at.asc', { headers }),
