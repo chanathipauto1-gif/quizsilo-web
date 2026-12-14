@@ -236,21 +236,52 @@
 
       try {
         const res = await window.signUpWithEmail(email, pass, name);
+        const isDuplicateEmail = Boolean(
+          res?.user &&
+          Array.isArray(res.user.identities) &&
+          res.user.identities.length === 0
+        );
+        if (isDuplicateEmail) {
+          Swal.fire({
+            icon: 'info',
+            title: 'อีเมลนี้มีบัญชีอยู่แล้ว',
+            text: 'กรุณาสลับไปที่แท็บ "เข้าสู่ระบบ" หรือกด "ลืมรหัสผ่าน?" เพื่อตั้งรหัสผ่านใหม่ครับ',
+            confirmButtonColor: '#4f46e5'
+          });
+          switchAuthTab('signin');
+          const signinEmail = document.getElementById('auth-signin-email');
+          if (signinEmail) signinEmail.value = email;
+          return;
+        }
+
         closeAuthModal();
         if (res?.session) {
           showToast('success', `ยินดีต้อนรับ ${name}! สมัครสมาชิกสำเร็จ`, 3500);
         } else {
-          Swal.fire({
-            icon: 'success',
-            title: 'สร้างบัญชีสำเร็จ',
-            text: 'ยินดีต้อนรับสู่ QuizSilo! บัญชีของคุณพร้อมใช้งานแล้ว',
-            confirmButtonColor: '#4f46e5'
+          const safeEmail = typeof escapeHtml === 'function' ? escapeHtml(email) : email;
+          const result = await Swal.fire({
+            icon: 'info',
+            title: 'ส่งลิงก์ยืนยันอีเมลแล้ว',
+            html: `<div class="text-sm text-slate-600 space-y-2 text-left leading-relaxed">
+              <p>ระบบส่งลิงก์ยืนยันตัวตนไปที่ <b class="text-slate-900">${safeEmail}</b> แล้ว</p>
+              <p>กรุณาเปิดกล่องจดหมาย (หรือโฟลเดอร์ Spam/Junk) แล้วกดลิงก์ยืนยันเพื่อเข้าใช้งานครับ</p>
+            </div>`,
+            confirmButtonText: 'รับทราบ',
+            showDenyButton: true,
+            denyButtonText: 'ส่งลิงก์ยืนยันอีกครั้ง',
+            confirmButtonColor: '#4f46e5',
+            denyButtonColor: '#64748b'
           });
+          if (result.isDenied) {
+            await handleResendVerificationEmail(email);
+          }
         }
       } catch (err) {
         let msg = err?.message || String(err);
         if (msg.includes('already registered') || msg.includes('User already registered')) {
           msg = 'อีเมลนี้ถูกใช้งานแล้ว กรุณาสลับไปที่แท็บ "เข้าสู่ระบบ"';
+        } else if (msg.toLowerCase().includes('rate limit') || msg.includes('security purposes')) {
+          msg = 'ส่งอีเมลถี่เกินไป กรุณารอสักครู่ (ประมาณ 1 นาที) แล้วลองใหม่อีกครั้ง';
         }
         Swal.fire({ icon: 'error', title: 'สมัครสมาชิกไม่สำเร็จ', text: msg, confirmButtonColor: '#4f46e5' });
       } finally {
@@ -281,6 +312,25 @@
         showToast('success', 'เข้าสู่ระบบเรียบร้อยแล้ว', 3000);
       } catch (err) {
         let msg = err?.message || String(err);
+        if (msg.toLowerCase().includes('email not confirmed')) {
+          const safeEmail = typeof escapeHtml === 'function' ? escapeHtml(email) : email;
+          const result = await Swal.fire({
+            icon: 'warning',
+            title: 'ยังไม่ได้ยืนยันอีเมล',
+            html: `<div class="text-sm text-slate-600 space-y-2 text-left leading-relaxed">
+              <p>บัญชี <b class="text-slate-900">${safeEmail}</b> ยังไม่ได้กดลิงก์ยืนยันตัวตนในอีเมลครับ</p>
+              <p>กรุณาตรวจสอบกล่องจดหมาย (หรือ Spam/Junk) หรือกดปุ่มด้านล่างเพื่อส่งลิงก์ยืนยันใหม่</p>
+            </div>`,
+            confirmButtonText: 'ส่งลิงก์ยืนยันอีกครั้ง',
+            showCancelButton: true,
+            cancelButtonText: 'ปิด',
+            confirmButtonColor: '#4f46e5'
+          });
+          if (result.isConfirmed) {
+            await handleResendVerificationEmail(email);
+          }
+          return;
+        }
         if (msg.includes('Invalid login credentials')) {
           msg = 'อีเมลหรือรหัสผ่านไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง';
         }
@@ -291,6 +341,127 @@
       }
     }
   }
+
+  let _lastResendVerifyAt = 0;
+  async function handleResendVerificationEmail(email) {
+    const cleanEmail = String(email || '').trim();
+    if (!cleanEmail) return;
+    const elapsed = Date.now() - _lastResendVerifyAt;
+    if (elapsed < 60000) {
+      const waitSec = Math.ceil((60000 - elapsed) / 1000);
+      Swal.fire({
+        icon: 'info',
+        title: 'กรุณารอสักครู่',
+        text: `สามารถกดส่งลิงก์ยืนยันอีกครั้งได้ในอีก ${waitSec} วินาที`,
+        confirmButtonColor: '#4f46e5'
+      });
+      return;
+    }
+    try {
+      await window.resendVerificationEmail(cleanEmail);
+      _lastResendVerifyAt = Date.now();
+      Swal.fire({
+        icon: 'success',
+        title: 'ส่งลิงก์ยืนยันใหม่แล้ว',
+        text: `กรุณาตรวจสอบกล่องจดหมายของ ${cleanEmail} (รวมถึงโฟลเดอร์ Spam/Junk)`,
+        confirmButtonColor: '#4f46e5'
+      });
+    } catch (err) {
+      const raw = err?.message || String(err);
+      const msg = (raw.toLowerCase().includes('rate limit') || raw.includes('security purposes'))
+        ? 'ส่งอีเมลถี่เกินไป กรุณารอสักครู่แล้วลองใหม่'
+        : raw;
+      Swal.fire({ icon: 'error', title: 'ส่งอีเมลไม่สำเร็จ', text: msg, confirmButtonColor: '#4f46e5' });
+    }
+  }
+
+  async function openForgotPasswordDialog() {
+    const prefill = (document.getElementById('auth-signin-email')?.value || '').trim();
+    const { value: email } = await Swal.fire({
+      title: 'รีเซ็ตรหัสผ่าน',
+      text: 'กรอกอีเมลที่ใช้สมัครสมาชิก ระบบจะส่งลิงก์ตั้งรหัสผ่านใหม่ไปให้ทางอีเมลครับ',
+      input: 'email',
+      inputValue: prefill,
+      inputPlaceholder: 'name@example.com',
+      showCancelButton: true,
+      confirmButtonText: 'ส่งลิงก์รีเซ็ตรหัสผ่าน',
+      cancelButtonText: 'ยกเลิก',
+      confirmButtonColor: '#4f46e5',
+      inputValidator: (val) => {
+        if (!val || !val.includes('@')) return 'กรุณากรอกอีเมลให้ถูกต้อง';
+      }
+    });
+    if (!email) return;
+
+    try {
+      await window.requestPasswordReset(email);
+      Swal.fire({
+        icon: 'success',
+        title: 'ส่งลิงก์รีเซ็ตรหัสผ่านแล้ว',
+        text: `กรุณาเปิดอีเมล ${email} (หรือโฟลเดอร์ Spam/Junk) แล้วกดลิงก์เพื่อตั้งรหัสผ่านใหม่ครับ`,
+        confirmButtonColor: '#4f46e5'
+      });
+    } catch (err) {
+      const raw = err?.message || String(err);
+      const msg = (raw.toLowerCase().includes('rate limit') || raw.includes('security purposes'))
+        ? 'ส่งคำขอถี่เกินไป กรุณารอสักครู่แล้วลองใหม่'
+        : raw;
+      Swal.fire({ icon: 'error', title: 'ส่งลิงก์ไม่สำเร็จ', text: msg, confirmButtonColor: '#4f46e5' });
+    }
+  }
+
+  async function openSetNewPasswordDialog() {
+    const { value: newPass } = await Swal.fire({
+      title: 'ตั้งรหัสผ่านใหม่',
+      html: `
+        <div class="text-left space-y-3 pt-1">
+          <p class="text-xs text-slate-600">กรอกรหัสผ่านใหม่สำหรับบัญชี QuizSilo ของคุณ (อย่างน้อย 6 ตัวอักษร)</p>
+          <input id="swal-new-pass" type="password" minlength="6" placeholder="รหัสผ่านใหม่" class="swal2-input !m-0 !w-full !text-sm">
+          <input id="swal-confirm-pass" type="password" minlength="6" placeholder="ยืนยันรหัสผ่านใหม่อีกครั้ง" class="swal2-input !m-0 !w-full !text-sm">
+        </div>
+      `,
+      focusConfirm: false,
+      allowOutsideClick: false,
+      showCancelButton: true,
+      confirmButtonText: 'บันทึกรหัสผ่านใหม่',
+      cancelButtonText: 'ยกเลิก',
+      confirmButtonColor: '#4f46e5',
+      preConfirm: () => {
+        const p1 = (document.getElementById('swal-new-pass')?.value || '').trim();
+        const p2 = (document.getElementById('swal-confirm-pass')?.value || '').trim();
+        if (p1.length < 6) {
+          Swal.showValidationMessage('รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 6 ตัวอักษร');
+          return false;
+        }
+        if (p1 !== p2) {
+          Swal.showValidationMessage('รหัสผ่านทั้งสองช่องไม่ตรงกัน');
+          return false;
+        }
+        return p1;
+      }
+    });
+    if (!newPass) return;
+
+    try {
+      await window.updateUserPassword(newPass);
+      Swal.fire({
+        icon: 'success',
+        title: 'เปลี่ยนรหัสผ่านสำเร็จ',
+        text: 'คุณสามารถใช้งานบัญชีด้วยรหัสผ่านใหม่ได้ทันทีครับ',
+        confirmButtonColor: '#4f46e5'
+      });
+    } catch (err) {
+      Swal.fire({
+        icon: 'error',
+        title: 'เปลี่ยนรหัสผ่านไม่สำเร็จ',
+        text: err?.message || String(err),
+        confirmButtonColor: '#4f46e5'
+      });
+    }
+  }
+  window.openForgotPasswordDialog = openForgotPasswordDialog;
+  window.openSetNewPasswordDialog = openSetNewPasswordDialog;
+  window.handleResendVerificationEmail = handleResendVerificationEmail;
 
   // Profile-Scoped Client Draft State Helpers (Local Cache + Cloud Cross-Device Sync)
   const _draftCloudTimers = {};
@@ -18578,7 +18749,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
   function generatePromoComment(item) {
     const ansThai = getThaiChoiceLetter(item.answer);
     const choiceText = getChoiceTextByAnswer(item);
-    const directLink = `https://quizsilo-web.vercel.app/?quiz=${encodeURIComponent(item.batchId || '')}`;
+    const directLink = `https://quizsilo.app/?quiz=${encodeURIComponent(item.batchId || '')}`;
     const ansHeading = choiceText ? `เฉลยคือข้อ ${ansThai}. ${choiceText} ครับ!` : `เฉลยคือข้อ ${ansThai} ครับ!`;
     const explText = item.explanation ? `\nคำอธิบายเฉลย: ${item.explanation}\n` : '';
     const batchTitle = item.batchName || 'ชุดข้อสอบ';
@@ -19825,7 +19996,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     ctx.font = 'bold 24px ' + fontMain;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('QuizSilo • คลังข้อสอบอัจฉริยะ (ฝึกทำข้อสอบฟรีที่ quizsilo-web.vercel.app)', W / 2, footerY);
+    ctx.fillText('QuizSilo • คลังข้อสอบอัจฉริยะ (ฝึกทำข้อสอบฟรีที่ quizsilo.app)', W / 2, footerY);
     ctx.globalAlpha = 1.0;
   }
 

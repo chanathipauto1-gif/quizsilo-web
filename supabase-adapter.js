@@ -885,6 +885,7 @@ const AuthService = {
         email: cleanEmail,
         password: cleanPass,
         options: {
+          emailRedirectTo: window.location.origin,
           data: {
             full_name: cleanName || cleanEmail.split('@')[0],
             name: cleanName || cleanEmail.split('@')[0]
@@ -895,6 +896,10 @@ const AuthService = {
 
       if (data?.session?.user) {
         await this.syncAuthWithProfile(data.session.user);
+      } else {
+        try {
+          localStorage.removeItem('quizsilo_auth_switching');
+        } catch (e) {}
       }
       return { success: true, user: data?.user, session: data?.session };
     } catch (err) {
@@ -936,6 +941,39 @@ const AuthService = {
       } catch (e) {}
       throw err;
     }
+  },
+
+  async resendVerificationEmail(email) {
+    if (!sbClient) throw new Error('ไม่สามารถเชื่อมต่อ Supabase ได้ กรุณารีเฟรชหน้าเว็บ');
+    const cleanEmail = (email || '').trim().toLowerCase();
+    if (!cleanEmail) throw new Error('กรุณากรอกอีเมล');
+    const { error } = await sbClient.auth.resend({
+      type: 'signup',
+      email: cleanEmail,
+      options: { emailRedirectTo: window.location.origin }
+    });
+    if (error) throw error;
+    return { success: true };
+  },
+
+  async requestPasswordReset(email) {
+    if (!sbClient) throw new Error('ไม่สามารถเชื่อมต่อ Supabase ได้ กรุณารีเฟรชหน้าเว็บ');
+    const cleanEmail = (email || '').trim().toLowerCase();
+    if (!cleanEmail) throw new Error('กรุณากรอกอีเมลที่ต้องการรีเซ็ตรหัสผ่าน');
+    const { error } = await sbClient.auth.resetPasswordForEmail(cleanEmail, {
+      redirectTo: window.location.origin
+    });
+    if (error) throw error;
+    return { success: true };
+  },
+
+  async updateUserPassword(newPassword) {
+    if (!sbClient) throw new Error('ไม่สามารถเชื่อมต่อ Supabase ได้ กรุณารีเฟรชหน้าเว็บ');
+    const cleanPass = (newPassword || '').trim();
+    if (cleanPass.length < 6) throw new Error('รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 6 ตัวอักษร');
+    const { data, error } = await sbClient.auth.updateUser({ password: cleanPass });
+    if (error) throw error;
+    return { success: true, user: data?.user };
   },
 
   async signOutUser() {
@@ -1354,6 +1392,9 @@ if (typeof window !== 'undefined') {
   window.signOutUser = () => AuthService.signOutUser();
   window.signUpWithEmail = (email, pass, name) => AuthService.signUpWithEmail(email, pass, name);
   window.signInWithEmail = (email, pass) => AuthService.signInWithEmail(email, pass);
+  window.resendVerificationEmail = (email) => AuthService.resendVerificationEmail(email);
+  window.requestPasswordReset = (email) => AuthService.requestPasswordReset(email);
+  window.updateUserPassword = (newPass) => AuthService.updateUserPassword(newPass);
   if (typeof window.handleGoogleLogin !== 'function') {
     window.handleGoogleLogin = window.signInWithGoogle;
   }
@@ -1388,6 +1429,13 @@ if (typeof window !== 'undefined') {
           return;
         }
         await AuthService.syncAuthWithProfile(nextSession?.user || null);
+        if (event === 'PASSWORD_RECOVERY') {
+          setTimeout(() => {
+            if (typeof window.openSetNewPasswordDialog === 'function') {
+              window.openSetNewPasswordDialog();
+            }
+          }, 350);
+        }
       });
     } catch (err) {
       console.warn('Auth check error:', err);
