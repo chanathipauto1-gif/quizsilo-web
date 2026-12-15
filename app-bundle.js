@@ -4212,12 +4212,12 @@
   // User-Configurable Readiness Goals (Fixed Denominator vs Full Library)
   // ==========================================
   const DEFAULT_MASTERY_GOALS_STANDARD = {
-    'ความสามารถในการคิดวิเคราะห์': 500,
-    'ทักษะภาษาอังกฤษ': 375,
-    'ความรู้และลักษณะการเป็นข้าราชการที่ดี': 375,
-    'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน': 500,
-    'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)': 500,
-    'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา': 250
+    'ความสามารถในการคิดวิเคราะห์': 400,
+    'ทักษะภาษาอังกฤษ': 300,
+    'ความรู้และลักษณะการเป็นข้าราชการที่ดี': 300,
+    'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน': 400,
+    'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)': 400,
+    'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา': 200
   };
   const DEFAULT_MASTERY_GOALS_FAST = {
     'ความสามารถในการคิดวิเคราะห์': 200,
@@ -4228,12 +4228,12 @@
     'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา': 100
   };
   const FLAGSHIP_AUTO_GOAL_BASE = {
-    'ความสามารถในการคิดวิเคราะห์': 1000,
-    'ทักษะภาษาอังกฤษ': 750,
-    'ความรู้และลักษณะการเป็นข้าราชการที่ดี': 750,
-    'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน': 1000,
-    'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)': 1000,
-    'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา': 500
+    'ความสามารถในการคิดวิเคราะห์': 600,
+    'ทักษะภาษาอังกฤษ': 450,
+    'ความรู้และลักษณะการเป็นข้าราชการที่ดี': 450,
+    'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน': 600,
+    'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)': 600,
+    'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา': 300
   };
 
   function _getMasteryGoalStorageKey() {
@@ -4280,7 +4280,7 @@
     const targets = { ...FLAGSHIP_AUTO_GOAL_BASE };
     if (!categoryScores || typeof categoryScores !== 'object') return targets;
     Object.keys(FLAGSHIP_AUTO_GOAL_BASE).forEach((catKey) => {
-      const base = FLAGSHIP_AUTO_GOAL_BASE[catKey] || 750;
+      const base = FLAGSHIP_AUTO_GOAL_BASE[catKey] || 450;
       const info = categoryScores[catKey];
       if (!info || !Number(info.total)) {
         targets[catKey] = base;
@@ -4289,14 +4289,14 @@
       const pct = Number.isFinite(Number(info.pct))
         ? Number(info.pct)
         : ((Number(info.correct || 0) / Number(info.total)) * 100);
-      // Weight practice volume inversely to Flagship score (base 5,000):
+      // Weight practice volume inversely to Flagship score (base 3,000):
       // Weak (<50%) -> 1.25x, Below pass (50-64%) -> 1.0x, Fair (65-79%) -> 0.75x, Strong (>=80%) -> 0.5x
       let mult = 1.0;
       if (pct < 50) mult = 1.25;
       else if (pct < 65) mult = 1.0;
       else if (pct < 80) mult = 0.75;
       else mult = 0.5;
-      const rounded = Math.max(100, Math.round((base * mult) / 10) * 10);
+      const rounded = Math.max(80, Math.round((base * mult) / 10) * 10);
       targets[catKey] = rounded;
     });
     return targets;
@@ -4331,17 +4331,36 @@
     const cfg = cfgArg || getUserMasteryGoalConfig();
     const total = Math.max(0, Number(poolTotal) || 0);
     if (cfg.mode === 'all') {
-      return { target: total, isFullPool: true };
+      return { target: total, idealTarget: total, isFullPool: true, isCappedByPool: false };
     }
     const rawVal = cfg.targets && Object.prototype.hasOwnProperty.call(cfg.targets, catName)
       ? cfg.targets[catName]
-      : (DEFAULT_MASTERY_GOALS_STANDARD[catName] || 150);
+      : (DEFAULT_MASTERY_GOALS_STANDARD[catName] || 300);
     if (rawVal === 0 || rawVal === 'all') {
-      return { target: total, isFullPool: true };
+      return { target: total, idealTarget: total, isFullPool: true, isCappedByPool: false };
     }
-    const target = Math.max(10, Math.round(Number(rawVal) || 150));
-    return { target, isFullPool: false };
+    const idealTarget = Math.max(10, Math.round(Number(rawVal) || 300));
+    // Safety net: never require more unique questions than currently exist in the pool
+    const isCappedByPool = total > 0 && idealTarget > total;
+    const target = isCappedByPool ? total : idealTarget;
+    return { target, idealTarget, isFullPool: false, isCappedByPool };
   }
+
+  function getEffectiveMasteryGoalTotal(targetsObj) {
+    if (!targetsObj || typeof targetsObj !== 'object') return 0;
+    const poolByCat = Object.create(null);
+    if (Array.isArray(_lastMasteryRadarCats)) {
+      _lastMasteryRadarCats.forEach(c => {
+        if (c && c.name) poolByCat[c.name] = Number(c.total) || 0;
+      });
+    }
+    return Object.keys(targetsObj).reduce((sum, catKey) => {
+      const ideal = Math.max(0, Number(targetsObj[catKey]) || 0);
+      const poolCnt = Number(poolByCat[catKey]) || 0;
+      return sum + (poolCnt > 0 ? Math.min(ideal, poolCnt) : ideal);
+    }, 0);
+  }
+  window.getEffectiveMasteryGoalTotal = getEffectiveMasteryGoalTotal;
 
   function isMasteryGoalUsingAllPool(cfgArg) {
     const cfg = cfgArg || getUserMasteryGoalConfig();
@@ -4371,7 +4390,7 @@
       const poolCnt = poolByCat[row.key] || 0;
       const gInfo = resolveCategoryGoalInfo(row.key, poolCnt, cfg);
       const isFull = gInfo.isFullPool;
-      const inputVal = isFull ? (poolCnt || DEFAULT_MASTERY_GOALS_STANDARD[row.key]) : gInfo.target;
+      const inputVal = isFull ? (poolCnt || DEFAULT_MASTERY_GOALS_STANDARD[row.key]) : gInfo.idealTarget;
       const colorHex = typeof getQuizSiloCatColorHex === 'function' ? getQuizSiloCatColorHex(row.key) : '#4f46e5';
       return `
         <div class="flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80" data-goal-row="${i}" data-cat-key="${escapeHtml(row.key)}" data-pool="${poolCnt}">
@@ -4401,7 +4420,7 @@
       ? computeAutoGoalsFromFlagship(latestFlagship.categoryScores)
       : null;
     const flagshipAutoTotal = flagshipAutoTargets
-      ? Object.values(flagshipAutoTargets).reduce((acc, v) => acc + (Number(v) || 0), 0)
+      ? getEffectiveMasteryGoalTotal(flagshipAutoTargets)
       : 0;
     let modalGoalSource = cfg.source === 'flagship' ? 'flagship' : 'manual';
 
@@ -4431,7 +4450,7 @@
                 ตาม Flagship<div class="text-[10px] font-semibold opacity-80">${flagshipAutoTotal.toLocaleString()} ข้อ (จุดอ่อน)</div>
               </button>` : ''}
             <button type="button" id="goal-preset-standard" class="px-2 py-2 rounded-xl border border-brand-200 bg-brand-50 hover:bg-brand-100 text-brand-700 text-[11px] font-extrabold transition cursor-pointer">
-              มาตรฐาน<div class="text-[10px] font-semibold opacity-80">2,500 ข้อ (แนะนำ)</div>
+              มาตรฐาน<div class="text-[10px] font-semibold opacity-80">2,000 ข้อ (แนะนำ)</div>
             </button>
             <button type="button" id="goal-preset-fast" class="px-2 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-extrabold transition cursor-pointer">
               เร่งด่วน<div class="text-[10px] font-semibold text-slate-400">1,000 ข้อ</div>
@@ -5429,7 +5448,7 @@
         const isGoalReached = goalTarget > 0 && c.seen >= goalTarget;
         totalGoalTarget += goalTarget;
         totalCappedSeen += goalTarget > 0 ? Math.min(c.seen, goalTarget) : 0;
-        return { ...c, goalTarget, isFullPool: gInfo.isFullPool, goalPct, isGoalReached };
+        return { ...c, goalTarget, idealTarget: gInfo.idealTarget, isFullPool: gInfo.isFullPool, isCappedByPool: gInfo.isCappedByPool, goalPct, isGoalReached };
       })
       .sort((a, b) => {
         const ra = getPriorityRank(a);
@@ -5669,7 +5688,7 @@
               </div>
               <!-- Desktop: แยกเป้าความพร้อม vs ขนาดคลังชัดเจน -->
               <div class="hidden sm:flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 tabular-nums">
-                <span>${cat.isFullPool ? 'ทำแล้ว' : 'ความพร้อม'} <b class="text-slate-900">${cat.seen} / ${cat.isFullPool ? '' : 'เป้า '}${cat.goalTarget} ข้อ</b> (${cat.goalPct}%)${cat.isGoalReached ? ' <span class="inline-flex items-center px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-[10px] font-extrabold ml-1">ถึงเป้าแล้ว</span>' : ''}${!cat.isFullPool ? ` <span class="text-[11px] text-slate-400">(คลัง ${cat.total} ข้อ)</span>` : ''}</span>
+                <span>${cat.isFullPool ? 'ทำแล้ว' : 'ความพร้อม'} <b class="text-slate-900">${cat.seen} / ${cat.isFullPool ? '' : 'เป้า '}${cat.goalTarget} ข้อ</b> (${cat.goalPct}%)${cat.isGoalReached ? ' <span class="inline-flex items-center px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-[10px] font-extrabold ml-1">ถึงเป้าแล้ว</span>' : ''}${cat.isCappedByPool ? ` <span class="text-[11px] text-amber-600 font-semibold">(เต็มคลังปัจจุบัน • เป้าแนะนำ ${cat.idealTarget})</span>` : (!cat.isFullPool ? ` <span class="text-[11px] text-slate-400">(คลัง ${cat.total} ข้อ)</span>` : '')}</span>
                 <span>แม่นยำล่าสุด ${accText}</span>
                 ${cat.wrong > 0 ? `<span class="text-rose-600 font-bold">ผิดค้าง ${cat.wrong} ข้อ</span>` : `<span class="text-slate-400">ไม่มีข้อผิดค้าง</span>`}
               </div>
@@ -10651,7 +10670,11 @@ function openFlagshipDiagnosticModal(attemptObj, allAttemptIds = []) {
   });
   window._lastDiagCategoryScores = diagCatScores;
   const recommendedGoals = typeof computeAutoGoalsFromFlagship === 'function' ? computeAutoGoalsFromFlagship(diagCatScores) : null;
-  const recommendedTotal = recommendedGoals ? Object.values(recommendedGoals).reduce((a, b) => a + (Number(b) || 0), 0) : 0;
+  const recommendedTotal = recommendedGoals
+    ? (typeof getEffectiveMasteryGoalTotal === 'function'
+      ? getEffectiveMasteryGoalTotal(recommendedGoals)
+      : Object.values(recommendedGoals).reduce((a, b) => a + (Number(b) || 0), 0))
+    : 0;
   const canDeleteCurrentAttempt = !isGuest && Boolean(attemptObj.id);
 
   host.innerHTML = `
@@ -10762,8 +10785,11 @@ function applyFlagshipGoalsFromDiagnosticModal() {
   if (!window._lastDiagCategoryScores || typeof applyAutoGoalsFromFlagship !== 'function') return;
   const res = applyAutoGoalsFromFlagship(window._lastDiagCategoryScores, { force: true });
   if (res && res.applied) {
+    const effectiveTotal = (typeof getEffectiveMasteryGoalTotal === 'function' && res.targets)
+      ? getEffectiveMasteryGoalTotal(res.targets)
+      : res.totalTarget;
     if (typeof showToast === 'function') {
-      showToast('success', `ตั้งเป้าหมายฝึกทำอัตโนมัติตามผล Flagship (${res.totalTarget.toLocaleString()} ข้อ) แล้ว`);
+      showToast('success', `ตั้งเป้าหมายฝึกทำอัตโนมัติตามผล Flagship (${effectiveTotal.toLocaleString()} ข้อ) แล้ว`);
     }
     closeFlagshipDiagnosticModal();
     if (typeof openPublicStatsTab === 'function') {
