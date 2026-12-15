@@ -2854,7 +2854,7 @@ const ExamStatsService = {
       }
 
       if (error) throw error;
-      ExamStatsService._invalidateMasterySummaryCache(client, userId);
+      await ExamStatsService._invalidateMasterySummaryCache(client, userId);
       if (total > 0) {
         try {
           const bangkokDate = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
@@ -3755,10 +3755,18 @@ const ExamStatsService = {
           });
         }
         if (collectTrend && dIdx >= 0) {
-          const rawCat = (item.category && catIdxMap[String(item.category).trim()] !== undefined)
-            ? String(item.category).trim()
-            : ((qId && qIdToCat && qIdToCat.get(qId)) || (a.batch_id && batchIdToCat && batchIdToCat[a.batch_id]) || '');
-          const cIdx = catIdxMap[rawCat];
+          const itemBatchId = a.batch_id || item.batchId || null;
+          let rawCat = String(item.category || '').split('|')[0].trim();
+          if (!rawCat || catIdxMap[rawCat] === undefined) {
+            const fromMap = (qId && qIdToCat && qIdToCat.get(qId)) || (itemBatchId && batchIdToCat && batchIdToCat[itemBatchId]) || '';
+            rawCat = String(fromMap).split('|')[0].trim();
+          }
+          let cIdx = catIdxMap[rawCat];
+          if (cIdx === undefined && rawCat) {
+            if (rawCat.includes('วิชาเอก') || rawCat.includes(':')) {
+              cIdx = 4;
+            }
+          }
           if (cIdx !== undefined) {
             series[cIdx][dIdx] += 1;
           }
@@ -3775,7 +3783,7 @@ const ExamStatsService = {
     return statusMap;
   },
 
-  _invalidateMasterySummaryCache(client, userId) {
+  async _invalidateMasterySummaryCache(client, userId) {
     if (!userId || String(userId).startsWith('guest_')) return;
     try {
       if (typeof localStorage !== 'undefined') {
@@ -3783,12 +3791,12 @@ const ExamStatsService = {
       }
     } catch {}
     if (client) {
-      client
-        .from('profiles')
-        .update({ mastery_summary_json: null, mastery_updated_at: null })
-        .eq('id', userId)
-        .then(() => {})
-        .catch(() => {});
+      try {
+        await client
+          .from('profiles')
+          .update({ mastery_summary_json: null, mastery_updated_at: null })
+          .eq('id', userId);
+      } catch {}
     }
   },
 

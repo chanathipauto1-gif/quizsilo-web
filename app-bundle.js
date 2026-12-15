@@ -1468,7 +1468,9 @@
       if (tabDash) tabDash.classList.add(...inactiveClasses);
       if (tabClassroom) tabClassroom.classList.add(...inactiveClasses);
       if (tabAdmin && isAdminOrAssistant) tabAdmin.classList.add(...inactiveClasses);
-      loadBatches(false);
+      if (typeof allBatches === 'undefined' || !Array.isArray(allBatches) || allBatches.length === 0) {
+        loadBatches(false);
+      }
     } else if (page === 'upload') {
       stopExamTimer();
       mainNav.classList.remove('hidden');
@@ -1580,7 +1582,7 @@
       if (typeof loadMyBillingSummary === 'function') loadMyBillingSummary();
     }
     if (window.lucide) lucide.createIcons();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (window.scrollY > 40) window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
   function openAppSidebar() {
@@ -3680,7 +3682,28 @@
     _activeDashSubTab = subTab === 'recent-attempts' ? 'recent-attempts' : 'mastery';
     const isDashAlreadyOpen = !document.getElementById('page-dashboard')?.classList.contains('hidden');
     if (!isDashAlreadyOpen) {
+      // Toggle subview visibility BEFORE switchPage('dashboard') so loadUserDashboard() renders the right tab once without double-rendering
+      const viewAttempts = document.getElementById('dash-subview-recent-attempts');
+      const viewMastery = document.getElementById('dash-subview-mastery');
+      if (viewAttempts) viewAttempts.classList.toggle('hidden', _activeDashSubTab !== 'recent-attempts');
+      if (viewMastery) viewMastery.classList.toggle('hidden', _activeDashSubTab !== 'mastery');
       switchPage('dashboard');
+      // Sync sub-tab buttons only (data already triggered by loadUserDashboard)
+      const btnAttempts = document.getElementById('btn-tab-recent-attempts');
+      const btnMastery = document.getElementById('btn-tab-mastery');
+      const activeCls = 'min-h-[42px] flex items-center justify-center gap-1.5 px-3 sm:px-5 py-2 rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap transition-all shadow-xs bg-white text-indigo-600 cursor-pointer';
+      const inactiveCls = 'min-h-[42px] flex items-center justify-center gap-1.5 px-3 sm:px-5 py-2 rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap transition-all text-slate-600 hover:text-slate-900 bg-transparent shadow-none cursor-pointer';
+      if (btnAttempts) btnAttempts.className = _activeDashSubTab === 'recent-attempts' ? activeCls : inactiveCls;
+      if (btnMastery) btnMastery.className = _activeDashSubTab === 'mastery' ? activeCls : inactiveCls;
+      syncPublicHubSubTabButtons(_activeDashSubTab);
+      if (_activeDashSubTab === 'recent-attempts') {
+        if (_masteryAnalyticsCache && _masteryAnalyticsCache.data && _masteryAnalyticsCache.data.practiceTrend) {
+          renderUserPracticeTrendChart(_masteryAnalyticsCache.data.practiceTrend);
+        } else {
+          loadUserMasteryAnalytics(false);
+        }
+      }
+      return;
     }
     switchDashboardSubTab(_activeDashSubTab);
   }
@@ -4056,12 +4079,19 @@
     const listEl = document.getElementById('mastery-categories-list');
     if (!listEl) return;
 
-    if (!forceRefresh && _masteryAnalyticsCache && _masteryAnalyticsCache.userId === (currentUserProfile?.uuid || 'guest')) {
+    const pendingDelta = window._pendingMasteryExamDelta;
+    const hasPendingFreshExam = Boolean(pendingDelta && pendingDelta.needsRefresh && (Date.now() - pendingDelta.ts) < 5 * 60 * 1000);
+    const effectiveForce = Boolean(forceRefresh || hasPendingFreshExam);
+
+    if (!effectiveForce && _masteryAnalyticsCache && _masteryAnalyticsCache.userId === (currentUserProfile?.uuid || 'guest')) {
       renderUserMasteryAnalytics(_masteryAnalyticsCache.data);
       return;
     }
-    if (!forceRefresh && _masteryAnalyticsInFlight) {
+    if (!effectiveForce && _masteryAnalyticsInFlight) {
       return;
+    }
+    if (hasPendingFreshExam && pendingDelta) {
+      pendingDelta.needsRefresh = false;
     }
 
     const reqSeq = ++_masteryAnalyticsReqSeq;
@@ -4090,7 +4120,7 @@
         if (reqSeq !== _masteryAnalyticsReqSeq) return;
         listEl.innerHTML = `<div class="bg-white rounded-3xl border border-rose-200 p-8 text-center text-rose-600 text-xs font-bold">เกิดข้อผิดพลาด: ${escapeHtml(err?.message || err)}</div>`;
       })
-      .getUserMasteryAnalytics(currentUserProfile, 'public');
+      .getUserMasteryAnalytics(currentUserProfile, 'public', effectiveForce);
   }
 
   function toggleMasterySubList(idx) {
@@ -4206,13 +4236,15 @@
   }
 
   function getUserMasteryGoalConfig() {
-    const fallback = { mode: 'custom', targets: { ...DEFAULT_MASTERY_GOALS_STANDARD } };
+    const fallback = { mode: 'custom', source: 'default', flagshipUpdatedAt: null, targets: { ...DEFAULT_MASTERY_GOALS_STANDARD } };
     try {
       const raw = localStorage.getItem(_getMasteryGoalStorageKey());
       if (!raw) return fallback;
       const parsed = JSON.parse(raw);
       if (!parsed || typeof parsed !== 'object') return fallback;
       const mode = parsed.mode === 'all' ? 'all' : 'custom';
+      const source = parsed.source === 'flagship' ? 'flagship' : (parsed.source === 'manual' ? 'manual' : 'manual');
+      const flagshipUpdatedAt = parsed.flagshipUpdatedAt || null;
       const targets = { ...DEFAULT_MASTERY_GOALS_STANDARD };
       if (parsed.targets && typeof parsed.targets === 'object') {
         Object.keys(targets).forEach(k => {
@@ -4224,7 +4256,7 @@
           }
         });
       }
-      return { mode, targets };
+      return { mode, source, flagshipUpdatedAt, targets };
     } catch (_) {
       return fallback;
     }
@@ -4235,6 +4267,57 @@
       localStorage.setItem(_getMasteryGoalStorageKey(), JSON.stringify(cfg));
     } catch (_) {}
   }
+
+  function computeAutoGoalsFromFlagship(categoryScores) {
+    const targets = { ...DEFAULT_MASTERY_GOALS_STANDARD };
+    if (!categoryScores || typeof categoryScores !== 'object') return targets;
+    Object.keys(DEFAULT_MASTERY_GOALS_STANDARD).forEach((catKey) => {
+      const base = DEFAULT_MASTERY_GOALS_STANDARD[catKey] || 150;
+      const info = categoryScores[catKey];
+      if (!info || !Number(info.total)) {
+        targets[catKey] = base;
+        return;
+      }
+      const pct = Number.isFinite(Number(info.pct))
+        ? Number(info.pct)
+        : ((Number(info.correct || 0) / Number(info.total)) * 100);
+      // Weight practice volume inversely to Flagship score:
+      // Weak (<50%) -> 1.25x, Below pass (50-64%) -> 1.0x, Fair (65-79%) -> 0.75x, Strong (>=80%) -> 0.5x
+      let mult = 1.0;
+      if (pct < 50) mult = 1.25;
+      else if (pct < 65) mult = 1.0;
+      else if (pct < 80) mult = 0.75;
+      else mult = 0.5;
+      const rounded = Math.max(40, Math.round((base * mult) / 10) * 10);
+      targets[catKey] = rounded;
+    });
+    return targets;
+  }
+
+  function applyAutoGoalsFromFlagship(categoryScores, opts = {}) {
+    const force = Boolean(opts.force);
+    const current = getUserMasteryGoalConfig();
+    const targets = computeAutoGoalsFromFlagship(categoryScores);
+    const totalTarget = Object.values(targets).reduce((acc, v) => acc + (Number(v) || 0), 0);
+
+    // Do not silently overwrite a user's manually customized goal unless explicitly forced
+    if (!force && current.source === 'manual') {
+      return { applied: false, skippedManual: true, targets, totalTarget };
+    }
+
+    saveUserMasteryGoalConfig({
+      mode: 'custom',
+      source: 'flagship',
+      flagshipUpdatedAt: new Date().toISOString(),
+      targets
+    });
+    if (typeof rerenderMasteryForCurrentMajor === 'function') {
+      rerenderMasteryForCurrentMajor();
+    }
+    return { applied: true, skippedManual: false, targets, totalTarget };
+  }
+  window.computeAutoGoalsFromFlagship = computeAutoGoalsFromFlagship;
+  window.applyAutoGoalsFromFlagship = applyAutoGoalsFromFlagship;
 
   function resolveCategoryGoalInfo(catName, poolTotal, cfgArg) {
     const cfg = cfgArg || getUserMasteryGoalConfig();
@@ -4305,6 +4388,15 @@
         </div>`;
     }).join('');
 
+    const latestFlagship = typeof getLatestFlagshipSummaryCache === 'function' ? getLatestFlagshipSummaryCache() : null;
+    const flagshipAutoTargets = (latestFlagship && latestFlagship.categoryScores)
+      ? computeAutoGoalsFromFlagship(latestFlagship.categoryScores)
+      : null;
+    const flagshipAutoTotal = flagshipAutoTargets
+      ? Object.values(flagshipAutoTargets).reduce((acc, v) => acc + (Number(v) || 0), 0)
+      : 0;
+    let modalGoalSource = cfg.source === 'flagship' ? 'flagship' : 'manual';
+
     Swal.fire({
       width: '540px',
       showCloseButton: true,
@@ -4325,7 +4417,11 @@
             </p>
           </div>
 
-          <div class="grid grid-cols-3 gap-1.5">
+          <div class="grid ${flagshipAutoTargets ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'} gap-1.5">
+            ${flagshipAutoTargets ? `
+              <button type="button" id="goal-preset-flagship" class="px-2 py-2 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-extrabold transition cursor-pointer">
+                ตาม Flagship<div class="text-[10px] font-semibold opacity-80">${flagshipAutoTotal.toLocaleString()} ข้อ (จุดอ่อน)</div>
+              </button>` : ''}
             <button type="button" id="goal-preset-standard" class="px-2 py-2 rounded-xl border border-brand-200 bg-brand-50 hover:bg-brand-100 text-brand-700 text-[11px] font-extrabold transition cursor-pointer">
               มาตรฐาน<div class="text-[10px] font-semibold opacity-80">1,000 ข้อ (แนะนำ)</div>
             </button>
@@ -4396,6 +4492,7 @@
           const inp = popup.querySelector(`#goal-input-${idx}`);
           const btn = popup.querySelector(`#goal-all-btn-${idx}`);
           btn?.addEventListener('click', () => {
+            modalGoalSource = 'manual';
             const nextFull = btn.getAttribute('data-is-full') !== '1';
             syncRowVisual(rowEl, nextFull);
             if (!nextFull && inp) {
@@ -4405,10 +4502,14 @@
             }
             updateTotal();
           });
-          inp?.addEventListener('input', updateTotal);
+          inp?.addEventListener('input', () => {
+            modalGoalSource = 'manual';
+            updateTotal();
+          });
         });
 
-        const applyPreset = (presetMap, isAll) => {
+        const applyPreset = (presetMap, isAll, srcLabel = 'manual') => {
+          modalGoalSource = srcLabel;
           rows.forEach((rowEl) => {
             const idx = rowEl.getAttribute('data-goal-row');
             const key = rowEl.getAttribute('data-cat-key');
@@ -4421,9 +4522,12 @@
           updateTotal();
         };
 
-        popup.querySelector('#goal-preset-standard')?.addEventListener('click', () => applyPreset(DEFAULT_MASTERY_GOALS_STANDARD, false));
-        popup.querySelector('#goal-preset-fast')?.addEventListener('click', () => applyPreset(DEFAULT_MASTERY_GOALS_FAST, false));
-        popup.querySelector('#goal-preset-all')?.addEventListener('click', () => applyPreset({}, true));
+        if (flagshipAutoTargets) {
+          popup.querySelector('#goal-preset-flagship')?.addEventListener('click', () => applyPreset(flagshipAutoTargets, false, 'flagship'));
+        }
+        popup.querySelector('#goal-preset-standard')?.addEventListener('click', () => applyPreset(DEFAULT_MASTERY_GOALS_STANDARD, false, 'manual'));
+        popup.querySelector('#goal-preset-fast')?.addEventListener('click', () => applyPreset(DEFAULT_MASTERY_GOALS_FAST, false, 'manual'));
+        popup.querySelector('#goal-preset-all')?.addEventListener('click', () => applyPreset({}, true, 'manual'));
 
         updateTotal();
       },
@@ -4447,7 +4551,12 @@
             targets[key] = n;
           }
         });
-        return { mode: allFull ? 'all' : 'custom', targets };
+        return {
+          mode: allFull ? 'all' : 'custom',
+          source: allFull ? 'manual' : modalGoalSource,
+          flagshipUpdatedAt: modalGoalSource === 'flagship' ? new Date().toISOString() : null,
+          targets
+        };
       }
     }).then((result) => {
       if (result.isConfirmed && result.value) {
@@ -4802,17 +4911,31 @@
     let hasChange = false;
     let totalPosDelta = 0;
     const deltas = {};
-    if (animateFromPrev && isRecentExam && _prevMasteryAxesMap && _prevMasteryUserId === currentUid && currentUid !== 'guest') {
-      targetAxes.forEach(ax => {
-        const prev = _prevMasteryAxesMap[ax.label];
-        if (prev && (prev.seen !== ax.seen || prev.correct !== ax.correct)) {
-          const dSeen = ax.seen - prev.seen;
-          const dCorrect = ax.correct - prev.correct;
-          if (dSeen > 0) totalPosDelta += dSeen;
-          hasChange = true;
-          deltas[ax.label] = { dSeen, dCorrect };
-        }
-      });
+    if (animateFromPrev && isRecentExam && currentUid !== 'guest') {
+      if (_prevMasteryAxesMap && _prevMasteryUserId === currentUid) {
+        targetAxes.forEach(ax => {
+          const prev = _prevMasteryAxesMap[ax.label];
+          if (prev && (prev.seen !== ax.seen || prev.correct !== ax.correct)) {
+            const dSeen = ax.seen - prev.seen;
+            const dCorrect = ax.correct - prev.correct;
+            if (dSeen > 0) totalPosDelta += dSeen;
+            hasChange = true;
+            deltas[ax.label] = { dSeen, dCorrect };
+          }
+        });
+      }
+      // Fallback: if user completed an exam before ever opening Stats (no previous snapshot) or re-practiced existing questions,
+      // still show per-category +N from the just-completed exam so the user gets immediate visual feedback.
+      if (totalPosDelta === 0 && examDeltaInfo && examDeltaInfo.byCategory) {
+        targetAxes.forEach(ax => {
+          const directCount = Number(examDeltaInfo.byCategory[ax.fullName] || 0);
+          if (directCount > 0) {
+            deltas[ax.label] = { dSeen: directCount, dCorrect: 0 };
+            totalPosDelta += directCount;
+            hasChange = true;
+          }
+        });
+      }
       // Sanity guard: never show bogus huge deltas (e.g. from stale/pre-auth snapshot)
       if (totalPosDelta > maxPlausibleDelta) {
         hasChange = false;
@@ -4837,7 +4960,7 @@
 
     if (hasChange && typeof requestAnimationFrame === 'function') {
       _activeMasteryRadarDeltas = { userId: currentUid, deltas, expiresAt: Date.now() + MASTERY_DELTA_HOLD_MS };
-      const startMap = _prevMasteryAxesMap;
+      const startMap = (_prevMasteryAxesMap && _prevMasteryUserId === currentUid) ? _prevMasteryAxesMap : Object.create(null);
       const durationMs = 1000;
       const startTime = performance.now();
 
@@ -5320,7 +5443,13 @@
     const elGoalPill = document.getElementById('mastery-goal-pill');
     const elCovLabel = document.getElementById('mastery-stat-coverage-label');
     const elPoolSub = document.getElementById('mastery-stat-pool-sub');
-    if (elGoalPill) elGoalPill.textContent = isAllLibraryMode ? 'ทั้งคลัง' : `${displayDenom.toLocaleString()} ข้อ`;
+    if (elGoalPill) {
+      elGoalPill.textContent = isAllLibraryMode
+        ? 'ทั้งคลัง'
+        : (goalCfg.source === 'flagship'
+          ? `${displayDenom.toLocaleString()} ข้อ • Flagship`
+          : `${displayDenom.toLocaleString()} ข้อ`);
+    }
     if (elCovLabel) elCovLabel.textContent = isAllLibraryMode ? 'ความครอบคลุมคลัง' : 'ความพร้อมตามเป้า';
     if (elPoolSub) elPoolSub.textContent = `คลังทั้งหมด ${s.totalPool.toLocaleString()} ข้อ`;
 
@@ -5344,9 +5473,18 @@
     const maxPlausibleDelta = isRecentExam ? Math.max((examDeltaInfo.count || 20) + 10, 30) : 0;
 
     const prevSum = (_prevMasterySummary && _prevMasterySummary.userId === currentUid && currentUid !== 'guest') ? _prevMasterySummary : null;
-    const dSeenTotal = prevSum ? (s.uniqueSeen - prevSum.uniqueSeen) : 0;
+    const rawSeenDiff = prevSum ? (s.uniqueSeen - prevSum.uniqueSeen) : 0;
+    const dSeenTotal = (isRecentExam && rawSeenDiff <= 0 && Number(examDeltaInfo?.count || 0) > 0)
+      ? Number(examDeltaInfo.count)
+      : rawSeenDiff;
     const isPlausibleSumDelta = dSeenTotal >= 0 && dSeenTotal <= maxPlausibleDelta;
-    const sumChanged = Boolean(isRecentExam && prevSum && isPlausibleSumDelta && (prevSum.uniqueSeen !== s.uniqueSeen || prevSum.wrongCount !== s.wrongCount || prevSum.latestAccuracyPct !== s.latestAccuracyPct));
+    const sumChanged = Boolean(isRecentExam && currentUid !== 'guest' && isPlausibleSumDelta && (
+      dSeenTotal > 0 ||
+      (prevSum && (prevSum.uniqueSeen !== s.uniqueSeen || prevSum.wrongCount !== s.wrongCount || prevSum.latestAccuracyPct !== s.latestAccuracyPct))
+    ));
+    if (isRecentExam && (radarHadChange || sumChanged)) {
+      window._pendingMasteryExamDelta = null;
+    }
 
     const formatSummaryDeltaPill = (d) => d > 0
       ? ` <span class="inline-flex items-center px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-xs font-extrabold align-middle ml-1">+${d}</span>`
@@ -5368,6 +5506,12 @@
       }, waitMs);
     };
 
+    const baseSum = prevSum || {
+      uniqueSeen: Math.max(0, s.uniqueSeen - dSeenTotal),
+      coveragePct: displayReadinessPct,
+      latestAccuracyPct: s.latestAccuracyPct,
+      wrongCount: s.wrongCount
+    };
     if (sumChanged && typeof requestAnimationFrame === 'function') {
       if (_summaryDeltaClearTimer) {
         clearTimeout(_summaryDeltaClearTimer);
@@ -5381,10 +5525,10 @@
       const stepSum = (now) => {
         const rawT = Math.min(1, (now - t0) / dur);
         const ease = 1 - Math.pow(1 - rawT, 3);
-        const curSeen = Math.round(prevSum.uniqueSeen + (s.uniqueSeen - prevSum.uniqueSeen) * ease);
-        const curCov = Number((prevSum.coveragePct + (displayReadinessPct - prevSum.coveragePct) * ease).toFixed(1));
-        const curAcc = Number((prevSum.latestAccuracyPct + (s.latestAccuracyPct - prevSum.latestAccuracyPct) * ease).toFixed(1));
-        const curWrong = Math.round(prevSum.wrongCount + (s.wrongCount - prevSum.wrongCount) * ease);
+        const curSeen = Math.round(baseSum.uniqueSeen + (s.uniqueSeen - baseSum.uniqueSeen) * ease);
+        const curCov = Number((baseSum.coveragePct + (displayReadinessPct - baseSum.coveragePct) * ease).toFixed(1));
+        const curAcc = Number((baseSum.latestAccuracyPct + (s.latestAccuracyPct - baseSum.latestAccuracyPct) * ease).toFixed(1));
+        const curWrong = Math.round(baseSum.wrongCount + (s.wrongCount - baseSum.wrongCount) * ease);
 
         const deltaPill = formatSummaryDeltaPill(dSeenTotal);
         if (elSeen) elSeen.innerHTML = `${curSeen.toLocaleString()}${deltaPill} <span class="text-xs font-semibold text-slate-400">${denomSuffixText}</span>`;
@@ -9158,6 +9302,16 @@ function saveLatestFlagshipSummaryCache(attemptObj) {
   try {
     const diag = computeFlagshipDiagnostics(attemptObj);
     const fId = resolveFlagshipIdFromAttempt(attemptObj, diag.totalQuestions);
+    const categoryScores = Object.create(null);
+    (diag.categories || []).forEach(c => {
+      if (c && c.name && c.total > 0) {
+        categoryScores[c.name] = {
+          correct: c.correct,
+          total: c.total,
+          pct: Number(c.pct.toFixed(1))
+        };
+      }
+    });
     const compact = {
       flagshipId: fId,
       batchId: attemptObj.batchId || getFlagshipBatchId(fId, attemptObj.majorKey),
@@ -9171,11 +9325,16 @@ function saveLatestFlagshipSummaryCache(attemptObj) {
       partBCorrect: diag.partB.correct,
       partBTotal: diag.partB.total,
       partBPass: diag.partB.passed,
+      categoryScores,
       savedAt: new Date().toISOString()
     };
     localStorage.setItem(_getFlagshipSummaryStorageKey(), JSON.stringify(compact));
     // Auto-collapse hero banner on Library once the user finishes a Flagship exam
     localStorage.setItem(_getFlagshipHeroCollapseKey(), 'true');
+    // Auto-configure practice volume goals in Stats based on Flagship weak/strong categories
+    if (typeof applyAutoGoalsFromFlagship === 'function' && Object.keys(categoryScores).length > 0) {
+      applyAutoGoalsFromFlagship(categoryScores, { force: false });
+    }
   } catch (_) {}
 }
 
@@ -10476,6 +10635,49 @@ function openFlagshipDiagnosticModal(attemptObj, allAttemptIds = []) {
   ` : '';
 
   const host = ensureFlagshipModalHost('modal-flagship-diagnostic');
+  const diagCatScores = Object.create(null);
+  (diag.categories || []).forEach(c => {
+    if (c && c.name && c.total > 0) {
+      diagCatScores[c.name] = { correct: c.correct, total: c.total, pct: Number(c.pct.toFixed(1)) };
+    }
+  });
+  window._lastDiagCategoryScores = diagCatScores;
+  const recommendedGoals = typeof computeAutoGoalsFromFlagship === 'function' ? computeAutoGoalsFromFlagship(diagCatScores) : null;
+  const recommendedTotal = recommendedGoals ? Object.values(recommendedGoals).reduce((a, b) => a + (Number(b) || 0), 0) : 0;
+  const curGoalCfg = typeof getUserMasteryGoalConfig === 'function' ? getUserMasteryGoalConfig() : null;
+  const isUsingFlagshipGoal = Boolean(curGoalCfg && curGoalCfg.source === 'flagship');
+
+  const autoGoalBannerHtml = recommendedGoals ? `
+    <div id="flagship-auto-goal-banner" class="p-3.5 rounded-2xl border ${isUsingFlagshipGoal ? 'bg-emerald-50/80 border-emerald-200' : 'bg-indigo-50/80 border-indigo-200'} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-start gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-xl ${isUsingFlagshipGoal ? 'bg-emerald-600' : 'bg-indigo-600'} text-white flex items-center justify-center shrink-0 mt-0.5">
+          <i data-lucide="target" class="w-4 h-4"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="text-xs sm:text-sm font-extrabold ${isUsingFlagshipGoal ? 'text-emerald-900' : 'text-indigo-900'}">
+            ${isUsingFlagshipGoal ? `ตั้งเป้าหมายฝึกทำอัตโนมัติในหน้าสถิติแล้ว (${recommendedTotal.toLocaleString()} ข้อ)` : `แนะนำปรับเป้าหมายฝึกทำตามจุดอ่อนรอบนี้ (${recommendedTotal.toLocaleString()} ข้อ)`}
+          </div>
+          <p class="text-[11px] ${isUsingFlagshipGoal ? 'text-emerald-700' : 'text-indigo-700'} leading-relaxed">
+            ระบบเพิ่มสัดส่วนข้อสอบให้หมวดที่คะแนน &lt; 50% และลดภาระหมวดที่แข็ง (≥ 80%) ให้อัตโนมัติ สามารถปรับแก้เองได้ตลอดในหน้าสถิติ
+          </p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        ${isUsingFlagshipGoal ? `
+          <button type="button" onclick="closeFlagshipDiagnosticModal(); openPublicStatsTab('mastery')"
+            class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap">
+            <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>
+            <span>ดูเป้าหมายในหน้าสถิติ</span>
+          </button>` : `
+          <button type="button" onclick="applyFlagshipGoalsFromDiagnosticModal()"
+            class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+            <span>ใช้เป้าหมายนี้ในหน้าสถิติ</span>
+          </button>`}
+      </div>
+    </div>
+  ` : '';
+
   host.innerHTML = `
     <div class="bg-slate-50 rounded-3xl border border-slate-200 shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
       <div class="px-5 py-4 bg-white border-b border-slate-200 flex items-start justify-between gap-3 shrink-0">
@@ -10523,6 +10725,7 @@ function openFlagshipDiagnosticModal(attemptObj, allAttemptIds = []) {
         </div>
 
         ${guestPromptHtml}
+        ${autoGoalBannerHtml}
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
@@ -10575,6 +10778,38 @@ function openFlagshipDiagnosticModal(attemptObj, allAttemptIds = []) {
   host.classList.remove('hidden');
   if (window.lucide) lucide.createIcons();
 }
+
+function applyFlagshipGoalsFromDiagnosticModal() {
+  if (!window._lastDiagCategoryScores || typeof applyAutoGoalsFromFlagship !== 'function') return;
+  const res = applyAutoGoalsFromFlagship(window._lastDiagCategoryScores, { force: true });
+  if (res && res.applied) {
+    if (typeof showToast === 'function') {
+      showToast('success', `ตั้งเป้าหมายฝึกทำตามผล Flagship (${res.totalTarget.toLocaleString()} ข้อ) แล้ว`);
+    }
+    const banner = document.getElementById('flagship-auto-goal-banner');
+    if (banner) {
+      banner.className = 'p-3.5 rounded-2xl border bg-emerald-50/80 border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3';
+      banner.innerHTML = `
+        <div class="flex items-start gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 mt-0.5">
+            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="text-xs sm:text-sm font-extrabold text-emerald-900">ตั้งเป้าหมายฝึกทำอัตโนมัติในหน้าสถิติแล้ว (${res.totalTarget.toLocaleString()} ข้อ)</div>
+            <p class="text-[11px] text-emerald-700 leading-relaxed">ระบบอัปเดตเป้าหมายทั้ง 6 หมวดตามจุดอ่อน-จุดแข็งรอบนี้เรียบร้อยแล้ว</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeFlagshipDiagnosticModal(); openPublicStatsTab('mastery')"
+          class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
+          <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>
+          <span>ดูเป้าหมายในหน้าสถิติ</span>
+        </button>
+      `;
+      if (window.lucide) lucide.createIcons({ root: banner });
+    }
+  }
+}
+window.applyFlagshipGoalsFromDiagnosticModal = applyFlagshipGoalsFromDiagnosticModal;
 
 window.renderFlagshipHeroSlot = renderFlagshipHeroSlot;
 window.toggleFlagshipHeroCollapse = toggleFlagshipHeroCollapse;
@@ -11784,6 +12019,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
 
   function toggleExamDarkMode() {
     applyExamDarkMode(!isExamDarkMode);
+    _kbdFocusedChoiceIdx = -1;
     updateExamSidebar();
     renderCurrentQuestion();
   }
@@ -12028,6 +12264,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         setExamGridMobileOpen(false);
       }
     }
+    _kbdFocusedChoiceIdx = -1;
     updateExamSidebar();
     renderCurrentQuestion();
   }
@@ -12557,8 +12794,15 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
           }
         }
         const disabledAttr = isRevealed ? 'disabled' : '';
-        return `<button onclick="selectChoice(${currentQuestionIndex}, '${c.key}')" ${disabledAttr} class="${card}"><span class="${circle}">${c.key}</span><span>${formatMathAndTextHtml(c.text)}</span></button>`;
-      }).join('');
+        return `<button type="button" data-choice-key="${c.key}" onclick="selectChoice(${currentQuestionIndex}, '${c.key}')" ${disabledAttr} class="${card}"><span class="${circle}">${c.key}</span><span class="flex-1">${formatMathAndTextHtml(c.text)}</span><span data-kbd-hint class="hidden lg:inline-flex items-center px-2 py-0.5 rounded-md bg-brand-600 text-white text-[10px] font-bold tracking-wide shrink-0 opacity-0 pointer-events-none transition-opacity">Space ตอบ</span></button>`;
+      }).join('') + (isRevealed ? '' : `
+        <div class="hidden lg:flex items-center justify-end gap-3 pt-1 text-[11px] text-slate-400 dark:text-slate-500 select-none">
+          <span><kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-slate-600 dark:text-slate-300">W</kbd>/<kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-slate-600 dark:text-slate-300">S</kbd> หรือ <kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-slate-600 dark:text-slate-300">↑↓</kbd> เลือกช้อยส์</span>
+          <span><kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-slate-600 dark:text-slate-300">Space</kbd> ส่งคำตอบ / ข้อถัดไป</span>
+          <span><kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-slate-600 dark:text-slate-300">←→</kbd> เปลี่ยนข้อ</span>
+        </div>
+      `);
+      applyKeyboardChoiceFocusUI();
     }
 
     document.getElementById('btn-prev-q').disabled = (currentQuestionIndex === 0);
@@ -12691,29 +12935,90 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     });
   }
 
+  let _kbdFocusedChoiceIdx = -1;
+
+  function applyKeyboardChoiceFocusUI() {
+    const container = document.getElementById('current-q-choices');
+    if (!container) return;
+    const btns = Array.from(container.querySelectorAll('button[data-choice-key]'));
+    const focusClasses = ['ring-2', 'ring-brand-500', 'ring-offset-2', 'dark:ring-offset-slate-900', 'border-brand-500', 'shadow-sm'];
+    btns.forEach((btn, i) => {
+      const isFocused = (i === _kbdFocusedChoiceIdx && !btn.disabled);
+      focusClasses.forEach(cls => btn.classList.toggle(cls, isFocused));
+      const hint = btn.querySelector('[data-kbd-hint]');
+      if (hint) {
+        hint.classList.toggle('opacity-100', isFocused);
+        hint.classList.toggle('opacity-0', !isFocused);
+      }
+      if (isFocused) {
+        btn.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+    });
+  }
+
   function setupKeyboardShortcuts() {
     window.addEventListener('keydown', e => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       const examPage = document.getElementById('page-exam');
       if (!examPage || examPage.classList.contains('hidden')) return;
-      if (['INPUT', 'TEXTAREA'].includes(e.target.tagName) || e.target.isContentEditable) return;
+      const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)) return;
       if (document.querySelector('.swal2-container')) return;
 
       const key = e.key;
+      const isLocked = Boolean(isExamSubmitted || isReviewMode || revealedQuestions[currentQuestionIndex]);
+      const container = document.getElementById('current-q-choices');
+      const choiceBtns = container ? Array.from(container.querySelectorAll('button[data-choice-key]:not([disabled])')) : [];
+
       if (key === 'ArrowLeft') {
         prevQuestion();
-      } else if (key === 'ArrowRight' || key === 'Enter' || key === ' ') {
-        if (key === ' ') e.preventDefault(); // ป้องกันหน้าเลื่อน scroll
-        nextQuestion();
-      } else {
-        const choiceMap = {
-          '1': 'ก', '2': 'ข', '3': 'ค', '4': 'ง', '5': 'จ', '6': 'ฉ',
-          'a': 'ก', 'b': 'ข', 'c': 'ค', 'd': 'ง', 'e': 'จ', 'f': 'ฉ',
-          'A': 'ก', 'B': 'ข', 'C': 'ค', 'D': 'ง', 'E': 'จ', 'F': 'ฉ',
-          'ก': 'ก', 'ข': 'ข', 'ค': 'ค', 'ง': 'ง', 'จ': 'จ', 'ฉ': 'ฉ'
-        };
-        if (choiceMap[key]) {
-          selectChoice(currentQuestionIndex, choiceMap[key]);
+        return;
+      }
+      if (key === 'ArrowRight') {
+        handleNextOrSubmitExam();
+        return;
+      }
+
+      // W / S / ArrowUp / ArrowDown (supports Thai layout ไ = W, ห = S)
+      const isDown = key === 's' || key === 'S' || key === 'ห' || key === 'ArrowDown';
+      const isUp = key === 'w' || key === 'W' || key === 'ไ' || key === 'ArrowUp';
+      if ((isDown || isUp) && !isLocked && choiceBtns.length > 0) {
+        e.preventDefault();
+        if (_kbdFocusedChoiceIdx < 0 || _kbdFocusedChoiceIdx >= choiceBtns.length) {
+          _kbdFocusedChoiceIdx = isDown ? 0 : (choiceBtns.length - 1);
+        } else {
+          _kbdFocusedChoiceIdx = isDown
+            ? (_kbdFocusedChoiceIdx + 1) % choiceBtns.length
+            : (_kbdFocusedChoiceIdx - 1 + choiceBtns.length) % choiceBtns.length;
         }
+        applyKeyboardChoiceFocusUI();
+        return;
+      }
+
+      // Spacebar / Enter: confirm focused choice, or advance to next question if already answered/revealed
+      if (key === ' ' || key === 'Enter') {
+        e.preventDefault();
+        if (!isLocked && _kbdFocusedChoiceIdx >= 0 && _kbdFocusedChoiceIdx < choiceBtns.length) {
+          const chosenKey = choiceBtns[_kbdFocusedChoiceIdx].getAttribute('data-choice-key');
+          _kbdFocusedChoiceIdx = -1;
+          if (chosenKey) {
+            selectChoice(currentQuestionIndex, chosenKey);
+            return;
+          }
+        }
+        handleNextOrSubmitExam();
+        return;
+      }
+
+      const choiceMap = {
+        '1': 'ก', '2': 'ข', '3': 'ค', '4': 'ง', '5': 'จ', '6': 'ฉ', '7': 'ช', '8': 'ซ',
+        'a': 'ก', 'b': 'ข', 'c': 'ค', 'd': 'ง', 'e': 'จ', 'f': 'ฉ',
+        'A': 'ก', 'B': 'ข', 'C': 'ค', 'D': 'ง', 'E': 'จ', 'F': 'ฉ',
+        'ก': 'ก', 'ข': 'ข', 'ค': 'ค', 'ง': 'ง', 'จ': 'จ', 'ฉ': 'ฉ'
+      };
+      if (choiceMap[key] && !isLocked) {
+        _kbdFocusedChoiceIdx = -1;
+        selectChoice(currentQuestionIndex, choiceMap[key]);
       }
     });
   }
@@ -12839,14 +13144,20 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     
     if (currentExamBatch) {
       if (typeof _masteryAnalyticsCache !== 'undefined') _masteryAnalyticsCache = null;
-      window._pendingMasteryExamDelta = { count: total, ts: Date.now() };
+      const byCategory = Object.create(null);
+      const fallbackBatchCat = String(currentExamBatch.category || '').split('|')[0].trim();
+      results.forEach((r) => {
+        const cName = String(r.category || fallbackBatchCat || '').split('|')[0].trim();
+        if (!cName) return;
+        byCategory[cName] = (byCategory[cName] || 0) + 1;
+      });
+      window._pendingMasteryExamDelta = { count: total, byCategory, ts: Date.now(), needsRefresh: true };
       google.script.run
         .withSuccessHandler(() => {
           if (typeof _masteryAnalyticsCache !== 'undefined') _masteryAnalyticsCache = null;
           showToast('success', 'บันทึกผลการทำข้อสอบเรียบร้อยแล้ว');
-          const masteryView = document.getElementById('dash-subview-mastery');
           const dashPage = document.getElementById('page-dashboard');
-          if (dashPage && !dashPage.classList.contains('hidden') && masteryView && !masteryView.classList.contains('hidden') && typeof loadUserMasteryAnalytics === 'function') {
+          if (dashPage && !dashPage.classList.contains('hidden') && typeof loadUserMasteryAnalytics === 'function') {
             loadUserMasteryAnalytics(true);
           }
           const libPage = document.getElementById('page-library');
@@ -20580,6 +20891,33 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
   window.openAdminGrantPackageModal = openAdminGrantPackageModal;
   window.adminResetUserDailyQuota = adminResetUserDailyQuota;
   window.adminSetUserTier = adminSetUserTier;
+
+  // ==========================================
+  // Performance: rAF-batched lucide.createIcons()
+  // Coalesces multiple full-document icon scans in the same click/render tick into 1 single post-paint frame
+  // so tab/capsule switching on Desktop stays < 30ms instead of blocking ~300ms.
+  // ==========================================
+  (function initLucideRafBatcher() {
+    if (typeof window === 'undefined' || !window.lucide || typeof window.lucide.createIcons !== 'function') return;
+    if (window.lucide.__qsBatched) return;
+    const rawCreateIcons = window.lucide.createIcons.bind(window.lucide);
+    let rafId = null;
+    window.lucide.createIcons = function batchedCreateIcons(opts) {
+      if (opts && typeof opts === 'object') {
+        return rawCreateIcons(opts);
+      }
+      if (rafId !== null) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        try {
+          if (document.querySelector('[data-lucide]')) {
+            rawCreateIcons();
+          }
+        } catch (_) {}
+      });
+    };
+    window.lucide.__qsBatched = true;
+  })();
 
   // ==========================================
   // PWA Install (Add to Home Screen)
