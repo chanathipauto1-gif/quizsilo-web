@@ -935,7 +935,7 @@ async function handlePoolMeta(req, res) {
     const pageSize = 1000;
     while (true) {
       const qRes = await fetch(
-        `${SUPABASE_URL}/rest/v1/questions?batch_id=in.(${batchIdFilter})&select=id,batch_id,question_no,category,sub_category,question_text,choice_a,choice_b,explanation`,
+        `${SUPABASE_URL}/rest/v1/questions?batch_id=in.(${batchIdFilter})&select=id,batch_id,question_no,category,sub_category,question_text,choice_a,choice_b,explanation&order=id.asc`,
         {
           headers: {
             ...headers,
