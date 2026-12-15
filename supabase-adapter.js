@@ -3471,6 +3471,45 @@ const ExamStatsService = {
     }
   },
 
+  _expandPoolMetaPayload(res) {
+    if (!res || !Array.isArray(res.items)) return res;
+    if (res.v !== 2 || !Array.isArray(res.cats) || !Array.isArray(res.subs) || !Array.isArray(res.bIds)) {
+      return res;
+    }
+    const cats = res.cats;
+    const subs = res.subs;
+    const bIds = res.bIds;
+    const src = res.items;
+    const expanded = new Array(src.length);
+    for (let i = 0; i < src.length; i++) {
+      const tup = src[i];
+      if (!Array.isArray(tup)) {
+        expanded[i] = tup;
+        continue;
+      }
+      const obj = {
+        i: tup[0],
+        b: bIds[tup[1]] || '',
+        q: tup[2],
+        c: cats[tup[3]] || 'ทั่วไป',
+        s: subs[tup[4]] || 'ทั่วไป'
+      };
+      if (Array.isArray(tup[5]) && tup[5].length > 0) {
+        const dups = new Array(tup[5].length);
+        for (let j = 0; j < tup[5].length; j++) {
+          const d = tup[5][j];
+          dups[j] = [d[0], bIds[d[1]] || '', d[2]];
+        }
+        obj.d = dups;
+      }
+      expanded[i] = obj;
+    }
+    return {
+      ...res,
+      items: expanded
+    };
+  },
+
   async _getPublicPoolMeta(forceRefresh = false) {
     const TTL_MS = 30 * 60 * 1000;
     const isExplicitRebuild = forceRefresh === 'rebuild';
@@ -3487,8 +3526,9 @@ const ExamStatsService = {
       try {
         const res = await fetchJsonApi(url);
         if (res && res.success && Array.isArray(res.items)) {
-          window.__quizsiloPoolMetaCache = { ts: Date.now(), data: res };
-          return res;
+          const normalized = ExamStatsService._expandPoolMetaPayload(res);
+          window.__quizsiloPoolMetaCache = { ts: Date.now(), data: normalized };
+          return normalized;
         }
         return null;
       } catch (err) {

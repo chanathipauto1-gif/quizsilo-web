@@ -658,6 +658,61 @@ async function invalidatePublicPoolMetaCache(headers) {
   } catch (_) {}
 }
 
+function encodePoolMetaV2(rawPayload) {
+  if (!rawPayload) return rawPayload;
+  if (rawPayload.v === 2 && Array.isArray(rawPayload.cats) && Array.isArray(rawPayload.subs) && Array.isArray(rawPayload.bIds)) {
+    return rawPayload;
+  }
+  const cats = [];
+  const subs = [];
+  const bIds = [];
+  const catIdx = new Map();
+  const subIdx = new Map();
+  const bIdxMap = new Map();
+  const intern = (arr, map, val) => {
+    const k = String(val || '');
+    let idx = map.get(k);
+    if (idx === undefined) {
+      idx = arr.length;
+      arr.push(k);
+      map.set(k, idx);
+    }
+    return idx;
+  };
+  const srcItems = Array.isArray(rawPayload.items) ? rawPayload.items : [];
+  const v2Items = new Array(srcItems.length);
+  let outLen = 0;
+  for (let i = 0; i < srcItems.length; i++) {
+    const it = srcItems[i];
+    if (!it) continue;
+    const bi = intern(bIds, bIdxMap, it.b);
+    const ci = intern(cats, catIdx, it.c || 'ทั่วไป');
+    const si = intern(subs, subIdx, it.s || 'ทั่วไป');
+    const tup = [it.i, bi, it.q != null ? Number(it.q) : null, ci, si];
+    if (Array.isArray(it.d) && it.d.length > 0) {
+      const dups = new Array(it.d.length);
+      for (let j = 0; j < it.d.length; j++) {
+        const d = it.d[j];
+        dups[j] = [d[0], intern(bIds, bIdxMap, d[1]), d[2] != null ? Number(d[2]) : null];
+      }
+      tup.push(dups);
+    }
+    v2Items[outLen++] = tup;
+  }
+  v2Items.length = outLen;
+  return {
+    success: true,
+    v: 2,
+    generatedAt: rawPayload.generatedAt || new Date().toISOString(),
+    duplicateCount: Number(rawPayload.duplicateCount || 0),
+    batches: rawPayload.batches || {},
+    cats,
+    subs,
+    bIds,
+    items: v2Items
+  };
+}
+
 async function handlePoolMeta(req, res) {
   const headers = getHeaders(false);
   const writeHeaders = getHeaders(true);
@@ -722,7 +777,7 @@ async function handlePoolMeta(req, res) {
             throw new Error(`Append questions fetch failed (${qRes.status})`);
           }
           const qRows = await qRes.json();
-          const payload = row.payload;
+          const payload = encodePoolMetaV2(row.payload);
           if (!payload.batches || typeof payload.batches !== 'object') {
             payload.batches = {};
           }
@@ -732,14 +787,37 @@ async function handlePoolMeta(req, res) {
             c: batchCat
           };
 
+          const catIdx = new Map(payload.cats.map((v, idx) => [v, idx]));
+          const subIdx = new Map(payload.subs.map((v, idx) => [v, idx]));
+          const bIdxMap = new Map(payload.bIds.map((v, idx) => [v, idx]));
+          const intern = (arr, map, val) => {
+            const k = String(val || '');
+            let idx = map.get(k);
+            if (idx === undefined) {
+              idx = arr.length;
+              arr.push(k);
+              map.set(k, idx);
+            }
+            return idx;
+          };
+
           const existingIds = new Set();
           for (let i = 0; i < payload.items.length; i++) {
             const it = payload.items[i];
             if (!it) continue;
-            if (it.i) existingIds.add(it.i);
-            if (Array.isArray(it.d)) {
-              for (let j = 0; j < it.d.length; j++) {
-                if (it.d[j] && it.d[j][0]) existingIds.add(it.d[j][0]);
+            if (Array.isArray(it)) {
+              if (it[0]) existingIds.add(it[0]);
+              if (Array.isArray(it[5])) {
+                for (let j = 0; j < it[5].length; j++) {
+                  if (it[5][j] && it[5][j][0]) existingIds.add(it[5][j][0]);
+                }
+              }
+            } else {
+              if (it.i) existingIds.add(it.i);
+              if (Array.isArray(it.d)) {
+                for (let j = 0; j < it.d.length; j++) {
+                  if (it.d[j] && it.d[j][0]) existingIds.add(it.d[j][0]);
+                }
               }
             }
           }
@@ -750,13 +828,16 @@ async function handlePoolMeta(req, res) {
               const q = qRows[i];
               if (!q || !q.id || existingIds.has(q.id)) continue;
               existingIds.add(q.id);
-              payload.items.push({
-                i: q.id,
-                b: q.batch_id,
-                q: q.question_no != null ? Number(q.question_no) : null,
-                c: (q.category || batchCat || 'ทั่วไป').trim(),
-                s: (q.sub_category || 'ทั่วไป').trim()
-              });
+              const bi = intern(payload.bIds, bIdxMap, q.batch_id);
+              const ci = intern(payload.cats, catIdx, (q.category || batchCat || 'ทั่วไป').trim());
+              const si = intern(payload.subs, subIdx, (q.sub_category || 'ทั่วไป').trim());
+              payload.items.push([
+                q.id,
+                bi,
+                q.question_no != null ? Number(q.question_no) : null,
+                ci,
+                si
+              ]);
               appended++;
             }
           }
@@ -801,7 +882,7 @@ async function handlePoolMeta(req, res) {
           const cacheRows = await cacheRes.json();
           const row = Array.isArray(cacheRows) && cacheRows.length > 0 ? cacheRows[0] : null;
           if (row && row.payload && Array.isArray(row.payload.items)) {
-            res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=60');
+            res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
             return res.status(200).json({
               ...row.payload,
               cacheSource: 'db_cache'
@@ -924,15 +1005,15 @@ async function handlePoolMeta(req, res) {
     });
 
     const duplicateCount = Math.max(0, allQ.length - items.length);
-    const resultPayload = {
+    const resultPayload = encodePoolMetaV2({
       success: true,
       generatedAt: new Date().toISOString(),
       duplicateCount,
       batches: batchMap,
       items
-    };
+    });
 
-    // Persist computed pool_meta into system_cache so subsequent deploys & CDN misses only read ~200 KB
+    // Persist compact v2 pool_meta into system_cache (~350 KB vs ~1.72 MB v1 / ~12 MB full scan)
     try {
       await fetch(`${SUPABASE_URL}/rest/v1/system_cache?on_conflict=cache_key`, {
         method: 'POST',
@@ -952,7 +1033,7 @@ async function handlePoolMeta(req, res) {
 
     res.setHeader(
       'Cache-Control',
-      forceRebuild ? 'no-store' : 'public, s-maxage=120, stale-while-revalidate=60'
+      forceRebuild ? 'no-store' : 'public, s-maxage=300, stale-while-revalidate=600'
     );
     return res.status(200).json(resultPayload);
   } catch (err) {
