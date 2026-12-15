@@ -682,7 +682,7 @@ async function handlePoolMeta(req, res) {
           const cacheRows = await cacheRes.json();
           const row = Array.isArray(cacheRows) && cacheRows.length > 0 ? cacheRows[0] : null;
           if (row && row.payload && Array.isArray(row.payload.items)) {
-            res.setHeader('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800');
+            res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=60');
             return res.status(200).json({
               ...row.payload,
               cacheSource: 'db_cache'
@@ -831,7 +831,10 @@ async function handlePoolMeta(req, res) {
       console.warn('system_cache write skipped:', saveCacheErr?.message || saveCacheErr);
     }
 
-    res.setHeader('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800');
+    res.setHeader(
+      'Cache-Control',
+      forceRebuild ? 'no-store' : 'public, s-maxage=120, stale-while-revalidate=60'
+    );
     return res.status(200).json(resultPayload);
   } catch (err) {
     console.error('pool_meta error:', err);
