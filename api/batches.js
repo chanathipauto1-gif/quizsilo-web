@@ -669,7 +669,126 @@ async function handlePoolMeta(req, res) {
     forceRebuild = true;
   }
 
+  let appendBatchId = '';
+  if (req.query && req.query.append_batch) {
+    appendBatchId = String(req.query.append_batch).trim();
+  } else if (req.url && req.url.includes('append_batch=')) {
+    try {
+      const u = new URL(req.url, 'https://quizsilo.app');
+      appendBatchId = String(u.searchParams.get('append_batch') || '').trim();
+    } catch (_) {}
+  }
+
   try {
+    // Fast Incremental Append path (~203 KB vs ~12 MB full scan — cuts Egress ~98%)
+    if (appendBatchId && !forceRebuild) {
+      try {
+        const cacheRes = await fetch(
+          `${SUPABASE_URL}/rest/v1/system_cache?cache_key=eq.public_pool_meta&select=payload,updated_at&limit=1`,
+          { headers }
+        );
+        const cacheRows = cacheRes.ok ? await cacheRes.json() : [];
+        const row = Array.isArray(cacheRows) && cacheRows.length > 0 ? cacheRows[0] : null;
+        if (row && row.payload && Array.isArray(row.payload.items)) {
+          let bRes = await fetch(
+            `${SUPABASE_URL}/rest/v1/batches?id=eq.${encodeURIComponent(appendBatchId)}&is_verified=eq.true&select=id,batch_name,batch_category,visibility&limit=1`,
+            { headers }
+          );
+          if (!bRes.ok) {
+            bRes = await fetch(
+              `${SUPABASE_URL}/rest/v1/batches?id=eq.${encodeURIComponent(appendBatchId)}&is_verified=eq.true&select=id,batch_name,batch_category&limit=1`,
+              { headers }
+            );
+          }
+          const bRows = bRes.ok ? await bRes.json() : [];
+          const batch = Array.isArray(bRows) && bRows.length > 0 ? bRows[0] : null;
+          if (!batch || (batch.visibility && batch.visibility !== 'public')) {
+            res.setHeader('Cache-Control', 'no-store');
+            return res.status(200).json({
+              success: true,
+              mode: 'append_skipped',
+              reason: 'batch_not_public_or_unverified',
+              batchId: appendBatchId,
+              appended: 0,
+              totalItems: row.payload.items.length
+            });
+          }
+
+          const qRes = await fetch(
+            `${SUPABASE_URL}/rest/v1/questions?batch_id=eq.${encodeURIComponent(appendBatchId)}&select=id,batch_id,question_no,category,sub_category&order=question_no.asc&limit=1000`,
+            { headers }
+          );
+          if (!qRes.ok) {
+            throw new Error(`Append questions fetch failed (${qRes.status})`);
+          }
+          const qRows = await qRes.json();
+          const payload = row.payload;
+          if (!payload.batches || typeof payload.batches !== 'object') {
+            payload.batches = {};
+          }
+          const batchCat = (batch.batch_category || 'ทั่วไป').split('|')[0].trim() || 'ทั่วไป';
+          payload.batches[batch.id] = {
+            n: batch.batch_name || 'ชุดข้อสอบ',
+            c: batchCat
+          };
+
+          const existingIds = new Set();
+          for (let i = 0; i < payload.items.length; i++) {
+            const it = payload.items[i];
+            if (!it) continue;
+            if (it.i) existingIds.add(it.i);
+            if (Array.isArray(it.d)) {
+              for (let j = 0; j < it.d.length; j++) {
+                if (it.d[j] && it.d[j][0]) existingIds.add(it.d[j][0]);
+              }
+            }
+          }
+
+          let appended = 0;
+          if (Array.isArray(qRows)) {
+            for (let i = 0; i < qRows.length; i++) {
+              const q = qRows[i];
+              if (!q || !q.id || existingIds.has(q.id)) continue;
+              existingIds.add(q.id);
+              payload.items.push({
+                i: q.id,
+                b: q.batch_id,
+                q: q.question_no != null ? Number(q.question_no) : null,
+                c: (q.category || batchCat || 'ทั่วไป').trim(),
+                s: (q.sub_category || 'ทั่วไป').trim()
+              });
+              appended++;
+            }
+          }
+
+          payload.generatedAt = new Date().toISOString();
+          await fetch(`${SUPABASE_URL}/rest/v1/system_cache?on_conflict=cache_key`, {
+            method: 'POST',
+            headers: {
+              ...writeHeaders,
+              Prefer: 'resolution=merge-duplicates,return=minimal'
+            },
+            body: JSON.stringify({
+              cache_key: 'public_pool_meta',
+              payload,
+              updated_at: payload.generatedAt
+            })
+          });
+
+          res.setHeader('Cache-Control', 'no-store');
+          return res.status(200).json({
+            success: true,
+            mode: 'append',
+            batchId: appendBatchId,
+            appended,
+            totalItems: payload.items.length
+          });
+        }
+      } catch (appendErr) {
+        console.warn('pool_meta append fallback to full rebuild:', appendErr?.message || appendErr);
+      }
+    }
+
     // Step 0: Fast DB-backed cache read (~200 KB single row vs ~12 MB full questions scan!)
     // Survives Vercel deployments and Edge CDN purges.
     if (!forceRebuild) {
