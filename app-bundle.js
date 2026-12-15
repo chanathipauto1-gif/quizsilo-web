@@ -12022,6 +12022,9 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     _kbdFocusedChoiceIdx = -1;
     updateExamSidebar();
     renderCurrentQuestion();
+    if (typeof maybeShowExamKeyboardShortcutsOnce === 'function') {
+      maybeShowExamKeyboardShortcutsOnce();
+    }
   }
 
   function handleInstantRevealToggle(checked) {
@@ -12267,6 +12270,9 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     _kbdFocusedChoiceIdx = -1;
     updateExamSidebar();
     renderCurrentQuestion();
+    if (typeof maybeShowExamKeyboardShortcutsOnce === 'function') {
+      maybeShowExamKeyboardShortcutsOnce();
+    }
   }
   function prevQuestion() { if (currentQuestionIndex > 0) jumpToQuestion(currentQuestionIndex - 1); }
   function nextQuestion() { if (currentQuestionIndex < currentQuestions.length - 1) jumpToQuestion(currentQuestionIndex + 1); }
@@ -12795,13 +12801,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         }
         const disabledAttr = isRevealed ? 'disabled' : '';
         return `<button type="button" data-choice-key="${c.key}" onclick="selectChoice(${currentQuestionIndex}, '${c.key}')" ${disabledAttr} class="${card}"><span class="${circle}">${c.key}</span><span class="flex-1">${formatMathAndTextHtml(c.text)}</span><span data-kbd-hint class="hidden lg:inline-flex items-center px-2 py-0.5 rounded-md bg-brand-600 text-white text-[10px] font-bold tracking-wide shrink-0 opacity-0 pointer-events-none transition-opacity">Space ตอบ</span></button>`;
-      }).join('') + (isRevealed ? '' : `
-        <div class="hidden lg:flex items-center justify-end gap-3 pt-1 text-[11px] text-slate-400 dark:text-slate-500 select-none">
-          <span><kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-slate-600 dark:text-slate-300">W</kbd>/<kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-slate-600 dark:text-slate-300">S</kbd> หรือ <kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-slate-600 dark:text-slate-300">↑↓</kbd> เลือกช้อยส์</span>
-          <span><kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-slate-600 dark:text-slate-300">Space</kbd> ส่งคำตอบ / ข้อถัดไป</span>
-          <span><kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-slate-600 dark:text-slate-300">←→</kbd> เปลี่ยนข้อ</span>
-        </div>
-      `);
+      }).join('');
       applyKeyboardChoiceFocusUI();
     }
 
@@ -12956,6 +12956,86 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
     });
   }
 
+  const EXAM_KBD_HINT_SEEN_KEY = 'quizsilo_kbd_hint_seen_v1';
+
+  function openExamKeyboardShortcutsModal() {
+    Swal.fire({
+      width: '440px',
+      showCloseButton: true,
+      confirmButtonText: 'เข้าใจแล้ว',
+      confirmButtonColor: '#4f46e5',
+      customClass: { popup: 'rounded-3xl p-5' },
+      html: `
+        <div class="text-left space-y-4">
+          <div class="flex items-center gap-2.5 pr-6">
+            <div class="w-9 h-9 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0">
+              <i data-lucide="keyboard" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">คีย์ลัดทำข้อสอบบนคอมพิวเตอร์</h3>
+              <p class="text-[11px] text-slate-500">ใช้มือเดียวคุมได้ครบทั้งเลือกช้อยส์และเปลี่ยนข้อ</p>
+            </div>
+          </div>
+
+          <div class="space-y-2 text-xs">
+            <div class="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+              <span class="font-bold text-slate-700">เลื่อนกรอบช้อยส์ขึ้น / ลง</span>
+              <span class="flex items-center gap-1 font-mono font-bold text-slate-800">
+                <kbd class="px-2 py-0.5 rounded-lg bg-white border border-slate-300 shadow-2xs">W</kbd>
+                <kbd class="px-2 py-0.5 rounded-lg bg-white border border-slate-300 shadow-2xs">S</kbd>
+                <span class="text-slate-400 font-sans text-[10px]">หรือ</span>
+                <kbd class="px-2 py-0.5 rounded-lg bg-white border border-slate-300 shadow-2xs">↑</kbd>
+                <kbd class="px-2 py-0.5 rounded-lg bg-white border border-slate-300 shadow-2xs">↓</kbd>
+              </span>
+            </div>
+            <div class="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+              <span class="font-bold text-slate-700">ข้อก่อนหน้า / ข้อถัดไป</span>
+              <span class="flex items-center gap-1 font-mono font-bold text-slate-800">
+                <kbd class="px-2 py-0.5 rounded-lg bg-white border border-slate-300 shadow-2xs">A</kbd>
+                <kbd class="px-2 py-0.5 rounded-lg bg-white border border-slate-300 shadow-2xs">D</kbd>
+                <span class="text-slate-400 font-sans text-[10px]">หรือ</span>
+                <kbd class="px-2 py-0.5 rounded-lg bg-white border border-slate-300 shadow-2xs">←</kbd>
+                <kbd class="px-2 py-0.5 rounded-lg bg-white border border-slate-300 shadow-2xs">→</kbd>
+              </span>
+            </div>
+            <div class="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl bg-indigo-50/70 border border-indigo-200/80">
+              <span class="font-bold text-indigo-900">ส่งคำตอบช้อยส์ที่เลือก</span>
+              <span class="flex items-center gap-1 font-mono font-bold text-indigo-800">
+                <kbd class="px-2.5 py-0.5 rounded-lg bg-white border border-indigo-300 shadow-2xs">Space</kbd>
+                <span class="text-indigo-400 font-sans text-[10px]">/</span>
+                <kbd class="px-2 py-0.5 rounded-lg bg-white border border-indigo-300 shadow-2xs">Enter</kbd>
+              </span>
+            </div>
+          </div>
+
+          <p class="text-[11px] text-slate-400 leading-relaxed">
+            รองรับแม้ลืมสลับภาษาเป็นอังกฤษ (<span class="font-semibold text-slate-500">ไ / ห / ฟ / ก</span>) • กดดูใหม่ได้ตลอดที่ไอคอนคีย์บอร์ดด้านบนขวา
+          </p>
+        </div>
+      `,
+      didOpen: () => {
+        if (window.lucide) lucide.createIcons();
+      }
+    });
+  }
+  window.openExamKeyboardShortcutsModal = openExamKeyboardShortcutsModal;
+
+  function maybeShowExamKeyboardShortcutsOnce() {
+    if (typeof window === 'undefined' || window.innerWidth < 1024) return;
+    try {
+      if (localStorage.getItem(EXAM_KBD_HINT_SEEN_KEY) === '1') return;
+      localStorage.setItem(EXAM_KBD_HINT_SEEN_KEY, '1');
+    } catch (_) {
+      return;
+    }
+    setTimeout(() => {
+      const examPage = document.getElementById('page-exam');
+      if (!examPage || examPage.classList.contains('hidden')) return;
+      if (document.querySelector('.swal2-container')) return;
+      openExamKeyboardShortcutsModal();
+    }, 450);
+  }
+
   function setupKeyboardShortcuts() {
     window.addEventListener('keydown', e => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -12970,16 +13050,21 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
       const container = document.getElementById('current-q-choices');
       const choiceBtns = container ? Array.from(container.querySelectorAll('button[data-choice-key]:not([disabled])')) : [];
 
-      if (key === 'ArrowLeft') {
+      // A / ArrowLeft -> Previous question (supports Thai layout ฟ = A)
+      if (key === 'a' || key === 'A' || key === 'ฟ' || key === 'ArrowLeft') {
+        e.preventDefault();
         prevQuestion();
         return;
       }
-      if (key === 'ArrowRight') {
+
+      // D / ArrowRight -> Next question (supports Thai layout ก = D)
+      if (key === 'd' || key === 'D' || key === 'ก' || key === 'ArrowRight') {
+        e.preventDefault();
         handleNextOrSubmitExam();
         return;
       }
 
-      // W / S / ArrowUp / ArrowDown (supports Thai layout ไ = W, ห = S)
+      // W / S / ArrowUp / ArrowDown -> Move choice focus (supports Thai layout ไ = W, ห = S)
       const isDown = key === 's' || key === 'S' || key === 'ห' || key === 'ArrowDown';
       const isUp = key === 'w' || key === 'W' || key === 'ไ' || key === 'ArrowUp';
       if ((isDown || isUp) && !isLocked && choiceBtns.length > 0) {
@@ -12995,7 +13080,7 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         return;
       }
 
-      // Spacebar / Enter: confirm focused choice, or advance to next question if already answered/revealed
+      // Spacebar / Enter -> Submit focused choice (or advance to next question if already answered/revealed)
       if (key === ' ' || key === 'Enter') {
         e.preventDefault();
         if (!isLocked && _kbdFocusedChoiceIdx >= 0 && _kbdFocusedChoiceIdx < choiceBtns.length) {
@@ -13008,17 +13093,6 @@ window.reviewFlagshipAttemptInExamRoom = reviewFlagshipAttemptInExamRoom;
         }
         handleNextOrSubmitExam();
         return;
-      }
-
-      const choiceMap = {
-        '1': 'ก', '2': 'ข', '3': 'ค', '4': 'ง', '5': 'จ', '6': 'ฉ', '7': 'ช', '8': 'ซ',
-        'a': 'ก', 'b': 'ข', 'c': 'ค', 'd': 'ง', 'e': 'จ', 'f': 'ฉ',
-        'A': 'ก', 'B': 'ข', 'C': 'ค', 'D': 'ง', 'E': 'จ', 'F': 'ฉ',
-        'ก': 'ก', 'ข': 'ข', 'ค': 'ค', 'ง': 'ง', 'จ': 'จ', 'ฉ': 'ฉ'
-      };
-      if (choiceMap[key] && !isLocked) {
-        _kbdFocusedChoiceIdx = -1;
-        selectChoice(currentQuestionIndex, choiceMap[key]);
       }
     });
   }
