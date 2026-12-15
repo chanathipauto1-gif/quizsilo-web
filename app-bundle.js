@@ -4212,6 +4212,14 @@
   // User-Configurable Readiness Goals (Fixed Denominator vs Full Library)
   // ==========================================
   const DEFAULT_MASTERY_GOALS_STANDARD = {
+    'ความสามารถในการคิดวิเคราะห์': 500,
+    'ทักษะภาษาอังกฤษ': 375,
+    'ความรู้และลักษณะการเป็นข้าราชการที่ดี': 375,
+    'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน': 500,
+    'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)': 500,
+    'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา': 250
+  };
+  const DEFAULT_MASTERY_GOALS_FAST = {
     'ความสามารถในการคิดวิเคราะห์': 200,
     'ทักษะภาษาอังกฤษ': 150,
     'ความรู้และลักษณะการเป็นข้าราชการที่ดี': 150,
@@ -4219,13 +4227,13 @@
     'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)': 200,
     'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา': 100
   };
-  const DEFAULT_MASTERY_GOALS_FAST = {
-    'ความสามารถในการคิดวิเคราะห์': 100,
-    'ทักษะภาษาอังกฤษ': 75,
-    'ความรู้และลักษณะการเป็นข้าราชการที่ดี': 75,
-    'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน': 100,
-    'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)': 100,
-    'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา': 50
+  const FLAGSHIP_AUTO_GOAL_BASE = {
+    'ความสามารถในการคิดวิเคราะห์': 1000,
+    'ทักษะภาษาอังกฤษ': 750,
+    'ความรู้และลักษณะการเป็นข้าราชการที่ดี': 750,
+    'มาตรฐานความรู้ทั่วไปในการจัดการเรียนการสอน': 1000,
+    'มาตรฐานความรู้ในเนื้อหาวิชาที่สอน (วิชาเอก)': 1000,
+    'ความรอบรู้กฎหมายที่เกี่ยวข้องกับการปฏิบัติงาน และแนวทางการปฏิรูปการศึกษา': 500
   };
 
   function _getMasteryGoalStorageKey() {
@@ -4269,10 +4277,10 @@
   }
 
   function computeAutoGoalsFromFlagship(categoryScores) {
-    const targets = { ...DEFAULT_MASTERY_GOALS_STANDARD };
+    const targets = { ...FLAGSHIP_AUTO_GOAL_BASE };
     if (!categoryScores || typeof categoryScores !== 'object') return targets;
-    Object.keys(DEFAULT_MASTERY_GOALS_STANDARD).forEach((catKey) => {
-      const base = DEFAULT_MASTERY_GOALS_STANDARD[catKey] || 150;
+    Object.keys(FLAGSHIP_AUTO_GOAL_BASE).forEach((catKey) => {
+      const base = FLAGSHIP_AUTO_GOAL_BASE[catKey] || 750;
       const info = categoryScores[catKey];
       if (!info || !Number(info.total)) {
         targets[catKey] = base;
@@ -4281,14 +4289,14 @@
       const pct = Number.isFinite(Number(info.pct))
         ? Number(info.pct)
         : ((Number(info.correct || 0) / Number(info.total)) * 100);
-      // Weight practice volume inversely to Flagship score:
+      // Weight practice volume inversely to Flagship score (base 5,000):
       // Weak (<50%) -> 1.25x, Below pass (50-64%) -> 1.0x, Fair (65-79%) -> 0.75x, Strong (>=80%) -> 0.5x
       let mult = 1.0;
       if (pct < 50) mult = 1.25;
       else if (pct < 65) mult = 1.0;
       else if (pct < 80) mult = 0.75;
       else mult = 0.5;
-      const rounded = Math.max(40, Math.round((base * mult) / 10) * 10);
+      const rounded = Math.max(100, Math.round((base * mult) / 10) * 10);
       targets[catKey] = rounded;
     });
     return targets;
@@ -4423,10 +4431,10 @@
                 ตาม Flagship<div class="text-[10px] font-semibold opacity-80">${flagshipAutoTotal.toLocaleString()} ข้อ (จุดอ่อน)</div>
               </button>` : ''}
             <button type="button" id="goal-preset-standard" class="px-2 py-2 rounded-xl border border-brand-200 bg-brand-50 hover:bg-brand-100 text-brand-700 text-[11px] font-extrabold transition cursor-pointer">
-              มาตรฐาน<div class="text-[10px] font-semibold opacity-80">1,000 ข้อ (แนะนำ)</div>
+              มาตรฐาน<div class="text-[10px] font-semibold opacity-80">2,500 ข้อ (แนะนำ)</div>
             </button>
             <button type="button" id="goal-preset-fast" class="px-2 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-extrabold transition cursor-pointer">
-              เร่งด่วน<div class="text-[10px] font-semibold text-slate-400">500 ข้อ</div>
+              เร่งด่วน<div class="text-[10px] font-semibold text-slate-400">1,000 ข้อ</div>
             </button>
             <button type="button" id="goal-preset-all" class="px-2 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-extrabold transition cursor-pointer">
               ทั้งคลัง<div class="text-[10px] font-semibold text-slate-400">ตามจำนวนจริง</div>
@@ -10644,39 +10652,7 @@ function openFlagshipDiagnosticModal(attemptObj, allAttemptIds = []) {
   window._lastDiagCategoryScores = diagCatScores;
   const recommendedGoals = typeof computeAutoGoalsFromFlagship === 'function' ? computeAutoGoalsFromFlagship(diagCatScores) : null;
   const recommendedTotal = recommendedGoals ? Object.values(recommendedGoals).reduce((a, b) => a + (Number(b) || 0), 0) : 0;
-  const curGoalCfg = typeof getUserMasteryGoalConfig === 'function' ? getUserMasteryGoalConfig() : null;
-  const isUsingFlagshipGoal = Boolean(curGoalCfg && curGoalCfg.source === 'flagship');
-
-  const autoGoalBannerHtml = recommendedGoals ? `
-    <div id="flagship-auto-goal-banner" class="p-3.5 rounded-2xl border ${isUsingFlagshipGoal ? 'bg-emerald-50/80 border-emerald-200' : 'bg-indigo-50/80 border-indigo-200'} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-      <div class="flex items-start gap-2.5 min-w-0">
-        <div class="w-8 h-8 rounded-xl ${isUsingFlagshipGoal ? 'bg-emerald-600' : 'bg-indigo-600'} text-white flex items-center justify-center shrink-0 mt-0.5">
-          <i data-lucide="target" class="w-4 h-4"></i>
-        </div>
-        <div class="min-w-0">
-          <div class="text-xs sm:text-sm font-extrabold ${isUsingFlagshipGoal ? 'text-emerald-900' : 'text-indigo-900'}">
-            ${isUsingFlagshipGoal ? `ตั้งเป้าหมายฝึกทำอัตโนมัติในหน้าสถิติแล้ว (${recommendedTotal.toLocaleString()} ข้อ)` : `แนะนำปรับเป้าหมายฝึกทำตามจุดอ่อนรอบนี้ (${recommendedTotal.toLocaleString()} ข้อ)`}
-          </div>
-          <p class="text-[11px] ${isUsingFlagshipGoal ? 'text-emerald-700' : 'text-indigo-700'} leading-relaxed">
-            ระบบเพิ่มสัดส่วนข้อสอบให้หมวดที่คะแนน &lt; 50% และลดภาระหมวดที่แข็ง (≥ 80%) ให้อัตโนมัติ สามารถปรับแก้เองได้ตลอดในหน้าสถิติ
-          </p>
-        </div>
-      </div>
-      <div class="flex items-center gap-2 shrink-0">
-        ${isUsingFlagshipGoal ? `
-          <button type="button" onclick="closeFlagshipDiagnosticModal(); openPublicStatsTab('mastery')"
-            class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap">
-            <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>
-            <span>ดูเป้าหมายในหน้าสถิติ</span>
-          </button>` : `
-          <button type="button" onclick="applyFlagshipGoalsFromDiagnosticModal()"
-            class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap">
-            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-            <span>ใช้เป้าหมายนี้ในหน้าสถิติ</span>
-          </button>`}
-      </div>
-    </div>
-  ` : '';
+  const canDeleteCurrentAttempt = !isGuest && Boolean(attemptObj.id);
 
   host.innerHTML = `
     <div class="bg-slate-50 rounded-3xl border border-slate-200 shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
@@ -10725,7 +10701,6 @@ function openFlagshipDiagnosticModal(attemptObj, allAttemptIds = []) {
         </div>
 
         ${guestPromptHtml}
-        ${autoGoalBannerHtml}
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
@@ -10746,7 +10721,7 @@ function openFlagshipDiagnosticModal(attemptObj, allAttemptIds = []) {
         </div>
       </div>
 
-      <div class="px-5 py-3.5 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+      <div class="px-5 py-3.5 bg-white border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
         <div class="flex flex-wrap items-center gap-2">
           <button type="button" onclick="reviewFlagshipAttemptInExamRoom()"
             class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5">
@@ -10758,20 +10733,24 @@ function openFlagshipDiagnosticModal(attemptObj, allAttemptIds = []) {
             <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
             <span>สอบชุดนี้อีกครั้ง</span>
           </button>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          ${isGuest ? `
-            <button type="button" onclick="promptGuestLoginToSaveFlagship()"
-              class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-brand-600 hover:from-indigo-700 hover:to-brand-700 text-white text-xs sm:text-sm font-extrabold shadow-sm cursor-pointer inline-flex items-center gap-1.5">
-              <i data-lucide="log-in" class="w-4 h-4"></i>
-              <span>เข้าสู่ระบบเพื่อบันทึกผล</span>
+          ${canDeleteCurrentAttempt ? `
+            <button type="button" onclick="deleteCurrentFlagshipAttemptFromModal()"
+              class="px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              <span>ลบประวัติรอบนี้</span>
             </button>` : ''}
-          <button type="button" onclick="startFlagshipWrongRepairDrill()" ${wrongCount === 0 ? 'disabled' : ''}
-            class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-xs sm:text-sm font-extrabold shadow-xs cursor-pointer inline-flex items-center gap-1.5">
-            <i data-lucide="wrench" class="w-4 h-4"></i>
-            <span>${wrongCount > 0 ? `ซ่อมข้อที่ผิดเฉพาะชุดนี้ (${wrongCount} ข้อ)` : 'ตอบถูกครบทั้งหมด!'}</span>
-          </button>
         </div>
+        ${recommendedGoals ? `
+          <div class="flex flex-col sm:items-end gap-1">
+            <button type="button" onclick="applyFlagshipGoalsFromDiagnosticModal()"
+              class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-brand-600 hover:from-indigo-700 hover:to-brand-700 text-white text-xs sm:text-sm font-extrabold shadow-md shadow-indigo-500/20 cursor-pointer inline-flex items-center justify-center gap-2">
+              <i data-lucide="target" class="w-4 h-4 shrink-0"></i>
+              <span>ตั้งเป้าหมายฝึกทำอัตโนมัติในหน้าสถิติ (${recommendedTotal.toLocaleString()} ข้อ)</span>
+            </button>
+            <div class="text-[11px] text-slate-500 sm:text-right leading-snug">
+              เพิ่มสัดส่วนหมวดอ่อน (&lt;50%) และลดหมวดแข็ง (≥80%) อัตโนมัติ • ปรับแก้เองได้ในหน้าสถิติ
+            </div>
+          </div>` : ''}
       </div>
     </div>
   `;
@@ -10784,32 +10763,70 @@ function applyFlagshipGoalsFromDiagnosticModal() {
   const res = applyAutoGoalsFromFlagship(window._lastDiagCategoryScores, { force: true });
   if (res && res.applied) {
     if (typeof showToast === 'function') {
-      showToast('success', `ตั้งเป้าหมายฝึกทำตามผล Flagship (${res.totalTarget.toLocaleString()} ข้อ) แล้ว`);
+      showToast('success', `ตั้งเป้าหมายฝึกทำอัตโนมัติตามผล Flagship (${res.totalTarget.toLocaleString()} ข้อ) แล้ว`);
     }
-    const banner = document.getElementById('flagship-auto-goal-banner');
-    if (banner) {
-      banner.className = 'p-3.5 rounded-2xl border bg-emerald-50/80 border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3';
-      banner.innerHTML = `
-        <div class="flex items-start gap-2.5 min-w-0">
-          <div class="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 mt-0.5">
-            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
-          </div>
-          <div class="min-w-0">
-            <div class="text-xs sm:text-sm font-extrabold text-emerald-900">ตั้งเป้าหมายฝึกทำอัตโนมัติในหน้าสถิติแล้ว (${res.totalTarget.toLocaleString()} ข้อ)</div>
-            <p class="text-[11px] text-emerald-700 leading-relaxed">ระบบอัปเดตเป้าหมายทั้ง 6 หมวดตามจุดอ่อน-จุดแข็งรอบนี้เรียบร้อยแล้ว</p>
-          </div>
-        </div>
-        <button type="button" onclick="closeFlagshipDiagnosticModal(); openPublicStatsTab('mastery')"
-          class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
-          <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>
-          <span>ดูเป้าหมายในหน้าสถิติ</span>
-        </button>
-      `;
-      if (window.lucide) lucide.createIcons({ root: banner });
+    closeFlagshipDiagnosticModal();
+    if (typeof openPublicStatsTab === 'function') {
+      openPublicStatsTab('mastery');
     }
   }
 }
 window.applyFlagshipGoalsFromDiagnosticModal = applyFlagshipGoalsFromDiagnosticModal;
+
+function deleteCurrentFlagshipAttemptFromModal() {
+  if (!_currentDiagAttempt || !_currentDiagAttempt.id) return;
+  const attemptId = String(_currentDiagAttempt.id);
+  const batchId = _currentDiagAttempt.batchId || '';
+  const batchName = _currentDiagAttempt.batchName || 'ชุด Flagship';
+  const curIdx = (_currentDiagAllIds || []).findIndex(aid => String(aid) === attemptId);
+  const roundLabel = (_currentDiagAllIds && _currentDiagAllIds.length > 1 && curIdx >= 0)
+    ? `รอบที่ ${_currentDiagAllIds.length - curIdx}`
+    : 'รอบนี้';
+
+  Swal.fire({
+    title: `ลบประวัติ${roundLabel}?`,
+    html: `ต้องการลบผลสอบ <b>"${escapeHtml(batchName)}"</b> (${escapeHtml(roundLabel)}) ออกจากประวัติถาวรใช่หรือไม่?`,
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonColor: '#ef4444',
+    cancelButtonColor: '#64748b',
+    confirmButtonText: 'ลบประวัติรอบนี้',
+    cancelButtonText: 'ยกเลิก'
+  }).then((result) => {
+    if (!result.isConfirmed) return;
+    Swal.fire({ title: 'กำลังลบประวัติรอบนี้...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+    google.script.run
+      .withSuccessHandler(() => {
+        if (typeof currentAttemptsData !== 'undefined' && Array.isArray(currentAttemptsData)) {
+          currentAttemptsData = currentAttemptsData.filter(a => String(a.id || '') !== attemptId);
+        }
+        const remainingIds = (_currentDiagAllIds || []).filter(aid => String(aid) !== attemptId);
+        _currentDiagAllIds = remainingIds;
+        try {
+          localStorage.removeItem(_getFlagshipSummaryStorageKey());
+        } catch (_) {}
+        Swal.close();
+        if (typeof showToast === 'function') {
+          showToast('success', `ลบประวัติ${roundLabel}เรียบร้อยแล้ว`);
+        }
+        if (typeof renderFlagshipHeroSlot === 'function') renderFlagshipHeroSlot();
+        if (typeof renderPersonalLibraryStats === 'function') renderPersonalLibraryStats();
+        if (typeof filterDashboardAttempts === 'function') filterDashboardAttempts();
+
+        if (remainingIds.length > 0) {
+          openFlagshipDiagnosticFromHistory(remainingIds[0], remainingIds);
+        } else {
+          _currentDiagAttempt = null;
+          closeFlagshipDiagnosticModal();
+        }
+      })
+      .withFailureHandler((err) => {
+        Swal.fire('เกิดข้อผิดพลาด', err?.message || 'ไม่สามารถลบประวัติได้', 'error');
+      })
+      .deleteUserExamAttempt(attemptId, batchId, currentUserProfile);
+  });
+}
+window.deleteCurrentFlagshipAttemptFromModal = deleteCurrentFlagshipAttemptFromModal;
 
 window.renderFlagshipHeroSlot = renderFlagshipHeroSlot;
 window.toggleFlagshipHeroCollapse = toggleFlagshipHeroCollapse;
